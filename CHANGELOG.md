@@ -1,5 +1,9 @@
 # 更新日志
 
+## 1.0.2~beta12 — 2026-11-30
+
+- 修复从「GXDE 待办」托盘退出时误关闭传送门；现在仅退出待办托盘，传送门与 Chat 继续后台运行 · shenmo <shenmo@spark-app.store>
+
 ## 1.0.2~beta11 — 2026-11-29
 
 - 修复首次拖动时传送门面板初始化过慢；拖到「问问小埃」时首次启动 Chat 不出现或请求丢失 · shenmo <shenmo@spark-app.store>

@@ -1,3 +1,10 @@
+gxde-ai-see (1.0.2~beta12) unstable; urgency=medium
+
+  * 修复从「GXDE 待办」托盘退出时误关闭传送门；现在仅退出待办托盘，
+    传送门与 Chat 继续后台运行。
+
+ -- shenmo <shenmo@spark-app.store> Mon, 30 Nov 2026 00:25:00 +0800
+
 gxde-ai-see (1.0.2~beta11) unstable; urgency=medium
 
   * 修复首次拖动时传送门面板初始化过慢；拖到「问问小埃」时首次启动 Chat

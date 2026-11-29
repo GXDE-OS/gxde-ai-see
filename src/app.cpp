@@ -13,11 +13,8 @@
 #include "todo/todowindow.h"
 #include "ui/portalpanel.h"
 
-#include <QCoreApplication>
 #include <QDBusConnection>
 #include <QDBusMessage>
-#include <QDir>
-#include <QFile>
 #include <QIcon>
 #include <QLocalServer>
 #include <QMenu>
@@ -27,21 +24,6 @@
 #include <QLocalSocket>
 
 #include <unistd.h>
-
-namespace {
-
-/* 托盘里的「退出」也要把 k9 保活关掉，否则几秒后又被拉起来 */
-void disableK9KeepAlive()
-{
-    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
-    QDir().mkpath(dir);
-    QFile marker(dir + QStringLiteral("/k9-disabled"));
-    if (marker.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        marker.write("# created by gxde-ai-see: the user quit from the todo tray\n");
-    }
-}
-
-} // namespace
 
 App::App(QObject *parent)
     : QObject(parent)
@@ -359,9 +341,22 @@ void App::ensureTray()
         }
     });
     menu->addSeparator();
-    menu->addAction(tr("退出小埃同学"), this, [this]() {
-        disableK9KeepAlive();
-        QCoreApplication::quit();
+    menu->addAction(tr("退出 GXDE 待办"), this, [this]() {
+        /* The todo tray is hosted by the shared daemon.  Exiting the Qt
+         * process here also tears down the portal and chat, so only remove
+         * the todo window and its tray icon.  The daemon remains available
+         * for the portal and can recreate the tray on the next --todo call. */
+        if (m_todoWindow) {
+            m_todoWindow->hide();
+            m_todoWindow->deleteLater();
+            m_todoWindow = nullptr;
+        }
+        if (m_tray) {
+            m_tray->hide();
+            m_tray->deleteLater();
+            m_tray = nullptr;
+        }
+        m_trayHintShown = false;
     });
     m_tray->setContextMenu(menu);
 
