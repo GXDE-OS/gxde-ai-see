@@ -18,6 +18,7 @@
 #include <QMimeData>
 #include <QScreen>
 #include <QStyleHints>
+#include <QTimer>
 #include <QUrl>
 #include <QWebEngineNewWindowRequest>
 #include <QWebEnginePage>
@@ -138,7 +139,18 @@ void WebChatWindow::activateForAsk()
 void WebChatWindow::startConversationWith(const QString &text, const QStringList &files)
 {
     activateForAsk();
-    m_bridge->ask(text, files);
+
+    /* On the first launch constructing QWebEngineView and mapping the window
+     * can still be in progress when this method is called from a drop signal.
+     * Post the request after the show/activate event has been processed.  The
+     * bridge keeps it queued until the web page calls ready(), so this covers
+     * both the first launch and a page reload without losing the ask. */
+    QTimer::singleShot(0, this, [this, text, files]() {
+        if (!m_bridge) {
+            return;
+        }
+        m_bridge->ask(text, files);
+    });
 }
 
 void WebChatWindow::notifyPermission(const QString &title)

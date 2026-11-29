@@ -86,6 +86,13 @@ bool App::init(bool daemon, bool forceShow, bool showTodo, bool showChat)
 
     m_model = new StagingModel(this);
 
+    /* Build the Quick panel while the desktop is idle.  Constructing the QML
+     * engine on the first drag used to block the drag event long enough for
+     * the pointer to leave the portal, making the portal appear late or not
+     * at all.  Keeping the window hidden here makes the first drag use the
+     * same fast path as subsequent drags. */
+    ensurePanel();
+
     /* gxde-k9 keeps restarting us; when the desktop has no portal support we
      * warn once and then stay idle instead of exiting (which would make k9
      * relaunch us every few seconds).  The Wayland window list binds
@@ -234,10 +241,16 @@ void App::ensurePanel()
     connect(m_panel, &PortalPanel::todoAdded, this, &App::onTodoAdded);
     connect(m_panel, &PortalPanel::askWithContent, this,
             [this](const QString &text, const QStringList &files) {
-                showChatWindow();
-                if (m_chatWindow) {
-                    m_chatWindow->startConversationWith(text, files);
-                }
+                /* A drop still owns the source's drag grab.  Creating and
+                 * mapping WebEngine synchronously here can prevent the grab
+                 * from being released, especially on the first chat launch.
+                 * Queue the launch until the drop event has unwound. */
+                QTimer::singleShot(0, this, [this, text, files]() {
+                    showChatWindow();
+                    if (m_chatWindow) {
+                        m_chatWindow->startConversationWith(text, files);
+                    }
+                });
             });
 }
 

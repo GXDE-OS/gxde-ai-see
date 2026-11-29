@@ -1,3 +1,10 @@
+gxde-ai-see (1.0.2~beta11) unstable; urgency=medium
+
+  * 修复首次拖动时传送门面板初始化过慢；拖到「问问小埃」时首次启动 Chat
+    不出现或请求丢失。
+
+ -- shenmo <shenmo@spark-app.store> Sun, 29 Nov 2026 20:20:00 +0800
+
 gxde-ai-see (1.0.2~beta10) unstable; urgency=medium
 
   * 关于对话框的上游链接改为 GitHub（原 Gitee），同步 debian/control

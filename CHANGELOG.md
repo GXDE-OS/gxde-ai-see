@@ -1,5 +1,9 @@
 # 更新日志
 
+## 1.0.2~beta11 — 2026-11-29
+
+- 修复首次拖动时传送门面板初始化过慢；拖到「问问小埃」时首次启动 Chat 不出现或请求丢失 · shenmo <shenmo@spark-app.store>
+
 ## 1.0.2~beta10 — 2026-11-29
 
 - 关于对话框的上游链接改为 GitHub · shenmo <shenmo@spark-app.store>
