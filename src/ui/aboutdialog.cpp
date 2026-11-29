@@ -19,7 +19,7 @@ void showAboutDialog(QWidget *parent, const QString &description)
     dialog->setVersion(QCoreApplication::applicationVersion());
     dialog->setDescription(description);
     dialog->setLicense(QStringLiteral("GPL-3.0-or-later"));
-    dialog->setWebsiteName(QStringLiteral("gitee.com/GXDE-OS/gxde-ai-see"));
-    dialog->setWebsiteLink(QStringLiteral("https://gitee.com/GXDE-OS/gxde-ai-see"));
+    dialog->setWebsiteName(QStringLiteral("github.com/GXDE-OS/gxde-ai-see"));
+    dialog->setWebsiteLink(QStringLiteral("https://github.com/GXDE-OS/gxde-ai-see"));
     dialog->show();
 }

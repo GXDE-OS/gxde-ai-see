@@ -30,7 +30,7 @@ Build-Depends: debhelper-compat (= 13),
                libgxde-bernese-qt6-dev
 Standards-Version: 4.6.2
 Rules-Requires-Root: no
-Homepage: https://gitee.com/GXDE-OS/gxde-ai-see
+Homepage: https://github.com/GXDE-OS/gxde-ai-see
 
 Package: gxde-ai-see
 Architecture: any
