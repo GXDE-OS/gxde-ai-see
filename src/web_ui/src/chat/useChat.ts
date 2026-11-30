@@ -13,9 +13,18 @@ export interface Approval {
   questions: AskQuestion[]
 }
 
+export interface Workspace {
+  path: string
+  name: string
+}
+
+function folderName(path: string) {
+  return path.split('/').filter(Boolean).at(-1) || '/'
+}
+
 interface State {
   workspace: string | null
-  workspaces: string[]
+  workspaces: Workspace[]
   loaded: boolean
   conversations: Conversation[]
   currentId: string | null
@@ -33,6 +42,8 @@ type Action =
   | { type: 'load'; store: ConversationStore }
   | { type: 'open'; id: string | null }
   | { type: 'workspace'; path: string }
+  | { type: 'renameWorkspace'; path: string; name: string }
+  | { type: 'deleteWorkspace'; path: string }
   | { type: 'reveal' }
   | { type: 'provider'; provider: Provider }
   | { type: 'rename'; id: string; title: string }
@@ -61,14 +72,27 @@ function reduce(state: State, action: Action): State {
     case 'load': {
       const folders = action.store.workspaces ?? []
       const code = folders.flatMap(folder => folder.sessions.map(session => ({ ...session, workspace: folder.path })))
-      return { ...state, loaded: true, workspaces: folders.map(folder => folder.path).filter(Boolean),
+      return { ...state, loaded: true, workspaces: folders.filter(folder => folder.path).map(({ path, name }) => ({ path, name: name || folderName(path) })),
         conversations: [...(action.store.conversations ?? []), ...code].sort(byRecent) }
     }
     case 'workspace': {
-      const add = !!action.path && !state.workspaces.includes(action.path)
+      const add = !!action.path && !state.workspaces.some(folder => folder.path === action.path)
       return { ...state, workspace: action.path, currentId: null,
-        workspaces: add ? [...state.workspaces, action.path] : state.workspaces,
+        workspaces: add ? [...state.workspaces, { path: action.path, name: folderName(action.path) }] : state.workspaces,
         revision: state.revision + Number(add) }
+    }
+    case 'renameWorkspace':
+      return { ...state, workspaces: state.workspaces.map(folder => folder.path === action.path
+        ? { ...folder, name: action.name } : folder), revision: state.revision + 1 }
+    case 'deleteWorkspace': {
+      const active = state.workspace === action.path
+      return { ...state,
+        workspaces: state.workspaces.filter(folder => folder.path !== action.path),
+        conversations: state.conversations.filter(session => session.workspace !== action.path),
+        workspace: active ? '' : state.workspace,
+        currentId: active ? null : state.currentId,
+        revision: state.revision + 1,
+      }
     }
     case 'open':
     case 'reveal': {
@@ -149,7 +173,9 @@ const INITIAL: State = {
 
 export interface Chat {
   workspace: string | null
-  workspaces: string[]
+  workspaces: Workspace[]
+  renameWorkspace: (path: string, name: string) => void
+  deleteWorkspace: (path: string) => void
   openWorkspace: (path: string) => void
   conversations: Conversation[]
   current: Conversation | undefined
@@ -232,7 +258,7 @@ export function useChat(bridge: Bridge | null): Chat {
     void bridge.saveConversations({
       version: 1,
       conversations: state.conversations.filter(item => item.workspace === undefined),
-      workspaces: ['', ...state.workspaces].map(path => ({ path, sessions: state.conversations.filter(item => item.workspace === path) })),
+      workspaces: [{ path: '' }, ...state.workspaces].map(folder => ({ ...folder, sessions: state.conversations.filter(item => item.workspace === folder.path) })),
     })
   }, [bridge, state])
 
@@ -342,6 +368,14 @@ export function useChat(bridge: Bridge | null): Chat {
   return {
     workspace: state.workspace,
     workspaces: state.workspaces,
+    renameWorkspace: (path, name) => dispatch({ type: 'renameWorkspace', path, name }),
+    deleteWorkspace: path => {
+      if (!path) return
+      for (const session of state.conversations) {
+        if (session.workspace === path) bridge?.forget(session.id)
+      }
+      dispatch({ type: 'deleteWorkspace', path })
+    },
     openWorkspace: path => { if (state.loaded) dispatch({ type: 'workspace', path }) },
     conversations: state.conversations,
     current,

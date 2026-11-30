@@ -70,7 +70,7 @@ export interface Conversation {
 export interface ConversationStore {
   version?: number
   current?: number
-  workspaces?: { path: string; sessions: Conversation[] }[]
+  workspaces?: { path: string; name?: string; sessions: Conversation[] }[]
   conversations?: Conversation[]
 }
 

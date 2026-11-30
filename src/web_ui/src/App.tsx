@@ -176,6 +176,15 @@ export function App() {
           workspace={chat.workspace}
           workspaces={chat.workspaces}
           onWorkspace={openWorkspace}
+          onRenameWorkspace={chat.renameWorkspace}
+          onDeleteWorkspace={path => {
+            if (path === chat.workspace) {
+              setDraft('')
+              setAttachments([])
+              setAskTitle(undefined)
+            }
+            chat.deleteWorkspace(path)
+          }}
           onPickWorkspace={() => void pickWorkspace()}
           sessions={chat.conversations}
           currentId={chat.current?.id ?? null}
@@ -191,7 +200,7 @@ export function App() {
       </div>
       <div className={clsx(frame.centerCol, local.centerCol)}>
         <ConversationPanel
-          workspace={chat.workspace}
+          workspaceName={chat.workspace === null ? null : chat.workspaces.find(folder => folder.path === chat.workspace)?.name ?? '无工作区'}
           conversation={chat.current}
           running={chat.running}
           busy={chat.runningId !== null && !chat.running}
