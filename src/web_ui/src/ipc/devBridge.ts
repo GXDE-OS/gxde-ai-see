@@ -243,9 +243,9 @@ export function installDevBridge() {
       reply(callId, () => ({ models: PRESETS[0]!.models.map(item => item.id) }))
     },
     pickWorkspace: (callId: number) => reply(callId, () => window.prompt('工作区文件夹', '/tmp/project') || ''),
-    pickAttachments: (callId: number) => {
+    pickAttachments: (callId: number, workspace: string) => {
       reply(callId, () => [
-        { path: '/tmp/gxde-dev-attachment.pdf', name: 'gxde-dev-attachment.pdf', image: false },
+        { path: `${(workspace || '/tmp').replace(/\/$/, '')}/gxde-dev-attachment.pdf`, name: 'gxde-dev-attachment.pdf', image: false },
       ])
     },
   }

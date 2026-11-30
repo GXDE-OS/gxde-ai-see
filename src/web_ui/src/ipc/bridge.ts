@@ -201,7 +201,7 @@ interface RawBridge extends RawSignals {
   saveSettings: QtMethod<[settings: ChatSettings], string>
   saveImage: QtMethod<[base64: string], string>
   pickWorkspace: QtMethod<[callId: number], string>
-  pickAttachments: QtMethod<[callId: number], Attachment[]>
+  pickAttachments: QtMethod<[callId: number, workspace: string], Attachment[]>
   attachmentPreview: QtMethod<[path: string], string>
   fetchAccountModels: QtMethod<[callId: number, accountId: string]>
 }
@@ -383,9 +383,9 @@ export class Bridge {
   }
 
   /** Let the user pick local files; resolves to [] when the dialog was cancelled. */
-  pickAttachments(): Promise<Attachment[]> {
+  pickAttachments(workspace: string): Promise<Attachment[]> {
     return this.request((id) => {
-      this.raw.pickAttachments(id)
+      this.raw.pickAttachments(id, workspace)
     }) as Promise<Attachment[]>
   }
 

@@ -358,10 +358,12 @@ void ChatBridge::pickWorkspace(int callId)
     dialog->open();
 }
 
-void ChatBridge::pickAttachments(int callId)
+void ChatBridge::pickAttachments(int callId, const QString &workspace)
 {
     QWindow *owner = QGuiApplication::focusWindow();
-    QFileDialog dialog(nullptr, tr("选择附件"), QDir::homePath());
+    const QFileInfo folder(workspace);
+    const QString directory = folder.isAbsolute() && folder.isDir() ? folder.absoluteFilePath() : QDir::homePath();
+    QFileDialog dialog(nullptr, tr("选择附件"), directory);
     dialog.setFileMode(QFileDialog::ExistingFiles);
     dialog.winId();
     dialog.windowHandle()->setTransientParent(owner);

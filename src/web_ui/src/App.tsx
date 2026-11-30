@@ -100,12 +100,12 @@ export function App() {
   /** The composer's + button: pick local files and add them to the message. */
   const pickAttachments = useCallback(() => {
     if (bridge === null) return
-    void bridge.pickAttachments().then((picked: Attachment[]) => {
+    void bridge.pickAttachments(chat.workspace ?? '').then((picked: Attachment[]) => {
       addAttachments(picked)
     }, () => {
       // A cancelled or failed dialog just leaves the message as it was.
     })
-  }, [bridge, addAttachments])
+  }, [bridge, chat.workspace, addAttachments])
 
   /* 图片附件的小缩略图，显示在输入框上方；非图片返回空 */
   useEffect(() => {

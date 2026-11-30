@@ -70,7 +70,7 @@ public:
     Q_INVOKABLE void fetchAccountModels(int callId, const QString &accountId);
     /** Let the user pick local files; answers with [{path, name, image}]. */
     Q_INVOKABLE void pickWorkspace(int callId);
-    Q_INVOKABLE void pickAttachments(int callId);
+    Q_INVOKABLE void pickAttachments(int callId, const QString &workspace);
 
     /** Bring the conversation of the running turn into view. */
     void revealTurn();
