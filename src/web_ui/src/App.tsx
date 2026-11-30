@@ -45,6 +45,9 @@ export function App() {
   // Title for the conversation an ask from the panel starts.
   const [askTitle, setAskTitle] = useState<string | undefined>(undefined)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const openSettings = () => {
+    if (bridge && !bridge.openNativeSettings()) setSettingsOpen(true)
+  }
   const [notice, setNotice] = useState<string | undefined>(undefined)
   const [focusRequest, setFocusRequest] = useState(0)
 
@@ -153,9 +156,7 @@ export function App() {
           onDelete={chat.remove}
           runningId={chat.runningId}
           waitingIds={chat.approvals.map(item => item.conversationId)}
-          onSettings={bridge === null ? undefined : () => {
-            setSettingsOpen(true)
-          }}
+          onSettings={bridge === null ? undefined : openSettings}
         />
       </div>
       <div className={clsx(frame.centerCol, local.centerCol)}>
@@ -174,9 +175,7 @@ export function App() {
                 accounts={accounts}
                 provider={chat.provider}
                 onSelect={chat.setProvider}
-                onManage={() => {
-                  setSettingsOpen(true)
-                }}
+                onManage={openSettings}
               />
             </>
           )}

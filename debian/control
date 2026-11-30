@@ -36,7 +36,7 @@ Homepage: https://github.com/GXDE-OS/gxde-ai-see
 Package: gxde-ai-see
 Architecture: any
 Depends: ${shlibs:Depends}, ${misc:Depends},
-         qml6-module-qtquick-controls-gxde (>= 0.1.2-1),
+         qml6-module-qtquick-controls-gxde (>= 0.1.4-1),
          qml6-module-qtquick-effects,
          qml6-module-qtwebengine,
          qml6-module-qtwebchannel,

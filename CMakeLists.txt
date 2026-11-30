@@ -98,6 +98,8 @@ target_sources(gxde-ai-see PRIVATE ${WEBUI_RCC_CPP})
 # The portal panel is Qt Quick, styled by GXTK7 (QtQuick.Controls.Gxde).
 qt_policy(SET QTP0001 NEW)
 set(GXDE_AI_SEE_QML_FILES
+    src/qml/ChatSettingsWindow.qml
+    src/qml/AccountEditor.qml
     src/qml/ChatMainWindow.qml
     src/qml/PortalPanel.qml
     src/qml/PortalZone.qml

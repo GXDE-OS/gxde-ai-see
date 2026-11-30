@@ -31,6 +31,7 @@ public:
 
     static QWebEngineScript bootstrapScript();
     Q_INVOKABLE void pageReset();
+    Q_INVOKABLE void openSettings() { Q_EMIT settingsRequested(); }
 
     bool busy() const { return !m_turnConversation.isEmpty(); }
     QString mode() const;
@@ -73,9 +74,10 @@ public:
     /** Bring the conversation of the running turn into view. */
     void revealTurn();
     /** Stop AI Core; the next request starts it again. */
-    void restartCore();
+    Q_INVOKABLE void restartCore();
 
 signals:
+    void settingsRequested();
     void busyChanged();
     void modeChanged();
 

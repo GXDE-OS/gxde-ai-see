@@ -50,7 +50,35 @@ GX.GXMainWindow {
         view.url = pageUrl
     }
 
+    property var settingsWindow: null
+    property int nextSettingsRequest: 0
+    function showSettings() {
+        if (!settingsWindow)
+            settingsWindow = settingsComponent.createObject(window)
+        settingsWindow.open()
+    }
+    Component {
+        id: settingsComponent
+        ChatSettingsWindow {
+            bridge: window.bridge
+            transientParent: window
+            allocateId: () => --window.nextSettingsRequest
+            onClosed: {
+                window.settingsWindow = null
+                destroy()
+            }
+        }
+    }
+    Connections {
+        target: window.bridge
+        function onSettingsRequested() { window.showSettings() }
+    }
+
     titlebar.menu: GX.Menu {
+        GX.MenuItem {
+            text: qsTr("设置")
+            onTriggered: window.showSettings()
+        }
         GX.Menu {
             title: qsTr("外观")
             GX.MenuItem {

@@ -1,0 +1,218 @@
+// SPDX-FileCopyrightText: 2026 GXDE OS Team
+// SPDX-License-Identifier: GPL-3.0-or-later
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls.Gxde as GX
+
+GX.GXSettingsDialog {
+    id: root
+    required property var bridge
+    required property var allocateId
+    title: qsTr("设置")
+    frameWidth: Math.min(790, Screen.desktopAvailableWidth - 72)
+    frameHeight: Math.min(580, Screen.desktopAvailableHeight - 76)
+    readonly property int fieldWidth: frameWidth - 260
+    property var callbacks: ({})
+    property var accounts: []
+    property var presets: []
+    property string activeId: ""
+    property string selectedId: ""
+    readonly property var active: accounts.find(a => a.id === activeId)
+    readonly property var selected: accounts.find(a => a.id === selectedId) || active || accounts[0]
+    property var keys: []
+    property string accountStatus: ""
+    property string keyStatus: ""
+    property string generalStatus: ""
+    property bool accountsReady: false
+    property bool changingAccount: false
+    property bool changingKey: false
+
+    function request(method, args, done) {
+        const id = allocateId()
+        callbacks[id] = done
+        bridge[method](id, ...args)
+    }
+    function loadAccounts() {
+        request("listAccounts", [], (list, error) => {
+            accountsReady = !error
+            if (error) { accountStatus = error; return }
+            accounts = list.accounts || []
+            presets = list.presets || []
+            activeId = list.activeAccountId || ""
+        })
+    }
+    function changeAccount(method, args, done) {
+        changingAccount = true
+        accountStatus = ""
+        request(method, args, (result, error) => {
+            changingAccount = false
+            accountStatus = error
+            if (done) done(result, error)
+        })
+    }
+    function edit(original) {
+        const editor = editorComponent.createObject(root, { original: original })
+        editor.open()
+    }
+    Component {
+        id: editorComponent
+        AccountEditor {
+            owner: root
+            transientParent: root
+            onClosed: destroy()
+        }
+    }
+    Connections {
+        target: root.bridge
+        function onReplied(callId, result, error) {
+            const callback = root.callbacks[callId]
+            if (!callback) return
+            delete root.callbacks[callId]
+            callback(result, error)
+        }
+        function onAccountsChanged() { root.loadAccounts() }
+    }
+    onOpened: {
+        const current = bridge.settings()
+        setValue("general.chat.portal", current.portalEnabled)
+        setValue("general.chat.mcp", current.mcpServers)
+        setValue("general.chat.prompt", current.systemPrompt)
+        loadAccounts()
+        request("listSearchKeys", [], (result, error) => {
+            keyStatus = error
+            if (!error) keys = result.providers
+        })
+    }
+    settings: ({groups: [
+        {key:"accounts", name:qsTr("模型账号"), groups:[{key:"providers", options:[{key:"list",type:"accounts"}]}]},
+        {key:"search", name:qsTr("联网搜索"), groups:[{key:"keys", options:[{key:"providers",type:"keys"}]}]},
+        {key:"general", name:qsTr("通用设置"), groups:[{key:"chat", options:[
+            {key:"portal",type:"checkbox",text:qsTr("拖拽时唤起传送门"),default:true},
+            {key:"mcp",type:"multiline",label:qsTr("MCP 服务器（JSON 数组）"),default:""},
+            {key:"prompt",type:"multiline",label:qsTr("额外系统提示词"),default:""},
+            {key:"save",type:"save"}
+        ]}]}
+    ]})
+    delegates: ({ accounts: accountsPanel, keys: keysPanel, multiline: textEditor, save: savePanel })
+
+    Component {
+        id: accountsPanel
+        ColumnLayout {
+            required property var dialog
+            required property var option
+            width: root.fieldWidth
+            GX.ComboBox {
+                Layout.fillWidth: true
+                model: root.accounts.map(a => (a.id === root.activeId ? "✓ " : "") + a.name + " · " + a.model)
+                currentIndex: root.accounts.indexOf(root.selected)
+                onActivated: index => root.selectedId = root.accounts[index].id
+                Accessible.name: qsTr("模型账号")
+            }
+            RowLayout {
+                enabled: root.accountsReady && !root.changingAccount
+                GX.Button { text: qsTr("添加"); onClicked: root.edit(null) }
+                GX.Button { text: qsTr("编辑"); enabled: !!root.selected; onClicked: root.edit(root.selected) }
+                GX.Button {
+                    text: qsTr("删除"); enabled: !!root.selected && root.selected.id !== root.activeId
+                    onClicked: root.changeAccount("deleteAccount", [root.selected.id])
+                }
+                GX.Button {
+                    text: qsTr("设为默认"); enabled: !!root.selected && root.selected.id !== root.activeId
+                    onClicked: root.changeAccount("activateAccount", [root.selected.id, ""])
+                }
+            }
+            GX.Label { text: qsTr("当前模型"); visible: !!root.active }
+            GX.ComboBox {
+                Layout.fillWidth: true
+                visible: !!root.active
+                enabled: !root.changingAccount
+                model: root.active ? root.active.models.map(m => m.id) : []
+                currentIndex: model.indexOf(root.active?.model)
+                onActivated: index => root.changeAccount("activateAccount", [root.active.id, model[index]])
+            }
+            GX.Label {
+                Layout.fillWidth: true; wrapMode: Text.Wrap
+                text: root.accountStatus || (!root.accountsReady ? qsTr("正在读取账号…") :
+                    !root.accounts.length ? qsTr("尚未添加模型账号") : "")
+                visible: text.length > 0
+            }
+        }
+    }
+    Component {
+        id: keysPanel
+        ColumnLayout {
+            required property var dialog
+            required property var option
+            width: root.fieldWidth
+            Repeater {
+                model: root.keys
+                delegate: ColumnLayout {
+                    id: keyRow
+                    required property var modelData
+                    property bool saved: modelData.saved
+                    Layout.fillWidth: true
+                    function update(value) {
+                        root.changingKey = true
+                        root.request("updateSearchKey", [modelData.id, value], (_, error) => {
+                            root.changingKey = false
+                            root.keyStatus = error
+                            if (!error) { saved = !!value; secret.clear() }
+                        })
+                    }
+                    GX.Label { text: ({gemini:"Google (Gemini)", dashscope:"千问 (DashScope)", deepseek:"DeepSeek", exa:"Exa", perplexity:"Perplexity"})[keyRow.modelData.id] || keyRow.modelData.id }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        enabled: !root.changingKey
+                        GX.TextField {
+                            id: secret
+                            Layout.fillWidth: true
+                            echoMode: TextInput.Password
+                            placeholderText: keyRow.saved ? qsTr("已保存，输入新密钥可替换") : "API Key"
+                        }
+                        GX.Button { text: qsTr("保存"); enabled: !!secret.text.trim(); onClicked: keyRow.update(secret.text.trim()) }
+                        GX.Button { text: qsTr("清除"); enabled: keyRow.saved; onClicked: keyRow.update("") }
+                    }
+                }
+            }
+            GX.Label { Layout.fillWidth: true; text: root.keyStatus; visible: !!text; wrapMode: Text.Wrap }
+        }
+    }
+    Component {
+        id: textEditor
+        ColumnLayout {
+            required property var dialog
+            required property var option
+            id: editor
+            width: root.fieldWidth
+            GX.Label { text: editor.option.label }
+            GX.TextArea {
+                Layout.fillWidth: true
+                Layout.minimumHeight: 78
+                wrapMode: TextEdit.Wrap
+                text: root.value(editor.option.key) || ""
+                onTextChanged: if (activeFocus) root.setValue(editor.option.key, text)
+            }
+        }
+    }
+    Component {
+        id: savePanel
+        ColumnLayout {
+            required property var dialog
+            required property var option
+            width: root.fieldWidth
+            GX.Label { Layout.fillWidth: true; text: root.generalStatus; visible: !!text; wrapMode: Text.Wrap }
+            GX.Button {
+                text: qsTr("保存通用设置")
+                highlighted: true
+                onClicked: {
+                    root.generalStatus = root.bridge.saveSettings({
+                        portalEnabled:root.value("general.chat.portal"), mcpServers:root.value("general.chat.mcp"),
+                        systemPrompt:root.value("general.chat.prompt")
+                    })
+                    if (!root.generalStatus) root.close()
+                }
+            }
+        }
+    }
+}

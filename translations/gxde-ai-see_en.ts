@@ -3,6 +3,7 @@
 <TS version="2.1" language="en">
 <context>
     <name>ChatMainWindow</name>
+    <message><source>设置</source><translation>Settings</translation></message>
     <message><source>外观</source><translation>Appearance</translation></message>
     <message><source>跟随系统</source><translation>Follow system</translation></message>
     <message><source>浅色</source><translation>Light</translation></message>
@@ -1169,5 +1170,53 @@ to choose a window</translation>
         <source>拖到窗口上停留片刻，切换到该窗口</source>
         <translation>Hold over a window for a moment to switch to it</translation>
     </message>
+</context>
+<context>
+    <name>ChatSettingsWindow</name>
+    <message><source>MCP 服务器（JSON 数组）</source><translation>MCP servers (JSON array)</translation></message>
+    <message><source>保存</source><translation>Save</translation></message>
+    <message><source>保存通用设置</source><translation>Save general settings</translation></message>
+    <message><source>删除</source><translation>Delete</translation></message>
+    <message><source>尚未添加模型账号</source><translation>No model accounts yet</translation></message>
+    <message><source>已保存，输入新密钥可替换</source><translation>Saved. Enter a new key to replace it</translation></message>
+    <message><source>当前模型</source><translation>Current model</translation></message>
+    <message><source>拖拽时唤起传送门</source><translation>Show the portal when dragging</translation></message>
+    <message><source>模型账号</source><translation>Model accounts</translation></message>
+    <message><source>正在读取账号…</source><translation>Loading accounts…</translation></message>
+    <message><source>添加</source><translation>Add</translation></message>
+    <message><source>清除</source><translation>Clear</translation></message>
+    <message><source>编辑</source><translation>Edit</translation></message>
+    <message><source>联网搜索</source><translation>Web search</translation></message>
+    <message><source>设为默认</source><translation>Set as default</translation></message>
+    <message><source>设置</source><translation>Settings</translation></message>
+    <message><source>通用设置</source><translation>General</translation></message>
+    <message><source>额外系统提示词</source><translation>Additional system instructions</translation></message>
+</context>
+<context>
+    <name>AccountEditor</name>
+    <message><source>%1 的上下文窗口必须是正整数</source><translation>The context window for %1 must be a positive integer</translation></message>
+    <message><source>Core 默认值</source><translation>Core default</translation></message>
+    <message><source>上下文窗口（tokens）</source><translation>Context window (tokens)</translation></message>
+    <message><source>保存</source><translation>Save</translation></message>
+    <message><source>区域端点</source><translation>Regional endpoint</translation></message>
+    <message><source>协议</source><translation>Protocol</translation></message>
+    <message><source>取消</source><translation>Cancel</translation></message>
+    <message><source>接口地址</source><translation>Base URL</translation></message>
+    <message><source>服务商</source><translation>Provider</translation></message>
+    <message><source>未取得模型列表</source><translation>No models were returned</translation></message>
+    <message><source>模型列表（以逗号分隔）</source><translation>Models (comma-separated)</translation></message>
+    <message><source>添加账号</source><translation>Add account</translation></message>
+    <message><source>留空保留已有密钥</source><translation>Leave blank to keep the saved key</translation></message>
+    <message><source>编辑账号</source><translation>Edit account</translation></message>
+    <message><source>自定义服务商</source><translation>Custom provider</translation></message>
+    <message><source>获取密钥说明</source><translation>API key documentation</translation></message>
+    <message><source>获取模型</source><translation>Fetch models</translation></message>
+    <message><source>请输入 API Key</source><translation>Enter an API key</translation></message>
+    <message><source>请输入有效的 HTTP 或 HTTPS 地址</source><translation>Enter a valid HTTP or HTTPS URL</translation></message>
+    <message><source>请输入至少一个模型</source><translation>Enter at least one model</translation></message>
+    <message><source>请输入账号名称</source><translation>Enter an account name</translation></message>
+    <message><source>读取中…</source><translation>Loading…</translation></message>
+    <message><source>账号名称</source><translation>Account name</translation></message>
+    <message><source>默认模型</source><translation>Default model</translation></message>
 </context>
 </TS>
