@@ -394,6 +394,12 @@ void ChatBridge::fetchAccountModels(int callId, const QString &accountId)
                              replyTo(callId));
 }
 
+qint64 ChatBridge::attachmentSize(const QString &path) const
+{
+    const QFileInfo file(path);
+    return file.isFile() ? file.size() : -1;
+}
+
 QString ChatBridge::attachmentPreview(const QString &path) const
 {
     QImageReader reader(path);

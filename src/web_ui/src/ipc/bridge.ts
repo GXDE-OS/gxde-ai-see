@@ -204,6 +204,7 @@ interface RawBridge extends RawSignals {
   saveImage: QtMethod<[base64: string], string>
   pickWorkspace: QtMethod<[callId: number], string>
   pickAttachments: QtMethod<[callId: number, workspace: string], Attachment[]>
+  attachmentSize: QtMethod<[path: string], number>
   attachmentPreview: QtMethod<[path: string], string>
   fetchAccountModels: QtMethod<[callId: number, accountId: string]>
 }
@@ -380,6 +381,10 @@ export class Bridge {
   }
 
   /** 图片附件的 data URL 缩略图；不是图片时返回 ''。 */
+  attachmentSize(path: string): Promise<number> {
+    return this.invoke(this.raw.attachmentSize, path)
+  }
+
   attachmentPreview(path: string): Promise<string> {
     return this.invoke(this.raw.attachmentPreview, path)
   }

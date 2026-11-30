@@ -238,6 +238,7 @@ export function installDevBridge() {
       done?.(valid ? '' : 'MCP 配置不是合法的 JSON 数组')
     },
     saveImage: (_base64: string, done: Callback) => done?.(`/tmp/gxde-dev-${crypto.randomUUID()}.png`),
+    attachmentSize: (_path: string, done: Callback) => done?.(34330),
     attachmentPreview: (_path: string, done: Callback) => done?.(''),
     fetchAccountModels: (callId: number) => {
       reply(callId, () => ({ models: PRESETS[0]!.models.map(item => item.id) }))

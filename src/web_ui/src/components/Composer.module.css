@@ -37,59 +37,55 @@
   background: var(--gxde-accent-hover);
 }
 
-/* 输入框上方的待发送附件（DSH 风格：先预览再发送） */
+
 .attachments {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  padding: 0 4px 6px;
+  gap: 8px;
+  padding: 0 4px 12px;
+  max-height: 180px;
+  overflow-y: auto;
 }
 
 .chip {
   display: flex;
   align-items: center;
-  gap: 6px;
-  max-width: 230px;
-  padding: 3px 6px;
-  border: 0.5px solid var(--dsw-alias-border-l4);
+  gap: 10px;
+  box-sizing: border-box;
+  min-height: 56px;
+  width: 220px;
+  max-width: 100%;
+  padding: 8px 6px 8px 12px;
+  border: 1px solid var(--dsw-alias-border-l3);
   border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-3);
+  background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-primary);
-  font-size: 12px;
-}
-
-.chipImage {
-  padding: 3px 6px 3px 3px;
 }
 
 .chipThumb {
+  flex: none;
   width: 36px;
-  height: 28px;
+  height: 36px;
   border-radius: 5px;
   object-fit: cover;
 }
 
-.chipGlyph {
-  font-size: 14px;
-}
-
-.chipName {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+.chipGlyph { display: flex; flex: none; color: var(--gxde-row-selected-accent); }
+.chipDetails { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; }
+.chipName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 18px; }
+.chipSize { color: var(--dsw-alias-label-tertiary); font-size: 11px; line-height: 16px; }
 
 .chipRemove {
+  flex: none;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: none;
+  border-radius: 6px;
   background: transparent;
-  color: inherit;
-  opacity: 0.55;
-  font-size: 14px;
-  line-height: 1;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 18px;
   cursor: pointer;
 }
-
-.chipRemove:hover {
-  opacity: 1;
-}
+.chipRemove:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.chipRemove:focus-visible { outline: 2px solid var(--gxde-row-selected-accent); }

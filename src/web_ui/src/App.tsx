@@ -59,7 +59,7 @@ export function App() {
   const modes = useModes(bridge)
   const [draft, setDraft] = useState('')
   const [attachments, setAttachments] = useState<Attachment[]>([])
-  const [thumbnails, setThumbnails] = useState<Record<string, string>>({})
+  const [thumbnails, setThumbnails] = useState<Record<string, { thumbnail: string; size: number }>>({})
   // Title for the conversation an ask from the panel starts.
   const [askTitle, setAskTitle] = useState<string | undefined>(undefined)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -132,7 +132,7 @@ export function App() {
       return
     }
     let alive = true
-    void Promise.all(attachments.map(async (item) => [item.path, await bridge.attachmentPreview(item.path).catch(() => '')] as const))
+    void Promise.all(attachments.map(async (item) => [item.path, { thumbnail: await bridge.attachmentPreview(item.path).catch(() => ''), size: await bridge.attachmentSize(item.path).catch(() => -1) }] as const))
       .then((entries) => {
         if (alive) setThumbnails(Object.fromEntries(entries))
       })
@@ -245,7 +245,7 @@ export function App() {
           notice={notice}
           focusRequest={focusRequest}
           onAttach={bridge === null ? undefined : pickAttachments}
-          attachments={attachments.map(item => ({ path: item.path, name: item.name, thumbnail: thumbnails[item.path] ?? '' }))}
+          attachments={attachments.map(item => ({ path: item.path, name: item.name, thumbnail: thumbnails[item.path]?.thumbnail ?? '', size: thumbnails[item.path]?.size }))}
           onRemoveAttachment={removeAttachment}
           onSend={send}
           onStop={chat.stop}

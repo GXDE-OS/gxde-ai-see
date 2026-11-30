@@ -6,6 +6,7 @@ import { Component, createRef, useEffect, useRef } from 'react'
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import clsx from 'clsx'
 import appIcon from '../assets/app-icon.png'
+import fileIcon from '../assets/icons/file_read.svg'
 import sendIcon from '../assets/icons/send.svg'
 import { t } from '../chat/strings'
 import ib from '../vendor/dsh/conversation/InputBar.module.css'
@@ -34,7 +35,14 @@ export interface ComposerAttachment {
   path: string
   name: string
   /** 图片附件的 data URL 缩略图，非图片为空。 */
+  size?: number
   thumbnail?: string
+}
+
+function fileSize(size: number | undefined): string {
+  if (size === undefined || !Number.isFinite(size) || size < 0) return ''
+  const unit = Math.min(3, Math.floor(Math.log(Math.max(1, size)) / Math.log(1024)))
+  return `${(size / 1024 ** unit).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${['B', 'KiB', 'MiB', 'GiB'][unit]}`
 }
 
 export interface ComposerProps {
@@ -113,11 +121,11 @@ export function Composer({ variant, text, onTextChange, running = false, onSend,
       {attachments.length > 0 && (
         <div className={local.attachments} data-composer-attachments>
           {attachments.map(item => (
-            <div key={item.path} className={clsx(local.chip, item.thumbnail ? local.chipImage : local.chipFile)} title={item.path}>
+            <div key={item.path} className={local.chip} title={item.path}>
               {item.thumbnail !== undefined && item.thumbnail !== ''
                 ? <img className={local.chipThumb} src={item.thumbnail} alt="" />
-                : <span className={local.chipGlyph} aria-hidden>📎</span>}
-              <span className={local.chipName}>{item.name}</span>
+                : <span className={local.chipGlyph}><MaskIcon src={fileIcon} size={24} /></span>}
+              <span className={local.chipDetails}><span className={local.chipName}>{item.name}</span><span className={local.chipSize}>{fileSize(item.size) || '文件'}</span></span>
               {onRemoveAttachment !== undefined && (
                 <button
                   type="button"
