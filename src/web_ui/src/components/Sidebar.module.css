@@ -133,3 +133,26 @@
     transition: none;
   }
 }
+
+.root > .newSession:first-child { margin-bottom: 2px; }
+
+.folderHeader { display: flex; align-items: center; gap: 4px; }
+.folderHeader button, .pickFolder {
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: inherit;
+  font: inherit;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+.folderHeader button:hover, .pickFolder:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.folderHeader button:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: start;
+}
+.nested { margin-inline-start: 12px; }

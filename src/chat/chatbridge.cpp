@@ -167,7 +167,7 @@ QJsonArray ChatBridge::modes() const
 }
 
 void ChatBridge::send(const QString &conversationId, const QJsonArray &history,
-                      const QString &providerAccountId, const QString &model, const QString &effort)
+                      const QString &providerAccountId, const QString &model, const QString &effort, const QString &workspace)
 {
     /* ChatClient::send() drops a running turn without a word */
     if (busy()) {
@@ -184,7 +184,7 @@ void ChatBridge::send(const QString &conversationId, const QJsonArray &history,
 
     m_turnConversation = conversationId;
     Q_EMIT busyChanged();
-    m_client->send(conversationId, messages, { providerAccountId, model, effort });
+    m_client->send(conversationId, messages, { providerAccountId, model, effort }, workspace);
 }
 
 void ChatBridge::summarizeTitle(int callId, const QString &question, const QString &answer,
@@ -339,6 +339,23 @@ QString ChatBridge::saveImage(const QString &base64)
                          QUuid::createUuid().toString(QUuid::WithoutBraces) +
                          QStringLiteral(".png");
     return image.save(path) ? path : QString();
+}
+
+void ChatBridge::pickWorkspace(int callId)
+{
+    QWindow *owner = QGuiApplication::focusWindow();
+    auto *dialog = new QFileDialog(nullptr, tr("打开工作区文件夹"), QDir::homePath());
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setFileMode(QFileDialog::Directory);
+    dialog->setOption(QFileDialog::ShowDirsOnly);
+    dialog->winId();
+    dialog->windowHandle()->setTransientParent(owner);
+    connect(dialog, &QDialog::finished, this, [this, dialog, callId](int result) {
+        const QString path = result == QDialog::Accepted
+            ? QFileInfo(dialog->selectedFiles().value(0)).canonicalFilePath() : QString();
+        replyTo(callId)(path, QString());
+    });
+    dialog->open();
 }
 
 void ChatBridge::pickAttachments(int callId)

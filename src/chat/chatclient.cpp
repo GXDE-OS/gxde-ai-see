@@ -3,6 +3,8 @@
 
 #include "chatclient.h"
 
+#include <QFileInfo>
+
 #include <QJsonArray>
 #include <QJsonDocument>
 
@@ -128,18 +130,23 @@ ChatClient::~ChatClient()
 }
 
 void ChatClient::send(const QString &conversationId, const QVector<ChatMessage> &history,
-                      const ChatProvider &provider)
+                      const ChatProvider &provider, const QString &workspace)
 {
     cancel();
     if (history.isEmpty() || history.constLast().role != QStringLiteral("user")) {
         Q_EMIT failed(tr("没有要发送的消息"));
         return;
     }
-    startTurn(conversationId, history, provider);
+    const QFileInfo folder(workspace);
+    if (!workspace.isEmpty() && (!folder.isAbsolute() || !folder.isDir())) {
+        Q_EMIT failed(tr("工作区文件夹不可用：%1").arg(workspace));
+        return;
+    }
+    startTurn(conversationId, history, provider, workspace);
 }
 
 void ChatClient::startTurn(const QString &conversationId, const QVector<ChatMessage> &history,
-                           const ChatProvider &provider)
+                           const ChatProvider &provider, const QString &workspace)
 {
     m_turnConversation = conversationId;
     m_turnEffort = provider.effort;
@@ -187,7 +194,7 @@ void ChatClient::startTurn(const QString &conversationId, const QVector<ChatMess
             }
             core->call(
                 QStringLiteral("session/new"),
-                { { QStringLiteral("cwd"), AiCore::workspace() },
+                { { QStringLiteral("cwd"), workspace.isEmpty() ? AiCore::workspace() : workspace },
                   { QStringLiteral("mcpServers"), mcpServers() } },
                 [=, this](const QJsonValue &result, const QString &error) {
                     if (token != m_turnToken) {

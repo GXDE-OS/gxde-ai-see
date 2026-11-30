@@ -112,7 +112,8 @@ void AiCore::start()
         }
     });
 
-    /* The sessions work in the user's home.  AI Core treats an untrusted
+    /* Chat sessions use the home directory; Code sessions specify their folder
+     * in session/new. AI Core treats an untrusted
      * workspace as read-mostly: no MCP servers and no auto-approving modes.
      * --skip-trust trusts it for this process only, nothing is persisted. */
     m_process->start(binary, { QStringLiteral("--acp"), QStringLiteral("--skip-trust") });

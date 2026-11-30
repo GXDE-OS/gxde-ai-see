@@ -55,8 +55,26 @@ export function App() {
   const open = useCallback((id: string | null) => {
     setAskTitle(undefined)
     setAttachments([])
+    if (chat.workspace !== (chat.conversations.find(item => item.id === id)?.workspace ?? null)) setDraft('')
     openChat(id)
-  }, [openChat])
+  }, [openChat, chat.workspace, chat.conversations])
+
+  const openWorkspace = (path: string) => {
+    setAskTitle(undefined)
+    setDraft('')
+    setAttachments([])
+    chat.openWorkspace(path)
+  }
+
+  const pickWorkspace = async () => {
+    if (!bridge) return
+    try {
+      const path = await bridge.pickWorkspace()
+      if (path) openWorkspace(path)
+    } catch (error) {
+      setNotice(String(error))
+    }
+  }
 
   const insert = useCallback((text: string) => {
     setDraft(current => current === '' || current.endsWith('\n') ? current + text : `${current}\n${text}`)
@@ -110,7 +128,7 @@ export function App() {
     const off = bridge.on('askRequested', (text, files) => {
       openChat(null)
       setDraft(text)
-      addAttachments(files.map(file => ({ path: file, name: fileName(file), image: false })))
+      setAttachments(files.map(file => ({ path: file, name: fileName(file), image: false })))
       const title = text === '' ? fileName(files[0] ?? '') : text.replace(/\s+/g, ' ').trim().slice(0, 24)
       setAskTitle(title === '' ? undefined : title)
       setFocusRequest(n => n + 1)
@@ -119,6 +137,15 @@ export function App() {
     bridge.ready()
     return off
   }, [bridge, openChat, addAttachments])
+
+  useEffect(() => bridge?.on('turnRevealRequested', () => {
+    const running = chat.conversations.find(item => item.id === chat.runningId)
+    if (running && (running.workspace ?? null) !== chat.workspace) {
+      setDraft('')
+      setAttachments([])
+      setAskTitle(undefined)
+    }
+  }), [bridge, chat.conversations, chat.runningId, chat.workspace])
 
   useEffect(() => bridge?.on('settingFailed', setNotice), [bridge])
 
@@ -146,6 +173,10 @@ export function App() {
     <div className={clsx(frame.frame, local.frame)} style={{ gridTemplateColumns: `${SIDEBAR_WIDTH}px minmax(0, 1fr) 0px` }}>
       <div className={clsx(frame.sidebarCol, local.sidebarCol)}>
         <Sidebar
+          workspace={chat.workspace}
+          workspaces={chat.workspaces}
+          onWorkspace={openWorkspace}
+          onPickWorkspace={() => void pickWorkspace()}
           sessions={chat.conversations}
           currentId={chat.current?.id ?? null}
           onNew={() => {
@@ -160,7 +191,14 @@ export function App() {
         />
       </div>
       <div className={clsx(frame.centerCol, local.centerCol)}>
-        <ConversationPanel
+        {chat.workspace === '' ? (
+          <div className={local.codeStart}>
+            <h2>Code</h2>
+            <button type="button" onClick={() => void pickWorkspace()}>打开工作区文件夹</button>
+            {notice && <div role="status">{notice}</div>}
+          </div>
+        ) : <ConversationPanel
+          workspace={chat.workspace}
           conversation={chat.current}
           running={chat.running}
           busy={chat.runningId !== null && !chat.running}
@@ -190,7 +228,7 @@ export function App() {
           onRetry={chat.retry}
           onEdit={chat.edit}
           onFork={chat.fork}
-        />
+        />}
       </div>
       <div className={frame.rightbarCol} />
       {settingsOpen && bridge !== null && (

@@ -54,6 +54,7 @@ export interface Attachment {
 }
 
 export interface Conversation {
+  workspace?: string
   id: string
   title: string
   updatedAt: number
@@ -68,6 +69,7 @@ export interface Conversation {
 export interface ConversationStore {
   version?: number
   current?: number
+  workspaces?: { path: string; sessions: Conversation[] }[]
   conversations?: Conversation[]
 }
 
@@ -179,7 +181,7 @@ interface RawBridge extends RawSignals {
 
   ready: QtMethod<[]>
   modes: QtMethod<[], ChatMode[]>
-  send: QtMethod<[conversationId: string, history: ChatMessage[], providerAccountId: string, model: string, effort: string]>
+  send: QtMethod<[conversationId: string, history: ChatMessage[], providerAccountId: string, model: string, effort: string, workspace: string]>
   summarizeTitle: QtMethod<[callId: number, question: string, answer: string, providerAccountId: string, model: string]>
   cancel: QtMethod<[]>
   forget: QtMethod<[conversationId: string]>
@@ -198,6 +200,7 @@ interface RawBridge extends RawSignals {
   settings: QtMethod<[], ChatSettings>
   saveSettings: QtMethod<[settings: ChatSettings], string>
   saveImage: QtMethod<[base64: string], string>
+  pickWorkspace: QtMethod<[callId: number], string>
   pickAttachments: QtMethod<[callId: number], Attachment[]>
   attachmentPreview: QtMethod<[path: string], string>
   fetchAccountModels: QtMethod<[callId: number, accountId: string]>
@@ -272,8 +275,8 @@ export class Bridge {
    * Answer the last message of history, which must be the user's.  Replies
    * stream in as delta / thought / toolCall and end with finished or failed.
    */
-  send(conversationId: string, history: ChatMessage[], provider?: Provider): void {
-    this.raw.send(conversationId, history, provider?.accountId ?? '', provider?.model ?? '', provider?.effort ?? '')
+  send(conversationId: string, history: ChatMessage[], provider?: Provider, workspace = ''): void {
+    this.raw.send(conversationId, history, provider?.accountId ?? '', provider?.model ?? '', provider?.effort ?? '', workspace)
   }
 
   /** Rejects when the model gave no usable title. */
@@ -373,6 +376,10 @@ export class Bridge {
   /** 图片附件的 data URL 缩略图；不是图片时返回 ''。 */
   attachmentPreview(path: string): Promise<string> {
     return this.invoke(this.raw.attachmentPreview, path)
+  }
+
+  pickWorkspace(): Promise<string> {
+    return this.request(id => this.raw.pickWorkspace(id)) as Promise<string>
   }
 
   /** Let the user pick local files; resolves to [] when the dialog was cancelled. */

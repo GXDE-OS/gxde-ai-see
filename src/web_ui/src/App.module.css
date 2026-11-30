@@ -34,3 +34,21 @@
 :global(html[data-gxde-backdrop][data-gxde-scheme='dark']) .centerCol {
   background: #1c1c1ec7;
 }
+
+.codeStart {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 16px;
+}
+.codeStart h2 { margin: 0; }
+.codeStart button {
+  padding: 8px 16px;
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-button-elevated-fill);
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+}

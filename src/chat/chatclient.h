@@ -57,7 +57,7 @@ public:
      * \a conversationId ties the turn to its AI Core session.
      */
     void send(const QString &conversationId, const QVector<ChatMessage> &history,
-              const ChatProvider &provider);
+              const ChatProvider &provider, const QString &workspace = {});
     void cancel();
 
     /** Drop the session of a conversation that was deleted. */
@@ -111,7 +111,7 @@ private:
     };
 
     void startTurn(const QString &conversationId, const QVector<ChatMessage> &history,
-                   const ChatProvider &provider);
+                   const ChatProvider &provider, const QString &workspace);
     /** Switch the session to \a provider if it is on another, then run \a then. */
     void useProvider(const QString &conversationId, const QString &sessionId,
                      const ChatProvider &provider, const std::function<void()> &then);

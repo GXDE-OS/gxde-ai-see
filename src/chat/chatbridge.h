@@ -41,7 +41,7 @@ public:
     Q_INVOKABLE QJsonArray modes() const;
     /** Empty \a providerAccountId answers with the default account. */
     Q_INVOKABLE void send(const QString &conversationId, const QJsonArray &history,
-                          const QString &providerAccountId, const QString &model, const QString &effort);
+                          const QString &providerAccountId, const QString &model, const QString &effort, const QString &workspace);
     Q_INVOKABLE void summarizeTitle(int callId, const QString &question, const QString &answer,
                                     const QString &providerAccountId, const QString &model);
     Q_INVOKABLE void cancel();
@@ -69,6 +69,7 @@ public:
     /** 让 AI Core 按账号从上游拉取模型列表。 */
     Q_INVOKABLE void fetchAccountModels(int callId, const QString &accountId);
     /** Let the user pick local files; answers with [{path, name, image}]. */
+    Q_INVOKABLE void pickWorkspace(int callId);
     Q_INVOKABLE void pickAttachments(int callId);
 
     /** Bring the conversation of the running turn into view. */

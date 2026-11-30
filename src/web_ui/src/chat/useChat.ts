@@ -14,6 +14,8 @@ export interface Approval {
 }
 
 interface State {
+  workspace: string | null
+  workspaces: string[]
   loaded: boolean
   conversations: Conversation[]
   currentId: string | null
@@ -30,6 +32,7 @@ interface State {
 type Action =
   | { type: 'load'; store: ConversationStore }
   | { type: 'open'; id: string | null }
+  | { type: 'workspace'; path: string }
   | { type: 'reveal' }
   | { type: 'provider'; provider: Provider }
   | { type: 'rename'; id: string; title: string }
@@ -55,12 +58,24 @@ function updateReply(state: State, id: string, update: (reply: ChatMessage) => C
 
 function reduce(state: State, action: Action): State {
   switch (action.type) {
-    case 'load':
-      return { ...state, loaded: true, conversations: [...(action.store.conversations ?? [])].sort(byRecent) }
+    case 'load': {
+      const folders = action.store.workspaces ?? []
+      const code = folders.flatMap(folder => folder.sessions.map(session => ({ ...session, workspace: folder.path })))
+      return { ...state, loaded: true, workspaces: folders.map(folder => folder.path),
+        conversations: [...(action.store.conversations ?? []), ...code].sort(byRecent) }
+    }
+    case 'workspace': {
+      const add = !!action.path && !state.workspaces.includes(action.path)
+      return { ...state, workspace: action.path, currentId: null,
+        workspaces: add ? [...state.workspaces, action.path] : state.workspaces,
+        revision: state.revision + Number(add) }
+    }
     case 'open':
-      return { ...state, currentId: action.id }
-    case 'reveal':
-      return { ...state, currentId: state.running ?? state.currentId }
+    case 'reveal': {
+      const id = action.type === 'open' ? action.id : state.running ?? state.currentId
+      const session = state.conversations.find(item => item.id === id)
+      return { ...state, currentId: id, workspace: session?.workspace ?? null }
+    }
     case 'provider':
       if (state.currentId === null) return { ...state, draftProvider: action.provider }
       return {
@@ -129,10 +144,13 @@ function reduce(state: State, action: Action): State {
 }
 
 const INITIAL: State = {
-  loaded: false, conversations: [], currentId: null, running: null, activityAt: 0, approvals: [], draftProvider: undefined, revision: 0,
+  workspace: null, workspaces: [], loaded: false, conversations: [], currentId: null, running: null, activityAt: 0, approvals: [], draftProvider: undefined, revision: 0,
 }
 
 export interface Chat {
+  workspace: string | null
+  workspaces: string[]
+  openWorkspace: (path: string) => void
   conversations: Conversation[]
   current: Conversation | undefined
   /** The conversation whose turn is streaming, wherever it is. */
@@ -211,7 +229,11 @@ export function useChat(bridge: Bridge | null): Chat {
   useEffect(() => {
     if (bridge === null || !state.loaded || state.revision === saved.current) return
     saved.current = state.revision
-    void bridge.saveConversations({ version: 1, conversations: state.conversations })
+    void bridge.saveConversations({
+      version: 1,
+      conversations: state.conversations.filter(item => !item.workspace),
+      workspaces: state.workspaces.map(path => ({ path, sessions: state.conversations.filter(item => item.workspace === path) })),
+    })
   }, [bridge, state])
 
   const titling = useRef(new Set<string>())
@@ -242,12 +264,12 @@ export function useChat(bridge: Bridge | null): Chat {
     if (bridge === null) return
     const time = Date.now()
     dispatch({ type: 'start', conversation: { ...base, updatedAt: time, messages: [...history, { role: 'assistant', content: '' }] } })
-    bridge.send(base.id, history.map(({ role, content }) => ({ role, content })), base.provider)
+    bridge.send(base.id, history.map(({ role, content }) => ({ role, content })), base.provider, base.workspace)
   }, [bridge])
 
   const send = useCallback((text: string, title?: string) => {
     const content = text.trim()
-    if (content === '') return
+    if (!state.loaded || state.workspace === '' || content === '') return
     const time = Date.now()
     const base: Conversation = current ?? {
       id: crypto.randomUUID(),
@@ -255,10 +277,11 @@ export function useChat(bridge: Bridge | null): Chat {
       autoTitle: true,
       updatedAt: time,
       messages: [],
+      ...(state.workspace ? { workspace: state.workspace } : {}),
       ...(state.draftProvider === undefined ? {} : { provider: state.draftProvider }),
     }
     start(base, [...base.messages, { role: 'user', content, time }])
-  }, [current, start, state.draftProvider])
+  }, [current, start, state.draftProvider, state.loaded, state.workspace])
 
   const retry = useCallback((index: number) => {
     if (current === undefined || state.running !== null) return
@@ -278,6 +301,7 @@ export function useChat(bridge: Bridge | null): Chat {
       type: 'add',
       conversation: {
         id: crypto.randomUUID(),
+        ...(current.workspace ? { workspace: current.workspace } : {}),
         title: t.forkTitle(current.title || t.untitled),
         updatedAt: Date.now(),
         messages: current.messages.slice(0, index + 1),
@@ -316,6 +340,9 @@ export function useChat(bridge: Bridge | null): Chat {
   }, [bridge, current])
 
   return {
+    workspace: state.workspace,
+    workspaces: state.workspaces,
+    openWorkspace: path => { if (state.loaded) dispatch({ type: 'workspace', path }) },
     conversations: state.conversations,
     current,
     runningId: state.running,

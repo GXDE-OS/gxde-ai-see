@@ -228,6 +228,10 @@ function RenameDialog({ title, onCancel, onConfirm }: { title: string; onCancel:
 }
 
 export interface SidebarProps {
+  workspace: string | null
+  workspaces: string[]
+  onWorkspace: (path: string) => void
+  onPickWorkspace: () => void
   sessions: Conversation[]
   currentId: string | null
   onNew: () => void
@@ -253,14 +257,16 @@ function Footer({ onSettings }: { onSettings: (() => void) | undefined }) {
   )
 }
 
-export function Sidebar({ sessions, currentId, onNew, onOpen, onRename, onDelete, runningId, waitingIds, onSettings }: SidebarProps) {
+type SessionListProps = Pick<SidebarProps, 'sessions' | 'currentId' | 'onOpen' | 'onRename' | 'onDelete' | 'runningId' | 'waitingIds'>
+
+function SessionList({ sessions, currentId, onOpen, onRename, onDelete, runningId, waitingIds }: SessionListProps) {
   const now = useNow(60_000)
   const [picked, setPicked] = useState<string[]>([])
   const rangeStart = useRef<string | null>(null)
   const [renaming, setRenaming] = useState<Conversation | null>(null)
 
   const alive = picked.filter(id => sessions.some(session => session.id === id))
-  const selection = alive.length > 0 ? alive : currentId === null ? [] : [currentId]
+  const selection = alive.length > 0 ? alive : currentId && sessions.some(item => item.id === currentId) ? [currentId] : []
 
   const singleIndex = selection.length === 1 ? sessions.findIndex(session => session.id === selection[0]) : -1
 
@@ -286,65 +292,42 @@ export function Sidebar({ sessions, currentId, onNew, onOpen, onRename, onDelete
   const deletion = (id: string) => selection.length > 1 && selection.includes(id) ? selection : [id]
 
   return (
-    <div className={clsx(sb.root, local.root)}>
-      <button type="button" className={clsx(sb.newSession, local.newSession)} onClick={onNew}>
-        <span className={sb.newSessionLabelMask}>
-          <span className={clsx(sb.newSessionContent, local.newSessionContent)}>
-            <MaskIcon src={newDialogueIcon} size={18} />
-            <span className={clsx(sb.newSessionLabel, sb.wide)}>{t.newSession}</span>
-          </span>
-        </span>
-      </button>
-
-      <div className={sb.regionArea}>
-        <div className={wb.root}>
-          <div className={wb.sectionHeader}>
-            <span className={clsx(wb.sectionLabel, wb.wide, local.sectionLabel)}>{t.sessions}</span>
+    <>
+      <div className={local.sessionList} role="tree" aria-label={t.sessions} data-single={singleIndex >= 0 || undefined}>
+        {singleIndex >= 0 && (
+          <div
+            aria-hidden="true"
+            className={local.indicator}
+            style={{ transform: `translateY(calc(${singleIndex} * (var(--row-height) + var(--row-gap))))` }}
+          />
+        )}
+        {sessions.length === 0 && (
+          <div className={wb.emptyState}>
+            <IconQueueOutlineRegular size={24} />
+            <div>{t.noSessions}</div>
           </div>
-          <div className={wb.listArea} data-drop-new="">
-            <HoverCardGroup className={clsx(wb.treeBody, wb.wide)}>
-              <div className={wb.list}>
-                <div className={local.sessionList} role="tree" aria-label={t.sessions} data-single={singleIndex >= 0 || undefined}>
-                  {singleIndex >= 0 && (
-                    <div
-                      aria-hidden="true"
-                      className={local.indicator}
-                      style={{ transform: `translateY(calc(${singleIndex} * (var(--row-height) + var(--row-gap))))` }}
-                    />
-                  )}
-                  {sessions.length === 0 && (
-                    <div className={wb.emptyState}>
-                      <IconQueueOutlineRegular size={24} />
-                      <div>{t.noSessions}</div>
-                    </div>
-                  )}
-                  {sessions.map(session => (
-                    <SessionRow
-                      key={session.id}
-                      session={session}
-                      now={now}
-                      selected={selection.includes(session.id)}
-                      state={waitingIds.includes(session.id) ? 'warning' : session.id === runningId ? 'ongoing' : null}
-                      deleteCount={deletion(session.id).length}
-                      onClick={(event) => {
-                        onRowClick(session.id, event)
-                      }}
-                      onRename={() => {
-                        setRenaming(session)
-                      }}
-                      onDelete={() => {
-                        onDelete(deletion(session.id))
-                        setPicked([])
-                      }}
-                    />
-                  ))}
-                </div>
-              </div>
-            </HoverCardGroup>
-          </div>
-        </div>
+        )}
+        {sessions.map(session => (
+          <SessionRow
+            key={session.id}
+            session={session}
+            now={now}
+            selected={selection.includes(session.id)}
+            state={waitingIds.includes(session.id) ? 'warning' : session.id === runningId ? 'ongoing' : null}
+            deleteCount={deletion(session.id).length}
+            onClick={(event) => {
+              onRowClick(session.id, event)
+            }}
+            onRename={() => {
+              setRenaming(session)
+            }}
+            onDelete={() => {
+              onDelete(deletion(session.id))
+              setPicked([])
+            }}
+          />
+        ))}
       </div>
-      <Footer onSettings={onSettings} />
       {renaming !== null && (
         <RenameDialog
           key={renaming.id}
@@ -358,6 +341,63 @@ export function Sidebar({ sessions, currentId, onNew, onOpen, onRename, onDelete
           }}
         />
       )}
+    </>
+  )
+}
+
+function WorkspaceGroup({ path, active, onNew, ...list }: SessionListProps & {
+  path: string
+  active: boolean
+  onNew: () => void
+}) {
+  const [expanded, setExpanded] = useState(true)
+  useEffect(() => { if (active) setExpanded(true) }, [active, list.currentId])
+  return (
+    <section className={local.folder}>
+      <div className={local.folderHeader}>
+        <button type="button" title={path} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          <span aria-hidden="true">{expanded ? '▾' : '▸'}</span> {path.split('/').filter(Boolean).at(-1) || '/'}
+        </button>
+        <button type="button" aria-label={`在 ${path} 新建会话`} title="新建 Code 会话" onClick={() => { setExpanded(true); onNew() }}>＋</button>
+      </div>
+      {expanded && list.sessions.length > 0 && <div className={local.nested}><SessionList {...list} /></div>}
+    </section>
+  )
+}
+
+export function Sidebar({ workspace, workspaces, onWorkspace, onPickWorkspace, sessions, onNew, onSettings, ...list }: SidebarProps) {
+  const code = workspace !== null
+  return (
+    <div className={clsx(sb.root, local.root)}>
+      {([[t.newSession, onNew], ['Code', () => onWorkspace('')]] as const).map(([label, action]) => (
+        <button key={label} type="button" className={clsx(sb.newSession, local.newSession)} onClick={action}>
+          <span className={sb.newSessionLabelMask}>
+            <span className={clsx(sb.newSessionContent, local.newSessionContent)}>
+              <MaskIcon src={newDialogueIcon} size={18} />
+              <span className={clsx(sb.newSessionLabel, sb.wide)}>{label}</span>
+            </span>
+          </span>
+        </button>
+      ))}
+      <div className={sb.regionArea}>
+        <div className={wb.root}>
+          <div className={wb.sectionHeader}>
+            <span className={clsx(wb.sectionLabel, wb.wide, local.sectionLabel)}>{code ? '工作区' : t.sessions}</span>
+            {code && <button className={local.pickFolder} onClick={onPickWorkspace} title="打开文件夹" aria-label="打开文件夹">＋</button>}
+          </div>
+          <div className={wb.listArea} data-drop-new={code ? undefined : ''}>
+            <HoverCardGroup className={clsx(wb.treeBody, wb.wide)}>
+              <div className={wb.list}>
+                {code ? workspaces.map(path => (
+                  <WorkspaceGroup key={path} path={path} active={workspace === path} onNew={() => onWorkspace(path)}
+                    sessions={sessions.filter(item => item.workspace === path)} {...list} />
+                )) : <SessionList sessions={sessions.filter(item => !item.workspace)} {...list} />}
+              </div>
+            </HoverCardGroup>
+          </div>
+        </div>
+      </div>
+      <Footer onSettings={onSettings} />
     </div>
   )
 }

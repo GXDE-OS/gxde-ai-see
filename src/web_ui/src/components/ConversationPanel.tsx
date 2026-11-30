@@ -59,6 +59,7 @@ function useScrolled(scroller: HTMLElement | null): boolean {
 }
 
 export interface ConversationPanelProps {
+  workspace: string | null
   conversation: Conversation | undefined
   running: boolean
   /** Another conversation's turn is running. */
@@ -85,7 +86,7 @@ export interface ConversationPanelProps {
 }
 
 export function ConversationPanel({
-  conversation, running, busy, activityAt, approval, draft, onDraftChange, tools, notice, focusRequest, onAttach, attachments, onRemoveAttachment, onSend, onStop, onAnswer, onRetry, onEdit, onFork,
+  workspace, conversation, running, busy, activityAt, approval, draft, onDraftChange, tools, notice, focusRequest, onAttach, attachments, onRemoveAttachment, onSend, onStop, onAnswer, onRetry, onEdit, onFork,
 }: ConversationPanelProps) {
   const hero = conversation === undefined
   const phase = hero ? 'hero' : 'active'
@@ -115,6 +116,7 @@ export function ConversationPanel({
       >
         <div className={cr.headerLeading} />
         <div className={cr.titleRow}>
+          {workspace && <span className={local.workspace} title={workspace}>{workspace}</span>}
           {!hero && (
             <div key={conversation.id} className={clsx(cr.titleCluster, local.pageEnter)}>
               <nav className={cr.crumbs}>
@@ -155,7 +157,7 @@ export function ConversationPanel({
           )}
           <div ref={setSeat} className={cr.composerSeat} data-composer-seat="">
             <div className={clsx(cr.composerStack, hero && cr.composerHero)}>
-              {hero && <div className={local.pageEnter}><HeroShell /></div>}
+              {hero && <div className={local.pageEnter}>{workspace ? <h2 className={local.codeTitle}>Code · {workspace.split('/').filter(Boolean).at(-1) || '/'}</h2> : <HeroShell />}</div>}
               {approval !== undefined
                 ? (
                     <>

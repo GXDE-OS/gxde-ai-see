@@ -242,6 +242,7 @@ export function installDevBridge() {
     fetchAccountModels: (callId: number) => {
       reply(callId, () => ({ models: PRESETS[0]!.models.map(item => item.id) }))
     },
+    pickWorkspace: (callId: number) => reply(callId, () => window.prompt('工作区文件夹', '/tmp/project') || ''),
     pickAttachments: (callId: number) => {
       reply(callId, () => [
         { path: '/tmp/gxde-dev-attachment.pdf', name: 'gxde-dev-attachment.pdf', image: false },
