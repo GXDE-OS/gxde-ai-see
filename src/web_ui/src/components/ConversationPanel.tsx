@@ -156,7 +156,7 @@ export function ConversationPanel({
             </div>
           )}
           <div ref={setSeat} className={cr.composerSeat} data-composer-seat="">
-            <div className={clsx(cr.composerStack, hero && cr.composerHero)}>
+            <div className={clsx(cr.composerStack, hero && cr.composerHero, approval !== undefined && local.approvalStack)}>
               {hero && <div className={local.pageEnter}>{workspaceName !== null ? <h2 className={local.codeTitle}>Code · {workspaceName}</h2> : <HeroShell />}</div>}
               {approval !== undefined
                 ? (

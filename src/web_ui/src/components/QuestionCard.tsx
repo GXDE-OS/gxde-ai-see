@@ -30,9 +30,9 @@ export function QuestionCard({ approval, onAnswer }: {
           return (
             <fieldset key={index}>
               <legend>{question.header}</legend>
-              <div>{question.question}</div>
+              <div className={css.questionText}>{question.question}</div>
               {options.map(({ label, description }) => (
-                <label key={label}>
+                <label key={label} className={css.option}>
                   <input type={question.multiSelect ? 'checkbox' : 'radio'} name={`choice-${index}`}
                     checked={selected[index]?.includes(label) ?? false}
                     onChange={event => {
@@ -41,8 +41,10 @@ export function QuestionCard({ approval, onAnswer }: {
                       setSelected({ ...selected, [index]: question.multiSelect ? values : [label] })
                       if (!question.multiSelect) setCustom({ ...custom, [index]: '' })
                     }} />
-                  {question.type === 'yesno' ? description : label}
-                  {question.type !== 'yesno' && description && <small>{description}</small>}
+                  <span className={css.optionText}>
+                    <span>{question.type === 'yesno' ? description : label}</span>
+                    {question.type !== 'yesno' && description && <small>{description}</small>}
+                  </span>
                 </label>
               ))}
               <textarea aria-label={question.type === 'text' ? question.question : tr("其他回答")}
@@ -56,8 +58,8 @@ export function QuestionCard({ approval, onAnswer }: {
         })}
       </div>
       <div className={css.actions}>
-        <button type="button" className={css.action} onClick={() => onAnswer('')}>{t.cancel}</button>
-        <button type="submit" className={css.action} disabled={!Object.keys(answers).length}>{tr("提交回答")}</button>
+        <button type="button" className={`${css.action} ${css.warning}`} onClick={() => onAnswer('')}>{t.cancel}</button>
+        <button type="submit" className={`${css.action} ${css.recommend}`} disabled={!Object.keys(answers).length}>{tr("提交回答")}</button>
       </div>
     </form>
   )

@@ -17,7 +17,8 @@
   flex-direction: column;
   overflow: hidden;
   width: 100%;
-  max-width: var(--dsh-chat-content-width);
+  max-width: var(--dsh-composer-card-max-width);
+  box-sizing: border-box;
   border: 1px solid var(--dialog-border);
   border-radius: 8px;
   background: var(--dialog-fill);
@@ -86,7 +87,7 @@
 
 .action {
   flex: 1;
-  height: 28px;
+  min-height: 36px;
   padding: 0 8px;
   border: none;
   border-top: 1px solid var(--dialog-line);
@@ -98,7 +99,7 @@
 }
 
 .action + .action {
-  border-left: 1px solid var(--dialog-vline);
+  border-inline-start: 1px solid var(--dialog-vline);
 }
 
 .recommend {
@@ -126,20 +127,76 @@
   cursor: default;
 }
 
+
 .questions {
   overflow-y: auto;
-  max-height: 45vh;
-  padding: 12px 16px;
+  max-height: min(50vh, 480px);
+  padding: 20px;
   color: var(--dialog-title);
+  font-size: 14px;
+  line-height: 1.5;
 }
 .questions fieldset {
   border: 0;
-  margin: 0 0 8px;
+  margin: 0;
   padding: 0;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.questions legend { font-weight: 600; }
-.questions label { display: block; margin: 4px 0; }
-.questions small { margin-inline-start: 6px; color: var(--dialog-message); }
-.questions textarea { box-sizing: border-box; width: 100%; margin-top: 6px; font: inherit; }
+.questions fieldset + fieldset { margin-top: 24px; }
+.questions legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
+.questionText { margin-bottom: 12px; color: var(--dialog-message); }
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px;
+  margin: 2px -8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.option:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.optionText { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.optionText small { color: var(--dialog-message); font-size: 12px; }
+.option input {
+  appearance: none;
+  flex: none;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  margin: 1px 0 0;
+  border: 1px solid var(--dsw-alias-border-l4);
+  border-radius: 4px;
+  background: var(--dsw-alias-button-elevated-fill);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.option input[type='radio'] { border-radius: 50%; }
+.option input:checked { background: #2ca7f8; border-color: #2ca7f8; }
+.option input:checked::after { content: '✓'; color: white; font-size: 14px; line-height: 1; }
+.option input[type='radio']:checked::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: white; }
+.questions textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 76px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: 6px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: inherit;
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+.questions textarea::placeholder { color: var(--dsw-alias-label-tertiary); }
+.questions textarea:focus-visible, .option input:focus-visible {
+  outline: 2px solid #2ca7f8;
+  outline-offset: 2px;
+}
+.action:focus-visible { outline: 2px solid #2ca7f8; outline-offset: -3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .option, .option input, .questions textarea { transition: background-color 150ms, border-color 150ms; }
+}

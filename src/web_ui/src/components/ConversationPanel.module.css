@@ -54,3 +54,13 @@
 }
 
 .codeTitle { text-align: center; overflow-wrap: anywhere; }
+
+.approvalStack {
+  --approval-clearance: max(20px, var(--dsh-composer-side-clearance));
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(var(--dsh-composer-card-max-width) + 2 * var(--approval-clearance));
+  align-self: center;
+  padding: 0 var(--approval-clearance) 12px;
+}
+.approvalStack .pendingTools { padding: 0 4px 8px; }
