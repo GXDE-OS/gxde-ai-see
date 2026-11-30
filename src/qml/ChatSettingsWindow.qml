@@ -10,9 +10,10 @@ GX.GXSettingsDialog {
     required property var bridge
     required property var allocateId
     title: qsTr("设置")
-    frameWidth: Math.min(790, Screen.desktopAvailableWidth - 72)
-    frameHeight: Math.min(580, Screen.desktopAvailableHeight - 76)
+    frameWidth: Math.min(840, Screen.desktopAvailableWidth - 72)
+    frameHeight: Math.min(640, Screen.desktopAvailableHeight - 76)
     readonly property int fieldWidth: frameWidth - 260
+    readonly property int controlHeight: 32
     property var callbacks: ({})
     property var accounts: []
     property var presets: []
@@ -102,7 +103,9 @@ GX.GXSettingsDialog {
             required property var dialog
             required property var option
             width: root.fieldWidth
+            spacing: 10
             GX.ComboBox {
+                Layout.minimumHeight: root.controlHeight
                 Layout.fillWidth: true
                 model: root.accounts.map(a => (a.id === root.activeId ? "✓ " : "") + a.name + " · " + a.model)
                 currentIndex: root.accounts.indexOf(root.selected)
@@ -110,21 +113,30 @@ GX.GXSettingsDialog {
                 Accessible.name: qsTr("模型账号")
             }
             RowLayout {
+                spacing: 8
                 enabled: root.accountsReady && !root.changingAccount
-                GX.Button { text: qsTr("添加"); onClicked: root.edit(null) }
-                GX.Button { text: qsTr("编辑"); enabled: !!root.selected; onClicked: root.edit(root.selected) }
+                GX.Button { Layout.minimumHeight: root.controlHeight; text: qsTr("添加"); onClicked: root.edit(null) }
+                GX.Button { Layout.minimumHeight: root.controlHeight; text: qsTr("编辑"); enabled: !!root.selected; onClicked: root.edit(root.selected) }
                 GX.Button {
+                    Layout.minimumHeight: root.controlHeight
                     text: qsTr("删除"); enabled: !!root.selected && root.selected.id !== root.activeId
                     onClicked: root.changeAccount("deleteAccount", [root.selected.id])
                 }
                 GX.Button {
+                    Layout.minimumHeight: root.controlHeight
                     text: qsTr("设为默认"); enabled: !!root.selected && root.selected.id !== root.activeId
                     onClicked: root.changeAccount("activateAccount", [root.selected.id, ""])
                 }
             }
-            GX.Label { text: qsTr("当前模型"); visible: !!root.active }
+            GX.Label {
+                Layout.topMargin: 6
+                text: qsTr("当前模型")
+                visible: !!root.active
+            }
             GX.ComboBox {
+                Layout.minimumHeight: root.controlHeight
                 Layout.fillWidth: true
+                Layout.bottomMargin: 18
                 visible: !!root.active
                 enabled: !root.changingAccount
                 model: root.active ? root.active.models.map(m => m.id) : []
@@ -145,11 +157,15 @@ GX.GXSettingsDialog {
             required property var dialog
             required property var option
             width: root.fieldWidth
+            spacing: 16
             Repeater {
                 model: root.keys
                 delegate: ColumnLayout {
                     id: keyRow
+                    required property int index
                     required property var modelData
+                    spacing: 6
+                    Layout.bottomMargin: index === root.keys.length - 1 ? 18 : 0
                     property bool saved: modelData.saved
                     Layout.fillWidth: true
                     function update(value) {
@@ -163,15 +179,17 @@ GX.GXSettingsDialog {
                     GX.Label { text: ({gemini:"Google (Gemini)", dashscope:"千问 (DashScope)", deepseek:"DeepSeek", exa:"Exa", perplexity:"Perplexity"})[keyRow.modelData.id] || keyRow.modelData.id }
                     RowLayout {
                         Layout.fillWidth: true
+                        spacing: 8
                         enabled: !root.changingKey
                         GX.TextField {
                             id: secret
+                            Layout.minimumHeight: root.controlHeight
                             Layout.fillWidth: true
                             echoMode: TextInput.Password
                             placeholderText: keyRow.saved ? qsTr("已保存，输入新密钥可替换") : "API Key"
                         }
-                        GX.Button { text: qsTr("保存"); enabled: !!secret.text.trim(); onClicked: keyRow.update(secret.text.trim()) }
-                        GX.Button { text: qsTr("清除"); enabled: keyRow.saved; onClicked: keyRow.update("") }
+                        GX.Button { Layout.minimumHeight: root.controlHeight; text: qsTr("保存"); enabled: !!secret.text.trim(); onClicked: keyRow.update(secret.text.trim()) }
+                        GX.Button { Layout.minimumHeight: root.controlHeight; text: qsTr("清除"); enabled: keyRow.saved; onClicked: keyRow.update("") }
                     }
                 }
             }
@@ -185,10 +203,11 @@ GX.GXSettingsDialog {
             required property var option
             id: editor
             width: root.fieldWidth
-            GX.Label { text: editor.option.label }
+            spacing: 8
+            GX.Label { Layout.topMargin: 12; text: editor.option.label }
             GX.TextArea {
                 Layout.fillWidth: true
-                Layout.minimumHeight: 78
+                Layout.minimumHeight: 100
                 wrapMode: TextEdit.Wrap
                 text: root.value(editor.option.key) || ""
                 onTextChanged: if (activeFocus) root.setValue(editor.option.key, text)
@@ -203,6 +222,8 @@ GX.GXSettingsDialog {
             width: root.fieldWidth
             GX.Label { Layout.fillWidth: true; text: root.generalStatus; visible: !!text; wrapMode: Text.Wrap }
             GX.Button {
+                Layout.topMargin: 12
+                Layout.minimumHeight: root.controlHeight
                 text: qsTr("保存通用设置")
                 highlighted: true
                 onClicked: {
