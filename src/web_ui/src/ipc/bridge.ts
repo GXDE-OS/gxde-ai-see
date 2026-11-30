@@ -175,6 +175,7 @@ type QtMethod<A extends unknown[], R = void> = (...args: [...A, ((result: R) => 
 type RawSignals = { [K in keyof BridgeEvents]: QtSignal<BridgeEvents[K]> }
 
 interface RawBridge extends RawSignals {
+  openWorkspaceDialog: QtMethod<[number, boolean, string, string, number]>
   openSettings?: QtMethod<[]>
   readonly busy: boolean
   mode: string
@@ -285,6 +286,10 @@ export class Bridge {
     return this.request((id) => {
       this.raw.summarizeTitle(id, question, answer, provider?.accountId ?? '', provider?.model ?? '')
     }) as Promise<string>
+  }
+
+  workspaceDialog(deleting: boolean, path: string, name: string, count: number): Promise<string> {
+    return this.request(id => this.raw.openWorkspaceDialog(id, deleting, path, name, count)) as Promise<string>
   }
 
   openNativeSettings(): boolean {

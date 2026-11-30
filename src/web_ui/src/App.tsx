@@ -176,8 +176,13 @@ export function App() {
           workspace={chat.workspace}
           workspaces={chat.workspaces}
           onWorkspace={openWorkspace}
-          onRenameWorkspace={chat.renameWorkspace}
-          onDeleteWorkspace={path => {
+          onWorkspaceAction={async (deleting, path, name, count) => {
+            const answer = await bridge?.workspaceDialog(deleting, path, name, count)
+            if (!answer) return
+            if (!deleting) {
+              chat.renameWorkspace(path, answer)
+              return
+            }
             if (path === chat.workspace) {
               setDraft('')
               setAttachments([])

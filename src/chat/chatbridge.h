@@ -31,6 +31,8 @@ public:
 
     static QWebEngineScript bootstrapScript();
     Q_INVOKABLE void pageReset();
+    Q_INVOKABLE void openWorkspaceDialog(int callId, bool deleting, const QString &path, const QString &name, int count)
+    { Q_EMIT workspaceDialogRequested(callId, deleting, path, name, count); }
     Q_INVOKABLE void openSettings() { Q_EMIT settingsRequested(); }
 
     bool busy() const { return !m_turnConversation.isEmpty(); }
@@ -79,6 +81,7 @@ public:
 
 signals:
     void settingsRequested();
+    void workspaceDialogRequested(int callId, bool deleting, const QString &path, const QString &name, int count);
     void busyChanged();
     void modeChanged();
 

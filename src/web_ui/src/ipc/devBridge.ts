@@ -242,6 +242,11 @@ export function installDevBridge() {
     fetchAccountModels: (callId: number) => {
       reply(callId, () => ({ models: PRESETS[0]!.models.map(item => item.id) }))
     },
+    openWorkspaceDialog: (id: number, deleting: boolean, path: string, name: string, count: number) => {
+      reply(id, () => deleting
+        ? (window.confirm(`永久删除「${name}」内的全部 ${count} 个会话？\n${path}`) ? name : '')
+        : window.prompt('重命名工作区', name)?.trim() || '')
+    },
     pickWorkspace: (callId: number) => reply(callId, () => window.prompt('工作区文件夹', '/tmp/project') || ''),
     pickAttachments: (callId: number, workspace: string) => {
       reply(callId, () => [

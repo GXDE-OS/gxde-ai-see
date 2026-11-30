@@ -181,7 +181,7 @@ function SessionRow({ session, now, selected, state, deleteCount, onClick, onRen
   )
 }
 
-function RenameDialog({ title, heading = t.renameSession, inputLabel = t.sessionName, onCancel, onConfirm }: { title: string; heading?: string; inputLabel?: string; onCancel: () => void; onConfirm: (title: string) => void }) {
+function RenameDialog({ title, onCancel, onConfirm }: { title: string; onCancel: () => void; onConfirm: (title: string) => void }) {
   const [draft, setDraft] = useState(title)
   const composing = useRef(false)
   const trimmed = draft.trim()
@@ -193,7 +193,7 @@ function RenameDialog({ title, heading = t.renameSession, inputLabel = t.session
       open
       onClose={onCancel}
       closeLabel={t.close}
-      title={heading}
+      title={t.renameSession}
       footer={(
         <>
           <Button variant="outline" onClick={onCancel}>{t.cancel}</Button>
@@ -204,7 +204,7 @@ function RenameDialog({ title, heading = t.renameSession, inputLabel = t.session
       <input
         className={wb.renameInput}
         value={draft}
-        aria-label={inputLabel}
+        aria-label={t.sessionName}
         data-modal-autofocus
         onFocus={(event) => {
           event.target.select()
@@ -232,8 +232,7 @@ function RenameDialog({ title, heading = t.renameSession, inputLabel = t.session
 export interface SidebarProps {
   workspace: string | null
   workspaces: Workspace[]
-  onRenameWorkspace: (path: string, name: string) => void
-  onDeleteWorkspace: (path: string) => void
+  onWorkspaceAction: (deleting: boolean, path: string, name: string, count: number) => void
   onChat: () => void
   onWorkspace: (path: string) => void
   onPickWorkspace: () => void
@@ -350,12 +349,11 @@ function SessionList({ sessions, currentId, onOpen, onRename, onDelete, runningI
   )
 }
 
-function WorkspaceGroup({ path, name, active, onNew, onRenameWorkspace, onDeleteWorkspace, ...list }: SessionListProps & Workspace & Pick<SidebarProps, 'onRenameWorkspace' | 'onDeleteWorkspace'> & {
+function WorkspaceGroup({ path, name, active, onNew, onWorkspaceAction, ...list }: SessionListProps & Workspace & Pick<SidebarProps, 'onWorkspaceAction'> & {
   active: boolean
   onNew: () => void
 }) {
   const [menu, setMenu] = useState<DOMRect | null>(null)
-  const [dialog, setDialog] = useState<'rename' | 'delete' | null>(null)
   const [expanded, setExpanded] = useState(true)
   useEffect(() => { if (active) setExpanded(true) }, [active, list.currentId])
   return (
@@ -371,25 +369,15 @@ function WorkspaceGroup({ path, name, active, onNew, onRenameWorkspace, onDelete
         <button type="button" aria-label={`在 ${path || name} 新建会话`} title="新建 Code 会话" onClick={() => { setExpanded(true); onNew() }}>＋</button>
       </div>
       {menu && <Menu open portal autoFocus anchor={null} getAnchorRect={() => menu} onClose={() => setMenu(null)}>
-        <MenuItemButton icon={<IconEditOutlineRegular />} onSelect={() => { setMenu(null); setDialog('rename') }}>重命名工作区</MenuItemButton>
-        <MenuItemButton danger icon={<IconTrashOutlineRegular />} onSelect={() => { setMenu(null); setDialog('delete') }}>删除工作区</MenuItemButton>
+        <MenuItemButton icon={<IconEditOutlineRegular />} onSelect={() => { setMenu(null); onWorkspaceAction(false, path, name, list.sessions.length) }}>重命名工作区</MenuItemButton>
+        <MenuItemButton danger icon={<IconTrashOutlineRegular />} onSelect={() => { setMenu(null); onWorkspaceAction(true, path, name, list.sessions.length) }}>删除工作区</MenuItemButton>
       </Menu>}
-      {dialog === 'rename' && <RenameDialog title={name} heading="重命名工作区" inputLabel="工作区名称"
-        onCancel={() => setDialog(null)} onConfirm={value => { onRenameWorkspace(path, value); setDialog(null) }} />}
-      {dialog === 'delete' && <Modal open title="删除工作区？" closeLabel={t.close} onClose={() => setDialog(null)}
-        footer={<>
-          <Button variant="outline" data-modal-autofocus onClick={() => setDialog(null)}>{t.cancel}</Button>
-          <Button onClick={() => onDeleteWorkspace(path)}>确认删除</Button>
-        </>}>
-        <p>删除「{name}」将永久删除该工作区内的全部 {list.sessions.length} 个会话，无法撤销。磁盘上的文件夹和文件会保留。</p>
-        <p>{path}</p>
-      </Modal>}
       {expanded && list.sessions.length > 0 && <div className={local.nested}><SessionList {...list} /></div>}
     </section>
   )
 }
 
-export function Sidebar({ workspace, workspaces, onWorkspace, onChat, onPickWorkspace, onRenameWorkspace, onDeleteWorkspace, sessions, onNew, onSettings, ...list }: SidebarProps) {
+export function Sidebar({ workspace, workspaces, onWorkspace, onChat, onPickWorkspace, onWorkspaceAction, sessions, onNew, onSettings, ...list }: SidebarProps) {
   const code = workspace !== null
   return (
     <div className={clsx(sb.root, local.root)}>
@@ -413,7 +401,7 @@ export function Sidebar({ workspace, workspaces, onWorkspace, onChat, onPickWork
             <HoverCardGroup className={clsx(wb.treeBody, wb.wide)}>
               <div className={wb.list}>
                 {code ? [{ path: '', name: '无工作区' }, ...workspaces].map(({ path, name }) => (
-                  <WorkspaceGroup key={path} path={path} name={name} onRenameWorkspace={onRenameWorkspace} onDeleteWorkspace={onDeleteWorkspace} active={workspace === path} onNew={() => onWorkspace(path)}
+                  <WorkspaceGroup key={path} path={path} name={name} onWorkspaceAction={onWorkspaceAction} active={workspace === path} onNew={() => onWorkspace(path)}
                     sessions={sessions.filter(item => item.workspace === path)} {...list} />
                 )) : <SessionList sessions={sessions.filter(item => item.workspace === undefined)} {...list} />}
               </div>

@@ -79,7 +79,66 @@ GX.GXMainWindow {
     }
     Connections {
         target: window.bridge
+        function onWorkspaceDialogRequested(callId, deleting, path, name, count) {
+            const dialog = workspaceDialog.createObject(window, {
+                deleting, path, name, count, transientParent: window
+            })
+            dialog.accepted.connect(() => window.bridge.replied(callId, dialog.answer, ""))
+            dialog.rejected.connect(() => window.bridge.replied(callId, "", ""))
+            dialog.open()
+        }
         function onSettingsRequested() { window.showSettings() }
+    }
+
+    Component {
+        id: workspaceDialog
+        GX.GXDialog {
+            id: prompt
+            required property bool deleting
+            required property string path
+            required property string name
+            required property int count
+            readonly property string answer: deleting ? name : field.text.trim()
+            title: deleting ? qsTr("删除工作区？") : qsTr("重命名工作区")
+            closeButtonVisible: true
+            frameWidth: Math.min(460, Screen.desktopAvailableWidth - 48)
+            readonly property int actionButton: deleting ? GX.Dialog.Discard : GX.Dialog.Ok
+            standardButtons: GX.Dialog.Cancel | actionButton
+            onClicked: button => {
+                if (deleting && button === standardButton(GX.Dialog.Discard)) accept()
+            }
+            onOpened: {
+                const cancel = standardButton(GX.Dialog.Cancel)
+                const ok = standardButton(actionButton)
+                cancel.text = qsTr("取消")
+                ok.text = deleting ? qsTr("确认删除") : qsTr("重命名")
+                ok.enabled = Qt.binding(() => prompt.answer.length > 0)
+                if (deleting) cancel.forceActiveFocus()
+                else { field.forceActiveFocus(); field.selectAll() }
+            }
+            onClosed: destroy()
+            GX.Label {
+                width: parent.width
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                text: prompt.deleting
+                    ? qsTr("删除「%1」将永久删除该工作区内的全部 %2 个会话，无法撤销。磁盘上的文件夹和文件会保留。").arg(prompt.name).arg(prompt.count)
+                    : qsTr("工作区名称")
+            }
+            GX.TextField {
+                id: field
+                width: parent.width
+                visible: !prompt.deleting
+                text: prompt.name
+                onAccepted: if (prompt.answer) prompt.accept()
+            }
+            GX.Label {
+                width: parent.width
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                text: prompt.path
+            }
+        }
     }
 
     titlebar.menu: GX.Menu {
