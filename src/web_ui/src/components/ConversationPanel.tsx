@@ -116,7 +116,7 @@ export function ConversationPanel({
         <div className={cr.headerLeading} />
         <div className={cr.titleRow}>
           {!hero && (
-            <div className={cr.titleCluster}>
+            <div key={conversation.id} className={clsx(cr.titleCluster, local.pageEnter)}>
               <nav className={cr.crumbs}>
                 <span className={cr.crumbSeg}>
                   <span className={clsx(cr.crumb, cr.crumbCurrent, local.title)}>{conversation.title || t.untitled}</span>
@@ -140,9 +140,8 @@ export function ConversationPanel({
       <div ref={setBody} className={cr.body} data-conversation-content="" data-content-phase={phase}>
         <div ref={setScroller} className={cr.scrollBody} data-conversation-scroll="">
           {!hero && (
-            <div className={cr.viewArea}>
+            <div key={conversation.id} className={clsx(cr.viewArea, local.pageEnter)}>
               <ChatView
-                key={conversation.id}
                 messages={conversation.messages}
                 running={running}
                 activityAt={activityAt}
@@ -156,7 +155,7 @@ export function ConversationPanel({
           )}
           <div ref={setSeat} className={cr.composerSeat} data-composer-seat="">
             <div className={clsx(cr.composerStack, hero && cr.composerHero)}>
-              {hero && <HeroShell />}
+              {hero && <div className={local.pageEnter}><HeroShell /></div>}
               {approval !== undefined
                 ? (
                     <>

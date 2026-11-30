@@ -2,7 +2,7 @@
  * Markup follows DeepSeek Harness ui-conversation InputBar and HeroShell
  * (MIT, see src/vendor/dsh/README.md). The Lexical editor is a textarea here.
  */
-import { useEffect, useRef } from 'react'
+import { Component, createRef, useEffect, useRef } from 'react'
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import clsx from 'clsx'
 import appIcon from '../assets/app-icon.png'
@@ -57,6 +57,34 @@ export interface ComposerProps {
   focusRequest?: number
 }
 
+// Measure before React moves the same input between the welcome page and the footer.
+class ComposerFrame extends Component<{ variant: ComposerProps['variant']; children: ReactNode }> {
+  private element = createRef<HTMLDivElement>()
+  private motion?: Animation
+
+  getSnapshotBeforeUpdate(previous: Readonly<typeof this.props>) {
+    if (previous.variant !== this.props.variant && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return this.element.current?.getBoundingClientRect().top
+    }
+    return null
+  }
+
+  componentDidUpdate(_previous: unknown, _state: unknown, from: number | null | undefined) {
+    const element = this.element.current
+    if (from == null || !element) return
+    this.motion?.cancel()
+    const offset = from - element.getBoundingClientRect().top
+    this.motion = element.animate(
+      [{ transform: `translateY(${offset}px)` }, { transform: 'translateY(0)' }],
+      { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    )
+  }
+
+  render() {
+    return <div ref={this.element} className={clsx(ib.root, this.props.variant === 'hero' && ib.hero)}>{this.props.children}</div>
+  }
+}
+
 export function Composer({ variant, text, onTextChange, running = false, onSend, onStop, attachments = [], onRemoveAttachment, tools, onAttach, notice, focusRequest = 0 }: ComposerProps) {
   const textarea = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
@@ -81,7 +109,7 @@ export function Composer({ variant, text, onTextChange, running = false, onSend,
   const placeholder = variant === 'hero' ? t.placeholderHero : t.placeholder
 
   return (
-    <div className={clsx(ib.root, variant === 'hero' && ib.hero)}>
+    <ComposerFrame variant={variant}>
       {attachments.length > 0 && (
         <div className={local.attachments} data-composer-attachments>
           {attachments.map(item => (
@@ -173,7 +201,7 @@ export function Composer({ variant, text, onTextChange, running = false, onSend,
       <div className={ib.dock} data-composer-dock>
         {notice !== undefined && <span className={local.notice}>{notice}</span>}
       </div>
-    </div>
+    </ComposerFrame>
   )
 }
 
