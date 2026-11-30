@@ -392,7 +392,7 @@ export function Sidebar({ workspace, workspaces, onWorkspace, onChat, onPickWork
           </span>
         </button>
       ))}
-      <div className={sb.regionArea}>
+      <div className={sb.regionArea} data-mode-content="">
         <div className={wb.root}>
           <div className={wb.sectionHeader}>
             <span className={clsx(wb.sectionLabel, wb.wide, local.sectionLabel)}>{code ? '工作区' : t.sessions}</span>

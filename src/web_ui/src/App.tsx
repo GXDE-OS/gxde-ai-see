@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { useDrop } from './chat/drop'
 import { t } from './chat/strings'
@@ -37,6 +37,24 @@ export function App() {
   useColorScheme()
   const bridge = useBridge()
   const chat = useChat(bridge)
+  const frameElement = useRef<HTMLDivElement>(null)
+  const code = chat.workspace !== null
+  const previousMode = useRef(code)
+  useLayoutEffect(() => {
+    if (previousMode.current === code) return
+    previousMode.current = code
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const panels = frameElement.current?.querySelectorAll<HTMLElement>('[data-mode-content], [data-phase]')
+    const animations = Array.from(panels ?? [], panel => panel.animate(
+      [
+        { opacity: 0, transform: `translateX(${code ? 12 : -12}px)` },
+        { opacity: 1, transform: 'translateX(0)' },
+      ],
+      { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    ))
+    return () => animations.forEach(animation => animation.cancel())
+  }, [code])
+
   const accounts = useAccounts(bridge)
   const modes = useModes(bridge)
   const [draft, setDraft] = useState('')
@@ -170,7 +188,7 @@ export function App() {
   const approval = chat.approvals.find(item => item.conversationId === chat.current?.id)
 
   return (
-    <div className={clsx(frame.frame, local.frame)} style={{ gridTemplateColumns: `${SIDEBAR_WIDTH}px minmax(0, 1fr) 0px` }}>
+    <div ref={frameElement} className={clsx(frame.frame, local.frame)} style={{ gridTemplateColumns: `${SIDEBAR_WIDTH}px minmax(0, 1fr) 0px` }}>
       <div className={clsx(frame.sidebarCol, local.sidebarCol)}>
         <Sidebar
           workspace={chat.workspace}
