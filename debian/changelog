@@ -1,3 +1,9 @@
+gxde-ai-see (1.0.3~beta2) unstable; urgency=medium
+
+  * 修复Archlinux构建
+
+ -- CharOfString <root@charofstring.cc>  Mon, 30 Nov 2026 08:15:30 -0600
+
 gxde-ai-see (1.0.3~beta1) unstable; urgency=medium
 
   * 新增搜索API配置
