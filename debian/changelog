@@ -1,8 +1,8 @@
-gxde-ai-see (1.0.4~beta1) unstable; urgency=medium
+gxde-ai-see (1.0.4~beta2) unstable; urgency=medium
 
   * 使用GXTK7重写前端
 
- -- CharOfString <root@charofstring.cc>  Mon, 30 Nov 2026 08:15:30 -0600
+ -- CharOfString <root@charofstring.cc>  Mon, 30 Nov 2026 10:42:24 -0600
 
  gxde-ai-see (1.0.3~beta2) unstable; urgency=medium
 
