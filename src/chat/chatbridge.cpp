@@ -19,10 +19,9 @@
 #include <QPointer>
 #include <QSaveFile>
 #include <QUuid>
-#include <QWebChannel>
-#include <QWebEnginePage>
+#include <QGuiApplication>
+#include <QWindow>
 #include <QWebEngineScript>
-#include <QWebEngineScriptCollection>
 
 #include <utility>
 
@@ -101,12 +100,8 @@ ChatBridge::ChatBridge(QObject *parent)
     connect(AiCore::instance(), &AiCore::accountsChanged, this, &ChatBridge::accountsChanged);
 }
 
-void ChatBridge::install(QWebEnginePage *page)
+QWebEngineScript ChatBridge::bootstrapScript()
 {
-    auto *channel = new QWebChannel(page);
-    channel->registerObject(QStringLiteral("chat"), this);
-    page->setWebChannel(channel);
-
     QWebEngineScript script;
     script.setName(QStringLiteral("gxde-bridge"));
     script.setInjectionPoint(QWebEngineScript::DocumentCreation);
@@ -114,10 +109,7 @@ void ChatBridge::install(QWebEnginePage *page)
     script.setRunsOnSubFrames(false);
     script.setSourceCode(readResource(QStringLiteral(":/qtwebchannel/qwebchannel.js"))
                          + QString::fromUtf8(kBootstrap));
-    page->scripts().insert(script);
-
-    /* a reload starts a page that has not asked for anything yet */
-    connect(page, &QWebEnginePage::loadStarted, this, &ChatBridge::pageReset);
+    return script;
 }
 
 QString ChatBridge::mode() const
@@ -338,9 +330,12 @@ QString ChatBridge::saveImage(const QString &base64)
 
 void ChatBridge::pickAttachments(int callId)
 {
-    auto *window = qobject_cast<QWidget *>(parent());
-    const QStringList files = QFileDialog::getOpenFileNames(
-        window, tr("选择附件"), QDir::homePath());
+    QWindow *owner = QGuiApplication::focusWindow();
+    QFileDialog dialog(nullptr, tr("选择附件"), QDir::homePath());
+    dialog.setFileMode(QFileDialog::ExistingFiles);
+    dialog.winId();
+    dialog.windowHandle()->setTransientParent(owner);
+    const QStringList files = dialog.exec() == QDialog::Accepted ? dialog.selectedFiles() : QStringList();
 
     /* The page only needs a line per file: AI Core reads the path itself. */
     QJsonArray attachments;

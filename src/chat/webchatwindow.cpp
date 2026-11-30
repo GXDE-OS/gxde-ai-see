@@ -7,23 +7,18 @@
 #include "aicoreaccounts.h"
 #include "chatbridge.h"
 
-#include <DTitlebar>
-#include <QApplication>
 #include <QDBusConnection>
 #include <QDBusMessage>
-#include <QDesktopServices>
 #include <QDropEvent>
-#include <QMenu>
-#include <QGuiApplication>
 #include <QMimeData>
+#include <QQmlApplicationEngine>
+#include <QQuickItem>
+#include <QQuickWindow>
 #include <QScreen>
-#include <QStyleHints>
 #include <QTimer>
-#include <QUrl>
-#include <QWebEngineNewWindowRequest>
-#include <QWebEnginePage>
-#include <QWebEngineSettings>
-#include <QWebEngineView>
+#include <QWebEngineScript>
+
+#include <algorithm>
 
 namespace {
 
@@ -51,67 +46,33 @@ void migrateLegacySettings()
     AiCoreAccountsPanel::importLegacyKey();
 }
 
-void paintSidebarFill(QWidget *window)
-{
-    const bool dark = QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
-    QPalette palette = window->palette();
-    palette.setColor(QPalette::Window, dark ? QColor(23, 23, 23) : QColor(247, 247, 248));
-    window->setPalette(palette);
-    window->setAutoFillBackground(true);
-}
-
 } // namespace
 
-WebChatWindow::WebChatWindow(QWidget *parent)
-    : Dtk::Widget::DMainWindow(parent)
+WebChatWindow::WebChatWindow(QObject *parent)
+    : QObject(parent)
     , m_bridge(new ChatBridge(this))
-    , m_view(new QWebEngineView(this))
 {
-    setWindowTitle(tr("小埃同学"));
-    titlebar()->setTitle(tr("小埃同学"));
-    titlebar()->setIcon(QApplication::windowIcon());
-    titlebar()->setAutoHideOnFullscreen(true);
-    titlebar()->setBackgroundTransparent(true);
-    titlebar()->setSeparatorVisible(false);
-    /* DTK adds its own About and Exit after these */
-    auto *menu = new QMenu(this);
-    menu->addAction(tr("重启 GXDE AI Core"), m_bridge, &ChatBridge::restartCore);
-    titlebar()->setMenu(menu);
-    paintSidebarFill(this);
-    connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this,
-            [this]() { paintSidebarFill(this); });
-    setMinimumSize(760, 520);
-    resize(1000, 700);
-
     migrateLegacySettings();
-
-    setCentralWidget(m_view);
-    // Copy buttons use navigator.clipboard
-    // Sadly, Qt's WebEngine prevents this by default :(
-    m_view->settings()->setAttribute(QWebEngineSettings::JavascriptCanAccessClipboard, true);
-    m_bridge->install(m_view->page());
-    // Markdown links open with target=_blank.
-    // So we have to hand them to system browser.
-    connect(m_view->page(), &QWebEnginePage::newWindowRequested, this,
-            [](QWebEngineNewWindowRequest &request) {
-                QDesktopServices::openUrl(request.requestedUrl());
-            });
-    m_view->load(webUiUrl());
-    // Chromium hides the paths of dropped files from the page, so drops with
-    // local files are taken here; the widget under the cursor may be a child.
-    m_view->installEventFilter(this);
-    for (QObject *child : m_view->children()) {
-        child->installEventFilter(this);
+    auto *engine = new QQmlApplicationEngine(this);
+    engine->setInitialProperties({
+        { QStringLiteral("bridge"), QVariant::fromValue(m_bridge) },
+        { QStringLiteral("pageUrl"), webUiUrl() },
+        { QStringLiteral("bootstrapScript"), QVariant::fromValue(ChatBridge::bootstrapScript()) },
+    });
+    engine->loadFromModule("GxdeAiSee", "ChatMainWindow");
+    m_window = qobject_cast<QQuickWindow *>(engine->rootObjects().value(0));
+    if (!m_window) {
+        qWarning("gxde-ai-see: failed to load the chat main window");
+        return;
     }
+    m_view = m_window->findChild<QQuickItem *>(QStringLiteral("chatWebView"));
+    m_window->installEventFilter(this);
 
-    // Send a notifition if user's permission is EXPLICITLY required
-    // This is common when a tool call/shell command is pending
     connect(m_bridge, &ChatBridge::permissionPending, this, [this](const QString &title) {
-        if (!isActiveWindow()) {
+        if (!m_window->isActive()) {
             notifyPermission(title);
         }
     });
-
 
     QDBusConnection::sessionBus().connect(
         QStringLiteral("org.freedesktop.Notifications"),
@@ -120,27 +81,28 @@ WebChatWindow::WebChatWindow(QWidget *parent)
         SLOT(onNotificationAction(uint, QString)));
 
     if (QScreen *screen = QGuiApplication::primaryScreen()) {
-        move(screen->availableGeometry().center() - rect().center());
+        const QPoint center = screen->availableGeometry().center();
+        m_window->setPosition(center - QPoint(m_window->width() / 2, m_window->height() / 2));
     }
 }
 
 void WebChatWindow::activateForAsk()
 {
-    if (isMinimized()) {
-        showNormal();
-    } else {
-        show();
-    }
-
-    raise();
-    activateWindow();
+    if (!m_window)
+        return;
+    if (m_window->visibility() == QWindow::Minimized)
+        m_window->showNormal();
+    else
+        m_window->show();
+    m_window->raise();
+    m_window->requestActivate();
 }
 
 void WebChatWindow::startConversationWith(const QString &text, const QStringList &files)
 {
     activateForAsk();
 
-    /* On the first launch constructing QWebEngineView and mapping the window
+    /* On the first launch constructing the web view and mapping the window
      * can still be in progress when this method is called from a drop signal.
      * Post the request after the show/activate event has been processed.  The
      * bridge keeps it queued until the web page calls ready(), so this covers
@@ -170,25 +132,23 @@ void WebChatWindow::notifyPermission(const QString &title)
 
 bool WebChatWindow::eventFilter(QObject *watched, QEvent *event)
 {
-    if (event->type() == QEvent::ChildAdded && watched == m_view) {
-        static_cast<QChildEvent *>(event)->child()->installEventFilter(this);
-    }
-    if (event->type() != QEvent::Drop || !watched->isWidgetType()) {
-        return DMainWindow::eventFilter(watched, event);
-    }
+    if (watched != m_window || !m_view || event->type() != QEvent::Drop)
+        return false;
 
     auto *drop = static_cast<QDropEvent *>(event);
     const QList<QUrl> urls = drop->mimeData()->urls();
     if (std::none_of(urls.cbegin(), urls.cend(), [](const QUrl &url) { return url.isLocalFile(); })) {
-        return DMainWindow::eventFilter(watched, event);
+        return false;
     }
 
     QStringList dropped;
     for (const QUrl &url : urls) {
         dropped.append(url.toString(QUrl::FullyEncoded));
     }
-    auto *widget = static_cast<QWidget *>(watched);
-    const QPointF at = QPointF(widget->mapTo(m_view, drop->position().toPoint())) / m_view->zoomFactor();
+    const QPointF local = m_view->mapFromScene(drop->position());
+    if (!m_view->contains(local))
+        return false;
+    const QPointF at = local / m_view->property("zoomFactor").toReal();
     drop->acceptProposedAction();
     /* end the page's drag as if it left */
     QDragLeaveEvent leave;

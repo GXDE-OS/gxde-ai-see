@@ -9,6 +9,7 @@
 #include <QQuickStyle>
 #include <QStandardPaths>
 #include <QTranslator>
+#include <QtWebEngineQuick/qtwebenginequickglobal.h>
 
 #include "app.h"
 #include "ui/aboutdialog.h"
@@ -36,6 +37,7 @@ protected:
 int main(int argc, char *argv[])
 {
     QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
+    QtWebEngineQuick::initialize();
     Application app(argc, argv);
     app.setOrganizationName(QStringLiteral("GXDE"));
     app.setApplicationName(QStringLiteral("gxde-ai-see"));

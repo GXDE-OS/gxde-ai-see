@@ -257,7 +257,7 @@ void App::togglePanel()
 void App::showChatWindow()
 {
     if (!m_chatWindow) {
-        m_chatWindow = new WebChatWindow;
+        m_chatWindow = new WebChatWindow(this);
     }
     m_chatWindow->activateForAsk();
 }

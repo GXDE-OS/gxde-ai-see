@@ -4,17 +4,19 @@
 #ifndef WEB_CHAT_WINDOW_H
 #define WEB_CHAT_WINDOW_H
 
-#include <DMainWindow>
+#include <QObject>
+#include <QStringList>
 
 class ChatBridge;
-class QWebEngineView;
+class QQuickWindow;
+class QQuickItem;
 
-class WebChatWindow : public Dtk::Widget::DMainWindow
+class WebChatWindow : public QObject
 {
     Q_OBJECT
 
 public:
-    explicit WebChatWindow(QWidget *parent = nullptr);
+    explicit WebChatWindow(QObject *parent = nullptr);
 
     /* Active the window for "ask AI" section */
     void activateForAsk();
@@ -31,7 +33,8 @@ private:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
     ChatBridge *m_bridge = nullptr;
-    QWebEngineView *m_view = nullptr;
+    QQuickWindow *m_window = nullptr;
+    QQuickItem *m_view = nullptr;
     uint m_notificationId = 0;
 };
 

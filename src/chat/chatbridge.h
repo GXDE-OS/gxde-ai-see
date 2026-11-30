@@ -17,7 +17,7 @@
 
 class ChatClient;
 class ChatTitler;
-class QWebEnginePage;
+class QWebEngineScript;
 
 // This class is responsible for Web UI IPC (Qt backend <---> React Web frontend)
 class ChatBridge : public QObject
@@ -29,7 +29,8 @@ class ChatBridge : public QObject
 public:
     explicit ChatBridge(QObject *parent = nullptr);
 
-    void install(QWebEnginePage *page);
+    static QWebEngineScript bootstrapScript();
+    Q_INVOKABLE void pageReset();
 
     bool busy() const { return !m_turnConversation.isEmpty(); }
     QString mode() const;
@@ -107,7 +108,6 @@ signals:
 private:
     AiCore::Callback replyTo(int callId);
     void endTurn(const QString &stopReason);
-    void pageReset();
 
     ChatClient *m_client = nullptr;
     ChatTitler *m_titler = nullptr;

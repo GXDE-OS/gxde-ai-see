@@ -12,7 +12,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network DBus Svg Qml Quick QuickControls2 WebEngineWidgets WebChannel)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network DBus Svg Qml Quick QuickControls2 WebEngineQuick WebChannel)
 find_package(Qt6 OPTIONAL_COMPONENTS WaylandClient WaylandScannerTools)
 find_package(GxdeBerneseQt6 REQUIRED)
 find_package(PkgConfig REQUIRED)
@@ -98,6 +98,7 @@ target_sources(gxde-ai-see PRIVATE ${WEBUI_RCC_CPP})
 # The portal panel is Qt Quick, styled by GXTK7 (QtQuick.Controls.Gxde).
 qt_policy(SET QTP0001 NEW)
 set(GXDE_AI_SEE_QML_FILES
+    src/qml/ChatMainWindow.qml
     src/qml/PortalPanel.qml
     src/qml/PortalZone.qml
     src/qml/StagingList.qml
@@ -167,7 +168,7 @@ target_link_libraries(gxde-ai-see PRIVATE
     Qt6::Qml
     Qt6::Quick
     Qt6::QuickControls2
-    Qt6::WebEngineWidgets
+    Qt6::WebEngineQuick
     Qt6::WebChannel
     GxdeBernese::Qt6
     ${DTK2WIDGET_LIBRARIES}

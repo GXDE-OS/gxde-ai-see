@@ -13,7 +13,7 @@ depends=(
     'gcc-libs'
     'glibc'
     'gxde-bernese'
-    'gxtk7'
+    'gxtk7>=0.1.2'
     'icu'
     'layer-shell-qt'
     'libxcb'
