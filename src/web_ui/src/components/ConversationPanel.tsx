@@ -156,7 +156,7 @@ export function ConversationPanel({
           )}
           <div ref={setSeat} className={cr.composerSeat} data-composer-seat="">
             <div className={clsx(cr.composerStack, hero && cr.composerHero)}>
-              {hero && <div className={local.pageEnter}>{workspace ? <h2 className={local.codeTitle}>Code · {workspace.split('/').filter(Boolean).at(-1) || '/'}</h2> : <HeroShell />}</div>}
+              {hero && <div className={local.pageEnter}>{workspace !== null ? <h2 className={local.codeTitle}>Code · {workspace === '' ? '无工作区' : workspace.split('/').filter(Boolean).at(-1) || '/'}</h2> : <HeroShell />}</div>}
               {approval !== undefined
                 ? (
                     <>

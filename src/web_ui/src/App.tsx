@@ -179,9 +179,8 @@ export function App() {
           onPickWorkspace={() => void pickWorkspace()}
           sessions={chat.conversations}
           currentId={chat.current?.id ?? null}
-          onNew={() => {
-            open(null)
-          }}
+          onNew={() => chat.workspace === null ? open(null) : openWorkspace(chat.workspace)}
+          onChat={() => open(null)}
           onOpen={open}
           onRename={chat.rename}
           onDelete={chat.remove}
@@ -191,13 +190,7 @@ export function App() {
         />
       </div>
       <div className={clsx(frame.centerCol, local.centerCol)}>
-        {chat.workspace === '' ? (
-          <div className={local.codeStart}>
-            <h2>Code</h2>
-            <button type="button" onClick={() => void pickWorkspace()}>打开工作区文件夹</button>
-            {notice && <div role="status">{notice}</div>}
-          </div>
-        ) : <ConversationPanel
+        <ConversationPanel
           workspace={chat.workspace}
           conversation={chat.current}
           running={chat.running}
@@ -228,7 +221,7 @@ export function App() {
           onRetry={chat.retry}
           onEdit={chat.edit}
           onFork={chat.fork}
-        />}
+        />
       </div>
       <div className={frame.rightbarCol} />
       {settingsOpen && bridge !== null && (

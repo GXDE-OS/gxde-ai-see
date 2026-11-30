@@ -61,7 +61,7 @@ function reduce(state: State, action: Action): State {
     case 'load': {
       const folders = action.store.workspaces ?? []
       const code = folders.flatMap(folder => folder.sessions.map(session => ({ ...session, workspace: folder.path })))
-      return { ...state, loaded: true, workspaces: folders.map(folder => folder.path),
+      return { ...state, loaded: true, workspaces: folders.map(folder => folder.path).filter(Boolean),
         conversations: [...(action.store.conversations ?? []), ...code].sort(byRecent) }
     }
     case 'workspace': {
@@ -231,8 +231,8 @@ export function useChat(bridge: Bridge | null): Chat {
     saved.current = state.revision
     void bridge.saveConversations({
       version: 1,
-      conversations: state.conversations.filter(item => !item.workspace),
-      workspaces: state.workspaces.map(path => ({ path, sessions: state.conversations.filter(item => item.workspace === path) })),
+      conversations: state.conversations.filter(item => item.workspace === undefined),
+      workspaces: ['', ...state.workspaces].map(path => ({ path, sessions: state.conversations.filter(item => item.workspace === path) })),
     })
   }, [bridge, state])
 
@@ -269,7 +269,7 @@ export function useChat(bridge: Bridge | null): Chat {
 
   const send = useCallback((text: string, title?: string) => {
     const content = text.trim()
-    if (!state.loaded || state.workspace === '' || content === '') return
+    if (!state.loaded || content === '') return
     const time = Date.now()
     const base: Conversation = current ?? {
       id: crypto.randomUUID(),
@@ -277,7 +277,7 @@ export function useChat(bridge: Bridge | null): Chat {
       autoTitle: true,
       updatedAt: time,
       messages: [],
-      ...(state.workspace ? { workspace: state.workspace } : {}),
+      ...(state.workspace !== null ? { workspace: state.workspace } : {}),
       ...(state.draftProvider === undefined ? {} : { provider: state.draftProvider }),
     }
     start(base, [...base.messages, { role: 'user', content, time }])
@@ -301,7 +301,7 @@ export function useChat(bridge: Bridge | null): Chat {
       type: 'add',
       conversation: {
         id: crypto.randomUUID(),
-        ...(current.workspace ? { workspace: current.workspace } : {}),
+        ...(current.workspace !== undefined ? { workspace: current.workspace } : {}),
         title: t.forkTitle(current.title || t.untitled),
         updatedAt: Date.now(),
         messages: current.messages.slice(0, index + 1),

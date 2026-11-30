@@ -231,6 +231,7 @@ function RenameDialog({ title, onCancel, onConfirm }: { title: string; onCancel:
 export interface SidebarProps {
   workspace: string | null
   workspaces: string[]
+  onChat: () => void
   onWorkspace: (path: string) => void
   onPickWorkspace: () => void
   sessions: Conversation[]
@@ -351,26 +352,27 @@ function WorkspaceGroup({ path, active, onNew, ...list }: SessionListProps & {
   active: boolean
   onNew: () => void
 }) {
+  const label = path === '' ? '无工作区' : path.split('/').filter(Boolean).at(-1) || '/'
   const [expanded, setExpanded] = useState(true)
   useEffect(() => { if (active) setExpanded(true) }, [active, list.currentId])
   return (
     <section className={local.folder}>
       <div className={local.folderHeader}>
-        <button type="button" title={path} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          <span aria-hidden="true">{expanded ? '▾' : '▸'}</span> {path.split('/').filter(Boolean).at(-1) || '/'}
+        <button type="button" title={path || label} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          <span aria-hidden="true">{expanded ? '▾' : '▸'}</span> {label}
         </button>
-        <button type="button" aria-label={`在 ${path} 新建会话`} title="新建 Code 会话" onClick={() => { setExpanded(true); onNew() }}>＋</button>
+        <button type="button" aria-label={`在 ${path || label} 新建会话`} title="新建 Code 会话" onClick={() => { setExpanded(true); onNew() }}>＋</button>
       </div>
       {expanded && list.sessions.length > 0 && <div className={local.nested}><SessionList {...list} /></div>}
     </section>
   )
 }
 
-export function Sidebar({ workspace, workspaces, onWorkspace, onPickWorkspace, sessions, onNew, onSettings, ...list }: SidebarProps) {
+export function Sidebar({ workspace, workspaces, onWorkspace, onChat, onPickWorkspace, sessions, onNew, onSettings, ...list }: SidebarProps) {
   const code = workspace !== null
   return (
     <div className={clsx(sb.root, local.root)}>
-      {([[t.newSession, newDialogueIcon, onNew], ['Code', codeIcon, () => onWorkspace('')]] as const).map(([label, icon, action]) => (
+      {([[t.newSession, newDialogueIcon, onNew], [code ? '聊天' : 'Code', code ? newDialogueIcon : codeIcon, code ? onChat : () => onWorkspace('')]] as const).map(([label, icon, action]) => (
         <button key={label} type="button" className={clsx(sb.newSession, local.newSession)} onClick={action}>
           <span className={sb.newSessionLabelMask}>
             <span className={clsx(sb.newSessionContent, local.newSessionContent)}>
@@ -389,10 +391,10 @@ export function Sidebar({ workspace, workspaces, onWorkspace, onPickWorkspace, s
           <div className={wb.listArea} data-drop-new={code ? undefined : ''}>
             <HoverCardGroup className={clsx(wb.treeBody, wb.wide)}>
               <div className={wb.list}>
-                {code ? workspaces.map(path => (
+                {code ? ['', ...workspaces].map(path => (
                   <WorkspaceGroup key={path} path={path} active={workspace === path} onNew={() => onWorkspace(path)}
                     sessions={sessions.filter(item => item.workspace === path)} {...list} />
-                )) : <SessionList sessions={sessions.filter(item => !item.workspace)} {...list} />}
+                )) : <SessionList sessions={sessions.filter(item => item.workspace === undefined)} {...list} />}
               </div>
             </HoverCardGroup>
           </div>

@@ -54,6 +54,7 @@ export interface Attachment {
 }
 
 export interface Conversation {
+  /** Absent for chat, empty for Code without a folder, otherwise the workspace path. */
   workspace?: string
   id: string
   title: string
