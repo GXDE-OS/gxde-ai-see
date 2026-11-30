@@ -26,18 +26,70 @@
 #include <QLocale>
 #include <QStyleHints>
 #include <QVariant>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QTextStream>
 
 
 
 namespace gxde {
 namespace see {
 
+namespace {
+
+bool ReadTranslations(QIODevice& device, QSettings::SettingsMap& settings) {
+  QTextStream stream(&device);
+  QString message;
+  while (!stream.atEnd()) {
+    const QString line = stream.readLine().trimmed();
+    if (line.isEmpty() || line.startsWith(';') || line.startsWith('#'))
+      continue;
+    if (line.startsWith('[') && line.endsWith(']')) {
+      const QString encoded = line.mid(1, line.size() - 2);
+      message.clear();
+      for (qsizetype index = 0; index < encoded.size(); ++index) {
+        QChar character = encoded.at(index);
+        if (character == QLatin1Char('\\') && index + 1 < encoded.size()) {
+          character = encoded.at(++index);
+          if (character == QLatin1Char('n'))
+            character = QLatin1Char('\n');
+          else if (character == QLatin1Char('r'))
+            character = QLatin1Char('\r');
+          else if (character != QLatin1Char('\\'))
+            return false;
+        }
+        message.append(character);
+      }
+      continue;
+    }
+    const qsizetype separator = line.indexOf('=');
+    if (message.isEmpty() || separator < 1)
+      return false;
+    const QString language = line.left(separator).trimmed();
+    const QByteArray value = line.mid(separator + 1).trimmed().toUtf8();
+    const QJsonDocument parsed = QJsonDocument::fromJson("[" + value + "]");
+    if (!parsed.isArray() || parsed.array().size() != 1 || !parsed.array().first().isString())
+      return false;
+    settings.insert(message + '/' + language, parsed.array().first().toString());
+  }
+  return true;
+}
+
+}  // namespace
+
+QSettings::Format TranslationLoader::SettingsFormat() {
+  // QSettings' built-in INI parser decodes percent escapes in message keys.
+  // This reader preserves human-readable UTF-8 keys and literal %1 arguments.
+  static const auto format = QSettings::registerFormat("conf", ReadTranslations, nullptr);
+  return format;
+}
+
 TranslationLoader::TranslationLoader(const QString& file,
                                      const LanguageType& fallback_lng) {
   if (!QFile::exists(file))
     qWarning() << "Translation file is missing:" << file;
   fallback_lng_ = fallback_lng;
-  translation_ = new QSettings(file, QSettings::IniFormat, this);
+  translation_ = new QSettings(file, SettingsFormat(), this);
 
   RecordCurrentLanguage(QLocale());
 }

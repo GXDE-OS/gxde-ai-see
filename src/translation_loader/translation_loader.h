@@ -53,6 +53,7 @@ class TranslationLoader : public QTranslator {
                              const LanguageType& fallback_lng);
   ~TranslationLoader() override = default;
 
+  static QSettings::Format SettingsFormat();
   static QString GetLocaleSuffix(const LanguageType& type);
   static QString GetLocaleDisplayName(const LanguageType& type);
   QString GetTranslation(const QString& message);

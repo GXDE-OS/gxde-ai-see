@@ -157,7 +157,7 @@ gxde-ai-see --daemon   # 后台常驻（由 gxde-k9 拉起）
 ## 📄 文档
 
 - [设计方案（v0.2）](docs/PLAN.md)
-- 翻译使用与 GXDE Mail 相同的 `translations/translation.conf` 格式，由原生 QTranslator 和 WebView 共用。每条消息按语言后缀填写译文，支持 `ar_sa`、`en_us`、`es_es`、`fr_fr`、`ja_jp`、`ko_kr`、`ru_ru`、`zh_cn`、`zh_hk`，缺失译文回退英语。保留 `%1`、`%2` 等参数占位符。阿拉伯语使用 RTL 布局。
+- 翻译使用与 GXDE Mail 相同的 `translations/translation.conf` 格式，由原生 QTranslator 和 WebView 共用。每条消息按语言后缀填写译文，支持 `ar_sa`、`en_us`、`es_es`、`fr_fr`、`ja_jp`、`ko_kr`、`ru_ru`、`zh_cn`、`zh_hk`，缺失译文回退英语。消息键直接写可读原文，保留 `%1`、`%2` 等参数占位符，换行写为 `\n`、反斜杠写为 `\\`，译文使用双引号包裹的 JSON 字符串。阿拉伯语使用 RTL 布局。
 
 ---
 

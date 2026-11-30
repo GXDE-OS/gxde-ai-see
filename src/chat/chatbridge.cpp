@@ -3,6 +3,7 @@
 
 #include "chatbridge.h"
 #include <QSettings>
+#include "translation_loader/translation_loader.h"
 #include <QLocale>
 
 #include "chatclient.h"
@@ -122,7 +123,8 @@ QWebEngineScript ChatBridge::bootstrapScript()
     script.setInjectionPoint(QWebEngineScript::DocumentCreation);
     script.setWorldId(QWebEngineScript::MainWorld);
     script.setRunsOnSubFrames(false);
-    QSettings translations(QStringLiteral(":/translations/translation.conf"), QSettings::IniFormat);
+    QSettings translations(QStringLiteral(":/translations/translation.conf"),
+                           gxde::see::TranslationLoader::SettingsFormat());
     QJsonObject dictionary;
     for (const QString &key : translations.allKeys()) {
         const QString source = key.left(key.lastIndexOf(QLatin1Char('/')));

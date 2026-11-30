@@ -4,7 +4,7 @@ declare global {
   interface Window { gxdeTranslations?: Record<string, string>; gxdeLanguage?: string }
 }
 
-// Shared with the GXDE Mail QSettings/QTranslator loader.
+// Human-readable message keys, shared with the native QTranslator loader.
 const locales: Record<string, string> = {
   ar: 'ar_sa', en: 'en_us', es: 'es_es', fr: 'fr_fr', ja: 'ja_jp',
   ko: 'ko_kr', ru: 'ru_ru', zh: 'zh_cn',
@@ -15,8 +15,8 @@ const entries: Record<string, Record<string, string>> = Object.create(null)
 let section = ''
 for (const line of catalog.split(/\r?\n/)) {
   if (line.startsWith('[') && line.endsWith(']')) {
-    section = line.slice(1, -1).replace(/%U([\da-f]{4})|%([\da-f]{2})/gi,
-      (_, unicode: string, byte: string) => String.fromCharCode(parseInt(unicode ?? byte, 16)))
+    section = line.slice(1, -1).replace(/\\([\\nr])/g,
+      (_, escaped: string) => escaped === 'n' ? '\n' : escaped === 'r' ? '\r' : '\\')
     entries[section] = Object.create(null)
   } else {
     const match = /^(\w+)\s*=\s*(".*")\s*$/.exec(line)
