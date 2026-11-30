@@ -12,6 +12,8 @@ import appIcon from '../assets/app-icon.png'
 import css from '../vendor/dsh/approval/ApprovalPanel.module.css'
 import local from './ApprovalCard.module.css'
 
+import { QuestionCard } from './QuestionCard'
+
 const DETAIL_LIMIT = 600
 
 /** What the tool is about to do: its text content, diffs and paths. */
@@ -38,7 +40,13 @@ const LABELS: Record<PermissionOption['kind'], string> = {
 // Rejections first, so the primary allow ends the row.
 const ORDER: PermissionOption['kind'][] = ['reject_always', 'reject_once', 'allow_always', 'allow_once']
 
-export function ApprovalCard({ approval, onAnswer }: { approval: Approval; onAnswer: (optionId: string) => void }) {
+type CardProps = { approval: Approval; onAnswer: (optionId: string, answers?: Record<string, string>) => void }
+
+export function ApprovalCard(props: CardProps) {
+  return props.approval.questions.length > 0 ? <QuestionCard {...props} /> : <ToolApproval {...props} />
+}
+
+function ToolApproval({ approval, onAnswer }: CardProps) {
   const [answered, setAnswered] = useState(false)
   const body = useRef<HTMLDivElement>(null)
   // Enter allows and Escape rejects straight away, as upstream's panel does.

@@ -26,6 +26,7 @@ struct ChatProvider
 {
     QString accountId;
     QString model;
+    QString effort;
 };
 
 /**
@@ -69,10 +70,13 @@ public:
     void setMode(const QString &modeId);
 
     /** Answer a pending permission request; empty \a optionId rejects. */
-    void answerPermission(const QString &key, const QString &optionId);
+    void setEffort(const QString &conversationId, const QString &effort);
+    void answerPermission(const QString &key, const QString &optionId, const QJsonObject &answers = {});
 
 signals:
     void delta(const QString &text);
+    void settingFailed(const QString &error);
+    void contextUsage(qint64 used, qint64 size);
     void thought(const QString &text);
     /**
      * A tool started, progressed or ended (\a status: pending, in_progress, completed, failed).
@@ -100,6 +104,10 @@ private:
         /* conversation messages the session has seen */
         int synced = 0;
         ChatProvider provider;
+        QString appliedEffort;
+        QString desiredEffort;
+        bool updatingEffort = false;
+        std::function<void()> afterEffort;
     };
 
     void startTurn(const QString &conversationId, const QVector<ChatMessage> &history,
@@ -107,6 +115,7 @@ private:
     /** Switch the session to \a provider if it is on another, then run \a then. */
     void useProvider(const QString &conversationId, const QString &sessionId,
                      const ChatProvider &provider, const std::function<void()> &then);
+    void syncEffort(const QString &conversationId);
     void prompt(const QString &conversationId, const QString &sessionId,
                 const QJsonArray &blocks, int syncedAfter);
     void endTurn();
@@ -121,6 +130,7 @@ private:
     /* the running turn */
     QString m_turnConversation;
     QString m_turnSession;
+    QString m_turnEffort;
     int m_turnToken = 0;
     QHash<QString, AiCorePermission> m_permissions; // by key
     int m_nextPermission = 1;

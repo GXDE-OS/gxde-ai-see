@@ -128,10 +128,15 @@ export function ModelSelect({ accounts, provider, onSelect, onManage }: {
   onManage: () => void
 }) {
   const [open, setOpen] = useState(false)
+  const [effortOpen, setEffortOpen] = useState(false)
   const { list } = accounts
   if (list === undefined) return null
   const account = list.accounts.find(item => item.id === (provider?.accountId ?? list.activeAccountId))
   const model = provider?.model || account?.model || ''
+  const efforts = account?.models.find(info => info.id === model)?.reasoning?.efforts ?? []
+  const effort = efforts.find(id => id === provider?.effort) ?? ''
+  const accountId = account?.id
+  const effortLabels: Record<string, string> = { low: '低', medium: '中', high: '高', xhigh: '超高', max: '最高' }
   const label = account === undefined
     ? (provider === undefined ? t.noAccount : t.accountGone)
     : `${account.name} · ${model}`
@@ -150,41 +155,55 @@ export function ModelSelect({ accounts, provider, onSelect, onManage }: {
     { id: MANAGE, label: t.manageAccounts },
   ]
   return (
-    <Menu
-      open={open}
-      items={items}
-      selectedId={account?.id}
-      onSelect={(id) => {
-        setOpen(false)
-        if (id === MANAGE) {
-          onManage()
-          return
-        }
-        const [accountId = '', modelId = ''] = id.split(SEPARATOR)
-        if (modelId !== '') onSelect({ accountId, model: modelId })
-      }}
-      onClose={() => {
-        setOpen(false)
-      }}
-      side="top"
-      portal
-      anchor={(
-        <Trigger
-          label={label}
-          aria={t.modelAria(label)}
-          title={accounts.error ?? undefined}
-          open={open}
-          onClick={() => {
-            if (list.accounts.length === 0) {
-              onManage()
-              return
-            }
-            // The CLI may have changed them since.
-            if (!open) accounts.refresh()
-            setOpen(!open)
+    <>
+      <Menu
+        open={open}
+        items={items}
+        selectedId={account?.id}
+        onSelect={(id) => {
+          setOpen(false)
+          if (id === MANAGE) {
+            onManage()
+            return
+          }
+          const [accountId = '', modelId = ''] = id.split(SEPARATOR)
+          if (modelId !== '') onSelect({ accountId, model: modelId })
+        }}
+        onClose={() => {
+          setOpen(false)
+        }}
+        side="top"
+        portal
+        anchor={(
+          <Trigger
+            label={label}
+            aria={t.modelAria(label)}
+            title={accounts.error ?? undefined}
+            open={open}
+            onClick={() => {
+              if (list.accounts.length === 0) {
+                onManage()
+                return
+              }
+              // The CLI may have changed them since.
+              if (!open) accounts.refresh()
+              setOpen(!open)
+            }}
+          />
+        )}
+      />
+      {accountId && efforts.length > 0 && (
+        <Menu open={effortOpen} selectedId={effort || 'default'} side="top" portal
+          items={[{ id: 'default', label: '跟随 Core 默认设置' }, ...efforts.map(id => ({ id, label: effortLabels[id] ?? id }))]}
+          onClose={() => setEffortOpen(false)}
+          onSelect={id => {
+            setEffortOpen(false)
+            onSelect({ accountId, model, ...(id === 'default' ? {} : { effort: id }) })
           }}
+          anchor={<Trigger label={`推理强度 · ${effortLabels[effort] ?? '默认'}`} aria="调整推理强度"
+            open={effortOpen} onClick={() => setEffortOpen(!effortOpen)} />}
         />
       )}
-    />
+    </>
   )
 }

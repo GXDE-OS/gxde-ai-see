@@ -25,6 +25,7 @@ export interface ChatMessage {
   /** Unix epoch ms: sent for the user's, finished for the assistant's. */
   time?: number
   /** A reply's text, reasoning and tool calls in the order they streamed. */
+  contextUsage?: { used: number; size: number }
   parts?: ReplyPart[]
   /** Why a reply ended other than end_turn. */
   stopReason?: StopReason
@@ -35,6 +36,7 @@ export interface ChatMessage {
 export interface Provider {
   accountId: string
   model: string
+  effort?: string
 }
 
 /** A local file the user picked for the message. */
@@ -77,6 +79,17 @@ export interface PermissionOption {
   kind: 'allow_once' | 'allow_always' | 'reject_once' | 'reject_always'
 }
 
+export interface AskQuestion {
+  type: 'text' | 'choice' | 'yesno'
+  header: string
+  question: string
+  multiSelect: boolean
+  placeholder?: string
+  options?: { label: string; description?: string }[]
+}
+
+export type Answers = Record<string, string>
+
 /** ACP ToolCall, as far as the UI reads it */
 export interface ToolCall {
   toolCallId: string
@@ -99,7 +112,9 @@ export type StopReason =
 export interface BridgeEvents {
   busyChanged: []
   modeChanged: []
+  settingFailed: [error: string]
   delta: [conversationId: string, text: string]
+  contextUsage: [conversationId: string, used: number, size: number]
   thought: [conversationId: string, text: string]
   toolCall: [
     conversationId: string,
@@ -115,6 +130,7 @@ export interface BridgeEvents {
     key: string,
     toolCall: ToolCall,
     options: PermissionOption[],
+    questions: AskQuestion[],
   ]
   permissionDropped: [key: string]
   finished: [conversationId: string, stopReason: StopReason]
@@ -156,12 +172,13 @@ interface RawBridge extends RawSignals {
 
   ready: QtMethod<[]>
   modes: QtMethod<[], ChatMode[]>
-  send: QtMethod<[conversationId: string, history: ChatMessage[], providerAccountId: string, model: string]>
+  send: QtMethod<[conversationId: string, history: ChatMessage[], providerAccountId: string, model: string, effort: string]>
   summarizeTitle: QtMethod<[callId: number, question: string, answer: string, providerAccountId: string, model: string]>
   cancel: QtMethod<[]>
   forget: QtMethod<[conversationId: string]>
   resetSessions: QtMethod<[]>
-  answerPermission: QtMethod<[key: string, optionId: string]>
+  setEffort: QtMethod<[conversationId: string, effort: string]>
+  answerPermission: QtMethod<[key: string, optionId: string, answers: Answers]>
   loadConversations: QtMethod<[], ConversationStore>
   saveConversations: QtMethod<[store: ConversationStore], boolean>
   listAccounts: QtMethod<[callId: number]>
@@ -247,7 +264,7 @@ export class Bridge {
    * stream in as delta / thought / toolCall and end with finished or failed.
    */
   send(conversationId: string, history: ChatMessage[], provider?: Provider): void {
-    this.raw.send(conversationId, history, provider?.accountId ?? '', provider?.model ?? '')
+    this.raw.send(conversationId, history, provider?.accountId ?? '', provider?.model ?? '', provider?.effort ?? '')
   }
 
   /** Rejects when the model gave no usable title. */
@@ -270,8 +287,12 @@ export class Bridge {
   }
 
   /** An empty optionId rejects. */
-  answerPermission(key: string, optionId: string): void {
-    this.raw.answerPermission(key, optionId)
+  setEffort(conversationId: string, effort: string): void {
+    this.raw.setEffort(conversationId, effort)
+  }
+
+  answerPermission(key: string, optionId: string, answers: Answers = {}): void {
+    this.raw.answerPermission(key, optionId, answers)
   }
 
   loadConversations(): Promise<ConversationStore> {

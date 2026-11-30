@@ -131,7 +131,9 @@ void AiCore::start()
             write(message);
         }
     });
+    const QJsonObject extensions{ { QStringLiteral("askUser"), true } };
     QJsonObject capabilities{
+        { QStringLiteral("_meta"), QJsonObject{ { QStringLiteral("gxde-ai-core"), extensions } } },
         { QStringLiteral("fs"),
           QJsonObject{ { QStringLiteral("readTextFile"), false },
                        { QStringLiteral("writeTextFile"), false } } },
@@ -219,16 +221,21 @@ void AiCore::notify(const QString &method, const QJsonObject &params)
     }
 }
 
-void AiCore::answerPermission(const QJsonValue &rpcId, const QString &optionId)
+void AiCore::answerPermission(const QJsonValue &rpcId, const QString &optionId, const QJsonObject &answers)
 {
     if (!running()) {
         return;
     }
-    const QJsonObject outcome =
+    QJsonObject outcome =
         optionId.isEmpty()
             ? QJsonObject{ { QStringLiteral("outcome"), QStringLiteral("cancelled") } }
             : QJsonObject{ { QStringLiteral("outcome"), QStringLiteral("selected") },
                            { QStringLiteral("optionId"), optionId } };
+    if (!answers.isEmpty() && !optionId.isEmpty()) {
+        const QJsonObject askUser{ { QStringLiteral("answers"), answers } };
+        const QJsonObject payload{ { QStringLiteral("askUser"), askUser } };
+        outcome.insert(QStringLiteral("_meta"), QJsonObject{ { QStringLiteral("gxde-ai-core"), payload } });
+    }
     write(QJsonObject{
         { QStringLiteral("jsonrpc"), QStringLiteral("2.0") },
         { QStringLiteral("id"), rpcId },
@@ -379,6 +386,10 @@ void AiCore::handleRequest(const QJsonObject &message)
 
     if (method == QStringLiteral("session/request_permission")) {
         AiCorePermission request;
+        request.questions = params.value(QStringLiteral("_meta")).toObject()
+                                .value(QStringLiteral("gxde-ai-core")).toObject()
+                                .value(QStringLiteral("askUser")).toObject()
+                                .value(QStringLiteral("questions")).toArray();
         request.rpcId = id;
         request.sessionId = params.value(QStringLiteral("sessionId")).toString();
         request.toolCall = params.value(QStringLiteral("toolCall")).toObject();

@@ -17,3 +17,16 @@
   font-weight: 600;
   line-height: 22px;
 }
+
+.contextUsage {
+  margin-inline-start: auto;
+  color: var(--dsw-alias-label-secondary);
+  white-space: nowrap;
+}
+
+.pendingTools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}

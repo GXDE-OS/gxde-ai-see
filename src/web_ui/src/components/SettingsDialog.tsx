@@ -67,6 +67,8 @@ function AccountEditor({ bridge, presets, original, onCancel, onSave }: {
   const [apiKey, setApiKey] = useState('')
   const [models, setModels] = useState((original ? idsOf(original.models) : idsOf(presetOf(initialPreset)?.models)).join(', '))
   const [model, setModel] = useState(original?.model ?? '')
+  const [windowModel, setWindowModel] = useState('')
+  const [windowEdits, setWindowEdits] = useState(new Map<string, string>())
   const [problem, setProblem] = useState('')
   const [fetching, setFetching] = useState(false)
   const [fetchError, setFetchError] = useState('')
@@ -77,8 +79,13 @@ function AccountEditor({ bridge, presets, original, onCancel, onSave }: {
   const modelIds = [...new Set(models.split(',').map(id => id.trim()).filter(id => id !== ''))]
   const defaultModel = modelIds.includes(model) ? model : (modelIds[0] ?? '')
 
+  const targetModel = modelIds.includes(windowModel) ? windowModel : defaultModel
+  const known = [...(original?.models ?? []), ...(preset?.models ?? [])]
+  const windowValue = windowEdits.get(targetModel) ?? String(known.find(info => info.id === targetModel)?.contextWindowSize ?? '')
+
   const choosePreset = (id: string) => {
     const next = presetOf(id)
+    setWindowEdits(new Map())
     setPresetId(id)
     if (next !== undefined) setProtocol(next.protocol ?? 'openai')
     setBaseUrl(endpointsOf(next)[0]?.url ?? '')
@@ -114,7 +121,14 @@ function AccountEditor({ bridge, presets, original, onCancel, onSave }: {
   }
 
   const save = () => {
-    const known = [...(original?.models ?? []), ...(preset?.models ?? [])]
+    for (const id of modelIds) {
+      const value = windowEdits.get(id)
+      if (value && (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value) < 1)) {
+        setWindowModel(id)
+        setProblem(`${id} 的上下文窗口必须是正整数（tokens）`)
+        return
+      }
+    }
     const account: Account = {
       ...(editing && original.id !== undefined ? { id: original.id } : {}),
       name: name.trim(),
@@ -122,7 +136,13 @@ function AccountEditor({ bridge, presets, original, onCancel, onSave }: {
       protocol,
       baseUrl: baseUrl.trim(),
       // Keep what AI Core knows about a model (context window, reasoning …).
-      models: modelIds.map(id => known.find(info => info.id === id) ?? { id }),
+      models: modelIds.map(id => {
+        const info = { ...(known.find(item => item.id === id) ?? { id }) }
+        const value = windowEdits.get(id)
+        if (value === '') delete info.contextWindowSize
+        else if (value !== undefined) info.contextWindowSize = Number(value)
+        return info
+      }),
       model: defaultModel,
     }
     const issue = account.name === '' ? t.needName
@@ -211,6 +231,19 @@ function AccountEditor({ bridge, presets, original, onCancel, onSave }: {
           </select>
         )}
       </Field>
+      {targetModel !== '' && (
+        <Field label="上下文窗口（tokens）">
+          {id => (
+            <div className={css.inline}>
+              <select aria-label="上下文窗口对应的模型" value={targetModel} onChange={event => setWindowModel(event.target.value)}>
+                {modelIds.map(item => <option key={item} value={item}>{item}</option>)}
+              </select>
+              <input id={id} inputMode="numeric" value={windowValue} placeholder="Core 默认值"
+                onChange={event => setWindowEdits(new Map(windowEdits).set(targetModel, event.target.value.trim()))} />
+            </div>
+          )}
+        </Field>
+      )}
       {endpoint?.documentationUrl !== undefined && endpoint.documentationUrl !== '' && (
         <a className={css.link} href={endpoint.documentationUrl} target="_blank" rel="noreferrer">{t.keyDocs}</a>
       )}

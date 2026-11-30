@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react'
 import type {
-  Bridge, ChatMessage, Conversation, ConversationStore, PermissionOption, Provider, StopReason, ToolCall, ToolCallStatus,
+  Answers, AskQuestion, Bridge, ChatMessage, Conversation, ConversationStore, PermissionOption, Provider, StopReason, ToolCall, ToolCallStatus,
 } from '../ipc/bridge'
 import { appendReasoning, appendText, closeReply, updateTool } from './reply'
 import { t } from './strings'
@@ -10,6 +10,7 @@ export interface Approval {
   conversationId: string
   toolCall: ToolCall
   options: PermissionOption[]
+  questions: AskQuestion[]
 }
 
 interface State {
@@ -154,7 +155,7 @@ export interface Chat {
   edit: (index: number, text: string) => void
   /** Copy the conversation up to index into a new one. */
   fork: (index: number) => void
-  answer: (key: string, optionId: string) => void
+  answer: (key: string, optionId: string, answers?: Answers) => void
   stop: () => void
 }
 
@@ -169,6 +170,9 @@ export function useChat(bridge: Bridge | null): Chat {
       bridge.on('delta', (id, text) => {
         dispatch({ type: 'stream', id, time: now(), update: (reply, time) => appendText(reply, text, time) })
       }),
+      bridge.on('contextUsage', (id, used, size) => {
+        dispatch({ type: 'stream', id, time: now(), update: reply => ({ ...reply, contextUsage: { used, size } }) })
+      }),
       bridge.on('thought', (id, text) => {
         dispatch({ type: 'stream', id, time: now(), update: (reply, time) => appendReasoning(reply, text, time) })
       }),
@@ -178,8 +182,8 @@ export function useChat(bridge: Bridge | null): Chat {
       bridge.on('activity', (id) => {
         dispatch({ type: 'activity', id, time: now() })
       }),
-      bridge.on('permissionRequested', (conversationId, key, toolCall, options) => {
-        dispatch({ type: 'ask', approval: { key, conversationId, toolCall, options } })
+      bridge.on('permissionRequested', (conversationId, key, toolCall, options, questions) => {
+        dispatch({ type: 'ask', approval: { key, conversationId, toolCall, options, questions } })
       }),
       bridge.on('permissionDropped', (key) => {
         dispatch({ type: 'drop', key, time: now() })
@@ -295,8 +299,8 @@ export function useChat(bridge: Bridge | null): Chat {
     dispatch({ type: 'remove', ids })
   }, [bridge])
 
-  const answer = useCallback((key: string, optionId: string) => {
-    bridge?.answerPermission(key, optionId)
+  const answer = useCallback((key: string, optionId: string, answers?: Answers) => {
+    bridge?.answerPermission(key, optionId, answers)
     dispatch({ type: 'drop', key, time: Date.now() })
   }, [bridge])
 
@@ -305,8 +309,11 @@ export function useChat(bridge: Bridge | null): Chat {
   }, [bridge])
 
   const setProvider = useCallback((provider: Provider) => {
+    if (current && current.provider?.effort !== provider.effort) {
+      bridge?.setEffort(current.id, provider.effort ?? '')
+    }
     dispatch({ type: 'provider', provider })
-  }, [])
+  }, [bridge, current])
 
   return {
     conversations: state.conversations,

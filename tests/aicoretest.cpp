@@ -142,7 +142,11 @@ int main(int argc, char *argv[])
         { QStringLiteral("protocol"), QStringLiteral("openai") },
         { QStringLiteral("baseUrl"), QStringLiteral("http://127.0.0.1:%1/v1").arg(port) },
         { QStringLiteral("models"),
-          QJsonArray{ QJsonObject{ { QStringLiteral("id"), QStringLiteral("other-a") } },
+          QJsonArray{ QJsonObject{ { QStringLiteral("id"), QStringLiteral("other-a") },
+                                  { QStringLiteral("contextWindowSize"), 96000 },
+                                  { QStringLiteral("reasoning"), QJsonObject{
+                                      { QStringLiteral("efforts"), QJsonArray{ "medium", "high" } },
+                                      { QStringLiteral("defaultEffort"), "medium" } } } },
                       QJsonObject{ { QStringLiteral("id"), QStringLiteral("other-b") } } } },
         { QStringLiteral("model"), QStringLiteral("other-a") },
     };
@@ -165,6 +169,48 @@ int main(int argc, char *argv[])
     QString thoughts;
     QVector<Step> steps;
     int stepsUsers = -1;
+
+    steps.append(Step{
+        QStringLiteral("ask_user receives indexed answers"), QStringLiteral("questions"),
+        { user(QStringLiteral("ask a question")) }, QStringLiteral("default"), false,
+        [](const QString &text, int count) -> QString {
+            return count == 1 && text.contains(QStringLiteral("小埃")) && text.contains(QStringLiteral("Yes"))
+                       ? QString() : QStringLiteral("answers: ") + text;
+        } });
+    steps.append(Step{
+        QStringLiteral("mode and effort switch during a pending question"),
+        QStringLiteral("live-settings"), { user(QStringLiteral("switch during question")) },
+        QStringLiteral("default"), false,
+        [&](const QString &text, int count) -> QString {
+            return count == 1 && text == QStringLiteral("high") &&
+                   QFile::exists(home.path() + QStringLiteral("/live_mode_marker"))
+                       ? QString() : QStringLiteral("answer=%1 approvals=%2").arg(text).arg(count);
+        }, { QStringLiteral("other"), QStringLiteral("other-a") } });
+    qint64 contextUsed = 0, contextSize = 0;
+    QObject::connect(&client, &ChatClient::contextUsage, [&](qint64 used, qint64 size) {
+        contextUsed = used;
+        contextSize = size;
+    });
+    steps.append(Step{
+        QStringLiteral("usage reports the selected model's declared context window"),
+        QStringLiteral("context"), { user(QStringLiteral("which context")) },
+        QStringLiteral("default"), false,
+        [&](const QString &, int) -> QString {
+            return contextUsed == 3072 && contextSize == 96000
+                       ? QString() : QStringLiteral("context %1 / %2").arg(contextUsed).arg(contextSize);
+        }, { QStringLiteral("other"), QStringLiteral("other-a") } });
+    QVector<ChatMessage> effortHistory;
+    for (const QString &effort : { QStringLiteral("high"), QString() }) {
+        const QString expected = effort.isEmpty() ? QStringLiteral("medium") : effort;
+        effortHistory.append(user(QStringLiteral("which effort")));
+        steps.append(Step{
+            QStringLiteral("provider receives effort ") + expected, QStringLiteral("effort"),
+            effortHistory, QStringLiteral("default"), false,
+            [expected](const QString &text, int) -> QString {
+                return text == expected ? QString() : QStringLiteral("effort: ") + text;
+            }, { QStringLiteral("other"), QStringLiteral("other-a"), effort } });
+        effortHistory.append(assistant(expected));
+    }
 
     steps.append(Step{
         QStringLiteral("shell tool asks first, runs after approval"),
@@ -384,6 +430,19 @@ int main(int argc, char *argv[])
                                  finish(!client.busy(), name);
                                  next();
                              });
+                             return;
+                         }
+                         if (!request.questions.isEmpty() && step.conversation == QStringLiteral("live-settings")) {
+                             client.setMode(QStringLiteral("yolo"));
+                             client.setEffort(step.conversation, QStringLiteral("high"));
+                             client.answerPermission(key, QStringLiteral("ask_user/submit"),
+                                                     { { QStringLiteral("0"), QStringLiteral("go") } });
+                             return;
+                         }
+                         if (request.questions.size() == 2) {
+                             client.answerPermission(key, QStringLiteral("ask_user/submit"),
+                                 { { QStringLiteral("0"), QStringLiteral("小埃") },
+                                   { QStringLiteral("1"), QStringLiteral("Yes") } });
                              return;
                          }
                          for (const QJsonObject &option : request.options) {

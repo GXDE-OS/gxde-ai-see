@@ -6,6 +6,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 
+#include <utility>
+
 #include "chatattachments.h"
 #include "config.h"
 
@@ -140,6 +142,7 @@ void ChatClient::startTurn(const QString &conversationId, const QVector<ChatMess
                            const ChatProvider &provider)
 {
     m_turnConversation = conversationId;
+    m_turnEffort = provider.effort;
     m_turnSession.clear();
     const int token = ++m_turnToken;
 
@@ -202,14 +205,27 @@ void ChatClient::startTurn(const QString &conversationId, const QVector<ChatMess
                                                 .toObject()
                                                 .value(QStringLiteral("currentModeId"))
                                                 .toString();
-                    if (!current.isEmpty() && current != m_mode) {
-                        core->call(QStringLiteral("session/set_mode"),
-                                   { { QStringLiteral("sessionId"), sessionId },
-                                     { QStringLiteral("modeId"), m_mode } });
+                    const auto begin = [=, this]() {
+                        useProvider(conversationId, sessionId, provider, [=, this]() {
+                            prompt(conversationId, sessionId, blocks, syncedAfter);
+                        });
+                    };
+                    if (current == m_mode) {
+                        begin();
+                        return;
                     }
-                    useProvider(conversationId, sessionId, provider, [=, this]() {
-                        prompt(conversationId, sessionId, blocks, syncedAfter);
-                    });
+                    core->call(QStringLiteral("session/set_mode"),
+                               { { QStringLiteral("sessionId"), sessionId },
+                                 { QStringLiteral("modeId"), m_mode } },
+                               [=, this](const QJsonValue &, const QString &modeError) {
+                                   if (token != m_turnToken) return;
+                                   if (!modeError.isEmpty()) {
+                                       m_sessions.remove(conversationId);
+                                       fail(modeError);
+                                       return;
+                                   }
+                                   begin();
+                               });
                 });
         });
 }
@@ -217,11 +233,20 @@ void ChatClient::startTurn(const QString &conversationId, const QVector<ChatMess
 void ChatClient::useProvider(const QString &conversationId, const QString &sessionId,
                              const ChatProvider &provider, const std::function<void()> &then)
 {
+    const int token = m_turnToken;
+    const auto applyEffort = [=, this]() {
+        auto session = m_sessions.find(conversationId);
+        if (session != m_sessions.end() && session->id == sessionId) {
+            session->desiredEffort = m_turnEffort;
+            session->afterEffort = then;
+            syncEffort(conversationId);
+        }
+    };
     const auto it = m_sessions.constFind(conversationId);
     if (provider.accountId.isEmpty() || it == m_sessions.constEnd() ||
         (it->provider.accountId == provider.accountId &&
          (provider.model.isEmpty() || it->provider.model == provider.model))) {
-        then();
+        applyEffort();
         return;
     }
 
@@ -239,7 +264,6 @@ void ChatClient::useProvider(const QString &conversationId, const QString &sessi
         }
     }
 
-    const int token = m_turnToken;
     AiCore::instance()->call(method, params,
                              [=, this](const QJsonValue &, const QString &error) {
                                  if (token != m_turnToken) {
@@ -255,8 +279,62 @@ void ChatClient::useProvider(const QString &conversationId, const QString &sessi
                                  if (session != m_sessions.end() && session->id == sessionId) {
                                      session->provider = provider;
                                  }
-                                 then();
+                                 applyEffort();
                              });
+}
+
+void ChatClient::setEffort(const QString &conversationId, const QString &effort)
+{
+    if (conversationId == m_turnConversation) {
+        m_turnEffort = effort;
+    }
+    auto session = m_sessions.find(conversationId);
+    if (session != m_sessions.end()) {
+        session->desiredEffort = effort;
+        syncEffort(conversationId);
+    }
+}
+
+void ChatClient::syncEffort(const QString &conversationId)
+{
+    auto session = m_sessions.find(conversationId);
+    if (session == m_sessions.end() || session->updatingEffort) {
+        return;
+    }
+    const QString effort = session->desiredEffort;
+    if (session->appliedEffort == effort) {
+        if (auto ready = std::exchange(session->afterEffort, {})) {
+            ready();
+        }
+        return;
+    }
+
+    session->updatingEffort = true;
+    const QString sessionId = session->id;
+    AiCore::instance()->call(
+        QStringLiteral("gxde-ai-core/session/setReasoningEffort"),
+        { { QStringLiteral("sessionId"), sessionId },
+          { QStringLiteral("effort"), effort.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(effort) } },
+        [=, this](const QJsonValue &, const QString &error) {
+            auto current = m_sessions.find(conversationId);
+            if (current == m_sessions.end() || current->id != sessionId) {
+                return;
+            }
+            current->updatingEffort = false;
+            if (error.isEmpty()) {
+                current->appliedEffort = effort;
+            } else if (current->desiredEffort == effort) {
+                if (current->afterEffort) {
+                    m_sessions.erase(current);
+                    endTurn();
+                    Q_EMIT failed(AiCore::friendlyError(error));
+                } else {
+                    Q_EMIT settingFailed(tr("推理强度切换失败：%1").arg(AiCore::friendlyError(error)));
+                }
+                return;
+            }
+            syncEffort(conversationId);
+        });
 }
 
 void ChatClient::prompt(const QString &conversationId, const QString &sessionId,
@@ -342,11 +420,16 @@ void ChatClient::setMode(const QString &modeId)
     for (const Session &session : std::as_const(m_sessions)) {
         AiCore::instance()->call(QStringLiteral("session/set_mode"),
                                  { { QStringLiteral("sessionId"), session.id },
-                                   { QStringLiteral("modeId"), modeId } });
+                                   { QStringLiteral("modeId"), modeId } },
+                                 [this, modeId](const QJsonValue &, const QString &error) {
+                                     if (!error.isEmpty() && m_mode == modeId) {
+                                         Q_EMIT settingFailed(tr("权限模式切换失败：%1").arg(AiCore::friendlyError(error)));
+                                     }
+                                 });
     }
 }
 
-void ChatClient::answerPermission(const QString &key, const QString &optionId)
+void ChatClient::answerPermission(const QString &key, const QString &optionId, const QJsonObject &answers)
 {
     if (!m_permissions.contains(key)) {
         return;
@@ -362,7 +445,7 @@ void ChatClient::answerPermission(const QString &key, const QString &optionId)
             }
         }
     }
-    AiCore::instance()->answerPermission(request.rpcId, chosen);
+    AiCore::instance()->answerPermission(request.rpcId, chosen, answers);
 }
 
 void ChatClient::dropPermissions()
@@ -384,7 +467,13 @@ void ChatClient::handleUpdate(const QString &sessionId, const QJsonObject &updat
     if (kind != QStringLiteral("available_commands_update")) {
         Q_EMIT activity();
     }
-    if (kind == QStringLiteral("agent_message_chunk")) {
+    if (kind == QStringLiteral("usage_update")) {
+        const qint64 used = update.value(QStringLiteral("used")).toInteger(-1);
+        const qint64 size = update.value(QStringLiteral("size")).toInteger(-1);
+        if (used > 0 && size > 0) {
+            Q_EMIT contextUsage(used, size);
+        }
+    } else if (kind == QStringLiteral("agent_message_chunk")) {
         const QJsonObject content = update.value(QStringLiteral("content")).toObject();
         if (content.value(QStringLiteral("type")).toString() == QStringLiteral("text")) {
             const QString text = content.value(QStringLiteral("text")).toString();

@@ -4,6 +4,8 @@ import type { Bridge, ChatMode } from '../ipc/bridge'
 /* AI Core's account JSON, as far as the UI reads and writes it. */
 
 export interface ModelInfo {
+  contextWindowSize?: number
+  reasoning?: { efforts?: string[] }
   id: string
   [key: string]: unknown
 }
@@ -112,6 +114,7 @@ export function useModes(bridge: Bridge | null): Modes {
     }
   }, [bridge])
   const setMode = useCallback((id: string) => {
+    setModeState(id)
     bridge?.setMode(id)
   }, [bridge])
   return { modes, mode, setMode }

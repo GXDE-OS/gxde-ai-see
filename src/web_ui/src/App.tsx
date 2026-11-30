@@ -116,6 +116,8 @@ export function App() {
     return off
   }, [bridge, openChat, addAttachments])
 
+  useEffect(() => bridge?.on('settingFailed', setNotice), [bridge])
+
   const { refresh: refreshAccounts } = accounts
   useEffect(() => bridge?.on('coreRestarted', () => {
     // Asking for the accounts starts AI Core again.

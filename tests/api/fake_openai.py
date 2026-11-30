@@ -61,9 +61,30 @@ class Handler(BaseHTTPRequestHandler):
                 chunks = [chunk({"role": "assistant",
                                  "content": "<think>嗯</think>\n\n**标题：《%s 的对话》**\n多余的一行"
                                             % body.get("model", "")}, "stop")]
+        elif any("switch during question" in text_of(m) for m in users):
+            results = [m for m in messages if m.get("role") == "tool"]
+            if not results:
+                chunks = [tool_call("ask_user", {"questions": [
+                    {"type": "text", "header": "Continue", "question": "Ready?"}
+                ]})]
+            elif len(results) == 1:
+                chunks = [tool_call("run_shell_command", {"command": "touch live_mode_marker",
+                                                          "description": "verify live approval mode"})]
+            else:
+                chunks = [chunk({"content": body.get("reasoning_effort", "unset")}, "stop")]
         elif last.get("role") == "tool":
             chunks = [chunk({"role": "assistant", "content": "完成："}),
                       chunk({"content": last_text[:200]}, "stop")]
+        elif asked == "ask a question":
+            chunks = [tool_call("ask_user", {"questions": [
+                {"type": "text", "header": "Name", "question": "Which name?"},
+                {"type": "yesno", "header": "Confirm", "question": "Proceed?"},
+            ]})]
+        elif asked == "which context":
+            chunks = [chunk({"content": "ok"}, "stop"),
+                      {"choices": [], "usage": {"prompt_tokens": 3000, "completion_tokens": 72}}]
+        elif asked == "which effort":
+            chunks = [chunk({"content": body.get("reasoning_effort", "unset")}, "stop")]
         elif "shell" in asked:
             chunks = [tool_call("run_shell_command",
                                 {"command": "touch touched_by_aicoretest",

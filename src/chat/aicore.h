@@ -4,6 +4,7 @@
 #pragma once
 
 #include <QHash>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QList>
@@ -19,6 +20,7 @@ struct AiCorePermission
 {
     QJsonValue rpcId; // id of the session/request_permission request
     QString sessionId;
+    QJsonArray questions;
     QJsonObject toolCall; // ACP ToolCall: toolCallId, title, kind, content, …
     QList<QJsonObject> options; // ACP PermissionOption: optionId, name, kind
 };
@@ -57,7 +59,7 @@ public:
     void notify(const QString &method, const QJsonObject &params);
 
     /** Answer a permission request; an empty \a optionId cancels it. */
-    void answerPermission(const QJsonValue &rpcId, const QString &optionId);
+    void answerPermission(const QJsonValue &rpcId, const QString &optionId, const QJsonObject &answers = {});
 
     // gxde-ai-core/auth/providers/...
     void listAccounts(Callback callback);

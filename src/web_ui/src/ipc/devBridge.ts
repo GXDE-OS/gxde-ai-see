@@ -104,7 +104,7 @@ export function installDevBridge() {
         { optionId: 'allow', name: '允许', kind: 'allow_once' },
         { optionId: 'always', name: '总是允许', kind: 'allow_always' },
         { optionId: 'reject', name: '拒绝', kind: 'reject_once' },
-      ])
+      ], [])
       const answer = await new Promise<string>((resolve) => {
         answers.set(key, resolve)
       })
@@ -171,6 +171,7 @@ export function installDevBridge() {
     },
     forget: () => undefined,
     resetSessions: () => undefined,
+    setEffort: () => undefined,
     answerPermission: (key: string, optionId: string) => answers.get(key)?.(optionId),
     loadConversations: (done: Callback) => done?.(read<ConversationStore>(STORE, { version: 1, conversations: [] })),
     saveConversations: (store: ConversationStore, done: Callback) => {
@@ -239,7 +240,7 @@ export function installDevBridge() {
     },
   }
   const signals = [
-    'busyChanged', 'modeChanged', 'delta', 'thought', 'toolCall', 'permissionRequested', 'permissionDropped', 'finished',
+    'busyChanged', 'modeChanged', 'settingFailed', 'delta', 'thought', 'contextUsage', 'toolCall', 'permissionRequested', 'permissionDropped', 'finished',
     'failed', 'activity', 'accountsChanged', 'askRequested', 'turnRevealRequested', 'coreRestarted', 'urlsDropped', 'replied',
   ] satisfies (keyof BridgeEvents | 'replied')[]
   for (const name of signals) Object.defineProperty(raw, name, { value: signal(name) })

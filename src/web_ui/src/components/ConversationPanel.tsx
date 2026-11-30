@@ -78,7 +78,7 @@ export interface ConversationPanelProps {
   onRemoveAttachment?: (path: string) => void
   onSend: ((text: string) => void) | undefined
   onStop: () => void
-  onAnswer: (key: string, optionId: string) => void
+  onAnswer: (key: string, optionId: string, answers?: Record<string, string>) => void
   onRetry: (index: number) => void
   onEdit: (index: number, text: string) => void
   onFork: (index: number) => void
@@ -95,6 +95,7 @@ export function ConversationPanel({
   useColumnWidth(body)
   useComposerHeight(scroller, seat)
   const scrolled = useScrolled(scroller)
+  const usage = conversation?.messages.at(-1)?.contextUsage
 
   return (
     <div className={cr.root} data-phase={phase}>
@@ -112,6 +113,11 @@ export function ConversationPanel({
                 </span>
               </nav>
             </div>
+          )}
+          {usage && (
+            <small className={local.contextUsage} title="最近一次模型请求使用的 tokens / 当时的上下文窗口">
+              上下文 {usage.used.toLocaleString()} / {usage.size.toLocaleString()} tokens
+            </small>
           )}
         </div>
       </header>
@@ -137,13 +143,17 @@ export function ConversationPanel({
               {hero && <HeroShell />}
               {approval !== undefined
                 ? (
-                    <ApprovalCard
-                      key={approval.key}
-                      approval={approval}
-                      onAnswer={(optionId) => {
-                        onAnswer(approval.key, optionId)
-                      }}
-                    />
+                    <>
+                      <div className={local.pendingTools}>{tools}</div>
+                      {notice && <div role="status">{notice}</div>}
+                      <ApprovalCard
+                        key={approval.key}
+                        approval={approval}
+                        onAnswer={(optionId, answers) => {
+                          onAnswer(approval.key, optionId, answers)
+                        }}
+                      />
+                    </>
                   )
                 : (
                     <Composer

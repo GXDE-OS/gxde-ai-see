@@ -61,6 +61,10 @@ ChatBridge::ChatBridge(QObject *parent)
     connect(m_client, &ChatClient::delta, this, [this](const QString &text) {
         Q_EMIT delta(m_turnConversation, text);
     });
+    connect(m_client, &ChatClient::settingFailed, this, &ChatBridge::settingFailed);
+    connect(m_client, &ChatClient::contextUsage, this, [this](qint64 used, qint64 size) {
+        Q_EMIT contextUsage(m_turnConversation, used, size);
+    });
     connect(m_client, &ChatClient::thought, this, [this](const QString &text) {
         Q_EMIT thought(m_turnConversation, text);
     });
@@ -75,7 +79,7 @@ ChatBridge::ChatBridge(QObject *parent)
                 for (const QJsonObject &option : request.options) {
                     options.append(option);
                 }
-                Q_EMIT permissionRequested(m_turnConversation, key, request.toolCall, options);
+                Q_EMIT permissionRequested(m_turnConversation, key, request.toolCall, options, request.questions);
 
                 QString title = request.toolCall.value(QStringLiteral("title")).toString();
                 if (title.trimmed().isEmpty()) {
@@ -158,7 +162,7 @@ QJsonArray ChatBridge::modes() const
 }
 
 void ChatBridge::send(const QString &conversationId, const QJsonArray &history,
-                      const QString &providerAccountId, const QString &model)
+                      const QString &providerAccountId, const QString &model, const QString &effort)
 {
     /* ChatClient::send() drops a running turn without a word */
     if (busy()) {
@@ -175,7 +179,7 @@ void ChatBridge::send(const QString &conversationId, const QJsonArray &history,
 
     m_turnConversation = conversationId;
     Q_EMIT busyChanged();
-    m_client->send(conversationId, messages, { providerAccountId, model });
+    m_client->send(conversationId, messages, { providerAccountId, model, effort });
 }
 
 void ChatBridge::summarizeTitle(int callId, const QString &question, const QString &answer,
@@ -206,9 +210,14 @@ void ChatBridge::resetSessions()
     m_client->resetSessions();
 }
 
-void ChatBridge::answerPermission(const QString &key, const QString &optionId)
+void ChatBridge::setEffort(const QString &conversationId, const QString &effort)
 {
-    m_client->answerPermission(key, optionId);
+    m_client->setEffort(conversationId, effort);
+}
+
+void ChatBridge::answerPermission(const QString &key, const QString &optionId, const QJsonObject &answers)
+{
+    m_client->answerPermission(key, optionId, answers);
 }
 
 QJsonObject ChatBridge::loadConversations() const
