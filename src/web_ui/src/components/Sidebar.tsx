@@ -262,6 +262,8 @@ export function Sidebar({ sessions, currentId, onNew, onOpen, onRename, onDelete
   const alive = picked.filter(id => sessions.some(session => session.id === id))
   const selection = alive.length > 0 ? alive : currentId === null ? [] : [currentId]
 
+  const singleIndex = selection.length === 1 ? sessions.findIndex(session => session.id === selection[0]) : -1
+
   const onRowClick = (id: string, event: Modifiers) => {
     if (event.ctrlKey || event.metaKey) {
       setPicked(selection.includes(id) ? selection.filter(other => other !== id) : [...selection, id])
@@ -301,33 +303,42 @@ export function Sidebar({ sessions, currentId, onNew, onOpen, onRename, onDelete
           </div>
           <div className={wb.listArea} data-drop-new="">
             <HoverCardGroup className={clsx(wb.treeBody, wb.wide)}>
-              <div className={clsx(wb.list, wb.flatList)} role="tree" aria-label={t.sessions}>
-                {sessions.length === 0 && (
-                  <div className={wb.emptyState}>
-                    <IconQueueOutlineRegular size={24} />
-                    <div>{t.noSessions}</div>
-                  </div>
-                )}
-                {sessions.map(session => (
-                  <SessionRow
-                    key={session.id}
-                    session={session}
-                    now={now}
-                    selected={selection.includes(session.id)}
-                    state={waitingIds.includes(session.id) ? 'warning' : session.id === runningId ? 'ongoing' : null}
-                    deleteCount={deletion(session.id).length}
-                    onClick={(event) => {
-                      onRowClick(session.id, event)
-                    }}
-                    onRename={() => {
-                      setRenaming(session)
-                    }}
-                    onDelete={() => {
-                      onDelete(deletion(session.id))
-                      setPicked([])
-                    }}
-                  />
-                ))}
+              <div className={wb.list}>
+                <div className={local.sessionList} role="tree" aria-label={t.sessions} data-single={singleIndex >= 0 || undefined}>
+                  {singleIndex >= 0 && (
+                    <div
+                      aria-hidden="true"
+                      className={local.indicator}
+                      style={{ transform: `translateY(calc(${singleIndex} * (var(--row-height) + var(--row-gap))))` }}
+                    />
+                  )}
+                  {sessions.length === 0 && (
+                    <div className={wb.emptyState}>
+                      <IconQueueOutlineRegular size={24} />
+                      <div>{t.noSessions}</div>
+                    </div>
+                  )}
+                  {sessions.map(session => (
+                    <SessionRow
+                      key={session.id}
+                      session={session}
+                      now={now}
+                      selected={selection.includes(session.id)}
+                      state={waitingIds.includes(session.id) ? 'warning' : session.id === runningId ? 'ongoing' : null}
+                      deleteCount={deletion(session.id).length}
+                      onClick={(event) => {
+                        onRowClick(session.id, event)
+                      }}
+                      onRename={() => {
+                        setRenaming(session)
+                      }}
+                      onDelete={() => {
+                        onDelete(deletion(session.id))
+                        setPicked([])
+                      }}
+                    />
+                  ))}
+                </div>
               </div>
             </HoverCardGroup>
           </div>

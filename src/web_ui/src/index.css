@@ -52,7 +52,7 @@ body[data-ds-dark-theme] {
   --dsw-static-neutral-bluish-900: rgb(27, 27, 27);
   --dsw-static-neutral-bluish-950: rgb(21, 21, 21);
   --dsw-static-neutral-bluish-1000: rgb(17, 17, 17);
-  --gxde-row-selected: rgb(211, 235, 252);
+  --gxde-row-selected: rgb(44 167 248 / 22%);
   --gxde-row-selected-accent: rgb(44, 167, 248);
 }
 
@@ -65,7 +65,7 @@ body {
 
 body[data-ds-dark-theme] {
   --dsw-specific-sidebar-fill: rgb(23, 23, 23);
-  --gxde-row-selected: rgb(36, 60, 77);
+  --gxde-row-selected: rgb(44 167 248 / 28%);
 }
 
 body {
