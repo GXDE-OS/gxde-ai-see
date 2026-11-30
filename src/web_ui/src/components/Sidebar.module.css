@@ -96,18 +96,29 @@
 
 .newSession.newSession {
   container-type: normal;
-  height: 40px;
+  height: 34px;
   margin: 0 0 12px;
   padding: 0 14px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 10px;
-  font-size: 15px;
-  font-weight: 600;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 400;
+  transition: background-color 150ms ease-out;
+}
+
+.newSession.newSession:hover {
+  background-color: color-mix(in srgb, currentColor 7%, transparent);
+}
+
+.newSession.newSession:active {
+  background-color: color-mix(in srgb, currentColor 12%, transparent);
 }
 
 .newSessionContent.newSessionContent {
   width: auto;
-  gap: 8px;
+  justify-content: flex-start;
+  gap: 10px;
 }
 
 .root.root {
@@ -117,6 +128,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .indicator,
+  .newSession.newSession,
   .row {
     transition: none;
   }
