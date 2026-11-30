@@ -104,7 +104,25 @@ export function ConversationPanel({
     const reported = message.contextUsage?.cost
     return reported && Number.isFinite(reported.amount) && reported.amount >= 0 && /^[A-Z]{3}$/.test(reported.currency)
   })?.contextUsage?.cost
-  const costText = cost && Number.isFinite(cost.amount) && cost.amount >= 0 && /^[A-Z]{3}$/.test(cost.currency)
+  const requests = new Map(conversation?.billingRequests?.map(request => [request.id, request] as const))
+  const totals = new Map<string, number>()
+  let estimated = false
+  let unpriced = conversation?.billingIncomplete ?? false
+  for (const request of requests.values()) {
+    const charge = request.charge
+    if (!charge || !Number.isFinite(charge.amount) || charge.amount < 0 || !/^[A-Z]{3}$/.test(charge.currency)) {
+      unpriced = true
+      continue
+    }
+    totals.set(charge.currency, (totals.get(charge.currency) ?? 0) + charge.amount)
+    estimated ||= charge.source === 'estimated'
+  }
+  const billingText = [...totals].map(([currency, amount]) => new Intl.NumberFormat(undefined, {
+    style: 'currency', currency, currencyDisplay: 'code', maximumSignificantDigits: 8,
+  }).format(amount)).join(' + ')
+  const costText = billingText
+    ? `${estimated ? tr("估算累计") : tr("会话累计")} ${billingText}${unpriced ? ` · ${tr("部分费用")}` : ''}`
+    : cost && Number.isFinite(cost.amount) && cost.amount >= 0 && /^[A-Z]{3}$/.test(cost.currency)
     ? `${cost.scope === 'session' ? tr("会话累计") : tr("最近请求")} ${new Intl.NumberFormat(undefined, {
       style: 'currency', currency: cost.currency, currencyDisplay: 'code', maximumSignificantDigits: 8,
     }).format(cost.amount)}` : conversation ? tr('费用未上报') : ''

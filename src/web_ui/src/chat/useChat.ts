@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react'
 import type {
-  Answers, AskQuestion, Bridge, ChatMessage, Conversation, ConversationStore, PermissionOption, Provider, StopReason, ToolCall, ToolCallStatus,
+  Answers, AskQuestion, BillingRequest, Bridge, ChatMessage, Conversation, ConversationStore, PermissionOption, Provider, StopReason, ToolCall, ToolCallStatus,
 } from '../ipc/bridge'
 import { appendReasoning, appendText, closeReply, updateTool } from './reply'
 import { t } from './strings'
@@ -40,6 +40,7 @@ interface State {
 
 type Action =
   | { type: 'load'; store: ConversationStore }
+  | { type: 'billing'; id: string; request: BillingRequest }
   | { type: 'open'; id: string | null }
   | { type: 'workspace'; path: string }
   | { type: 'renameWorkspace'; path: string; name: string }
@@ -143,6 +144,20 @@ function reduce(state: State, action: Action): State {
       }
       return action.type === 'add' ? next : { ...next, running: action.conversation.id, activityAt: action.conversation.updatedAt }
     }
+    case 'billing':
+      if (state.running !== action.id) return state
+      return {
+        ...state,
+        conversations: state.conversations.map(conversation => {
+          const requests = conversation.billingRequests ?? []
+          if (conversation.id !== action.id || requests.some(request => request.id === action.request.id)) return conversation
+          return { ...conversation,
+            billingIncomplete: conversation.billingIncomplete || (requests.length === 0 && conversation.messages.some(message => message.contextUsage)),
+            billingRequests: [...requests, action.request],
+          }
+        }),
+        revision: state.revision + 1,
+      }
     case 'stream':
       if (state.running !== action.id) return state
       return { ...state, conversations: updateReply(state, action.id, reply => action.update(reply, action.time)) }
@@ -215,6 +230,8 @@ export function useChat(bridge: Bridge | null): Chat {
         dispatch({ type: 'stream', id, time: now(), update: (reply, time) => appendText(reply, text, time) })
       }),
       bridge.on('contextUsage', (id, used, size, cost) => {
+        const request = cost?.billing?.request
+        if (request?.id) dispatch({ type: 'billing', id, request })
         dispatch({ type: 'stream', id, time: now(), update: reply => {
           const reportedCost = cost && Number.isFinite(cost.amount) && cost.amount >= 0 && /^[A-Z]{3}$/.test(cost.currency)
             ? cost : reply.contextUsage?.cost

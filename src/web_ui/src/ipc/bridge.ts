@@ -18,7 +18,16 @@ export type ToolOutput =
   | { type: 'text'; text: string }
   | { type: 'diff'; path: string; lines: string[] }
 
+export interface BillingRequest {
+  id: string
+  model: string
+  accountId?: string
+  tokens: { input: number; output: number; cachedRead: number; cachedWrite: number }
+  charge?: { amount: number; currency: string; source: 'reported' | 'estimated' }
+}
+
 export interface UsageCost {
+  billing?: { request: BillingRequest }
   amount: number
   currency: string
   scope: 'session' | 'request'
@@ -54,6 +63,8 @@ export interface Attachment {
 }
 
 export interface Conversation {
+  billingIncomplete?: boolean
+  billingRequests?: BillingRequest[]
   /** Absent for chat, empty for Code without a folder, otherwise the workspace path. */
   workspace?: string
   id: string

@@ -486,6 +486,10 @@ void ChatClient::handleUpdate(const QString &sessionId, const QJsonObject &updat
             if (!cost.isEmpty())
                 cost.insert(QStringLiteral("scope"), QStringLiteral("request"));
         }
+        const QJsonObject billing = update.value(QStringLiteral("_meta")).toObject()
+                                        .value(QStringLiteral("gxde-ai-core/billing")).toObject();
+        if (!billing.isEmpty())
+            cost.insert(QStringLiteral("billing"), billing);
         if ((used >= 0 && size > 0) || !cost.isEmpty())
             Q_EMIT contextUsage(used, size, cost);
     } else if (kind == QStringLiteral("agent_message_chunk")) {
