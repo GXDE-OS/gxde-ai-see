@@ -18,6 +18,12 @@ export type ToolOutput =
   | { type: 'text'; text: string }
   | { type: 'diff'; path: string; lines: string[] }
 
+export interface UsageCost {
+  amount: number
+  currency: string
+  scope: 'session' | 'request'
+}
+
 export interface ChatMessage {
   role: Role
   /** For a reply, its text alone: this is what the backend replays as history. */
@@ -25,7 +31,7 @@ export interface ChatMessage {
   /** Unix epoch ms: sent for the user's, finished for the assistant's. */
   time?: number
   /** A reply's text, reasoning and tool calls in the order they streamed. */
-  contextUsage?: { used: number; size: number }
+  contextUsage?: { used: number; size: number; cost?: UsageCost }
   parts?: ReplyPart[]
   /** Why a reply ended other than end_turn. */
   stopReason?: StopReason
@@ -114,7 +120,7 @@ export interface BridgeEvents {
   modeChanged: []
   settingFailed: [error: string]
   delta: [conversationId: string, text: string]
-  contextUsage: [conversationId: string, used: number, size: number]
+  contextUsage: [conversationId: string, used: number, size: number, cost?: UsageCost]
   thought: [conversationId: string, text: string]
   toolCall: [
     conversationId: string,

@@ -21,7 +21,12 @@
 .contextUsage {
   margin-inline-start: auto;
   color: var(--dsw-alias-label-secondary);
-  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 5px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .pendingTools {

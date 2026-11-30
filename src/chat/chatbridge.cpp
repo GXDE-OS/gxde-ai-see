@@ -62,8 +62,8 @@ ChatBridge::ChatBridge(QObject *parent)
         Q_EMIT delta(m_turnConversation, text);
     });
     connect(m_client, &ChatClient::settingFailed, this, &ChatBridge::settingFailed);
-    connect(m_client, &ChatClient::contextUsage, this, [this](qint64 used, qint64 size) {
-        Q_EMIT contextUsage(m_turnConversation, used, size);
+    connect(m_client, &ChatClient::contextUsage, this, [this](qint64 used, qint64 size, const QJsonObject &cost) {
+        Q_EMIT contextUsage(m_turnConversation, used, size, cost);
     });
     connect(m_client, &ChatClient::thought, this, [this](const QString &text) {
         Q_EMIT thought(m_turnConversation, text);

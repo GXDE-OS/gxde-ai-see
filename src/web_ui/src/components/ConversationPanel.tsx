@@ -95,12 +95,22 @@ export function ConversationPanel({
   useColumnWidth(body)
   useComposerHeight(scroller, seat)
   const scrolled = useScrolled(scroller)
-  const usage = conversation?.messages.at(-1)?.contextUsage
+  const usage = conversation?.messages.findLast(message => (message.contextUsage?.size ?? 0) > 0)?.contextUsage
+  const percent = usage ? Math.min(100, Math.max(0, usage.used / usage.size * 100)) : 0
+  const percentText = usage ? `${percent.toLocaleString(undefined, { maximumFractionDigits: 1 })}%` : '—%'
+  const cost = usage?.cost
+  const costText = cost && Number.isFinite(cost.amount) && cost.amount >= 0 && /^[A-Z]{3}$/.test(cost.currency)
+    ? `${cost.scope === 'session' ? '会话累计' : '本次请求'} ${new Intl.NumberFormat(undefined, {
+      style: 'currency', currency: cost.currency, currencyDisplay: 'code', maximumSignificantDigits: 8,
+    }).format(cost.amount)}` : ''
+  const usageLabel = usage
+    ? `上下文已用 ${percentText}（${usage.used.toLocaleString()} / ${usage.size.toLocaleString()} tokens）${costText ? ` · ${costText}` : ''}`
+    : '上下文用量尚未上报'
 
   return (
     <div className={cr.root} data-phase={phase}>
       <header
-        className={clsx(cr.header, hero ? [cr.headerBlank, cr.headerSessionless] : local.header)}
+        className={clsx(cr.header, local.header)}
         data-scrolled={scrolled ? '' : undefined}
       >
         <div className={cr.headerLeading} />
@@ -114,11 +124,17 @@ export function ConversationPanel({
               </nav>
             </div>
           )}
-          {usage && (
-            <small className={local.contextUsage} title="最近一次模型请求使用的 tokens / 当时的上下文窗口">
-              上下文 {usage.used.toLocaleString()} / {usage.size.toLocaleString()} tokens
-            </small>
-          )}
+          <span className={local.contextUsage} role="img" aria-label={usageLabel} title={usageLabel} tabIndex={0}>
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <circle cx="10" cy="10" r="8" stroke="currentColor" strokeOpacity=".22" strokeWidth="1.8" />
+              {percent > 0 && (
+                <circle cx="10" cy="10" r="8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"
+                  pathLength="100" strokeDasharray={`${percent} 100`} transform="rotate(-90 10 10)" />
+              )}
+            </svg>
+            <span>{percentText}</span>
+            {costText && <span>{costText}</span>}
+          </span>
         </div>
       </header>
       <div ref={setBody} className={cr.body} data-conversation-content="" data-content-phase={phase}>

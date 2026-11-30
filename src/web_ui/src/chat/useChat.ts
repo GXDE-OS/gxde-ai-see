@@ -170,8 +170,8 @@ export function useChat(bridge: Bridge | null): Chat {
       bridge.on('delta', (id, text) => {
         dispatch({ type: 'stream', id, time: now(), update: (reply, time) => appendText(reply, text, time) })
       }),
-      bridge.on('contextUsage', (id, used, size) => {
-        dispatch({ type: 'stream', id, time: now(), update: reply => ({ ...reply, contextUsage: { used, size } }) })
+      bridge.on('contextUsage', (id, used, size, cost) => {
+        dispatch({ type: 'stream', id, time: now(), update: reply => ({ ...reply, contextUsage: { used, size, cost } }) })
       }),
       bridge.on('thought', (id, text) => {
         dispatch({ type: 'stream', id, time: now(), update: (reply, time) => appendReasoning(reply, text, time) })

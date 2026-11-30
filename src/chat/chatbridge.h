@@ -80,7 +80,7 @@ signals:
 
     void delta(const QString &conversationId, const QString &text);
     void settingFailed(const QString &error);
-    void contextUsage(const QString &conversationId, qint64 used, qint64 size);
+    void contextUsage(const QString &conversationId, qint64 used, qint64 size, const QJsonObject &cost);
     void thought(const QString &conversationId, const QString &text);
     /** \a status: pending, in_progress, completed, failed; \a content: ACP content or null */
     void toolCall(const QString &conversationId, const QString &toolCallId, const QString &title,

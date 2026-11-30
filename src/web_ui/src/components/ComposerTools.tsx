@@ -133,7 +133,8 @@ export function ModelSelect({ accounts, provider, onSelect, onManage }: {
   if (list === undefined) return null
   const account = list.accounts.find(item => item.id === (provider?.accountId ?? list.activeAccountId))
   const model = provider?.model || account?.model || ''
-  const efforts = account?.models.find(info => info.id === model)?.reasoning?.efforts ?? []
+  const declared = account?.models.find(info => info.id === model)?.reasoning?.efforts
+  const efforts = declared?.length ? declared : ['low', 'medium', 'high', 'xhigh', 'max']
   const effort = efforts.find(id => id === provider?.effort) ?? ''
   const accountId = account?.id
   const effortLabels: Record<string, string> = { low: '低', medium: '中', high: '高', xhigh: '超高', max: '最高' }
@@ -192,7 +193,7 @@ export function ModelSelect({ accounts, provider, onSelect, onManage }: {
           />
         )}
       />
-      {accountId && efforts.length > 0 && (
+      {accountId && model && (
         <Menu open={effortOpen} selectedId={effort || 'default'} side="top" portal
           items={[{ id: 'default', label: '跟随 Core 默认设置' }, ...efforts.map(id => ({ id, label: effortLabels[id] ?? id }))]}
           onClose={() => setEffortOpen(false)}

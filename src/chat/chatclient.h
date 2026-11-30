@@ -76,7 +76,7 @@ public:
 signals:
     void delta(const QString &text);
     void settingFailed(const QString &error);
-    void contextUsage(qint64 used, qint64 size);
+    void contextUsage(qint64 used, qint64 size, const QJsonObject &cost);
     void thought(const QString &text);
     /**
      * A tool started, progressed or ended (\a status: pending, in_progress, completed, failed).
