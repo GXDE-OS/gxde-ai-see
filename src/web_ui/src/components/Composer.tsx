@@ -66,27 +66,30 @@ export interface ComposerProps {
 }
 
 // Measure before React moves the same input between the welcome page and the footer.
-class ComposerFrame extends Component<{ variant: ComposerProps['variant']; children: ReactNode }> {
+class ComposerFrame extends Component<{ variant: ComposerProps['variant']; attachmentPaths: string; children: ReactNode }> {
   private element = createRef<HTMLDivElement>()
   private motion?: Animation
 
   getSnapshotBeforeUpdate(previous: Readonly<typeof this.props>) {
-    if (previous.variant !== this.props.variant && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      return this.element.current?.getBoundingClientRect().top
+    if ((previous.variant !== this.props.variant || previous.attachmentPaths !== this.props.attachmentPaths) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return this.element.current?.getBoundingClientRect()
     }
     return null
   }
 
-  componentDidUpdate(_previous: unknown, _state: unknown, from: number | null | undefined) {
+  componentDidUpdate(_previous: unknown, _state: unknown, from: DOMRect | null | undefined) {
     const element = this.element.current
     if (from == null || !element) return
     this.motion?.cancel()
-    const offset = from - element.getBoundingClientRect().top
+    const target = element.getBoundingClientRect()
+    const offset = from.top - target.top
     this.motion = element.animate(
-      [{ transform: `translateY(${offset}px)` }, { transform: 'translateY(0)' }],
+      [{ height: `${from.height}px`, transform: `translateY(${offset}px)` }, { height: `${target.height}px`, transform: 'translateY(0)' }],
       { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
     )
   }
+
+  componentWillUnmount() { this.motion?.cancel() }
 
   render() {
     return <div ref={this.element} className={clsx(ib.root, this.props.variant === 'hero' && ib.hero)}>{this.props.children}</div>
@@ -117,7 +120,7 @@ export function Composer({ variant, text, onTextChange, running = false, onSend,
   const placeholder = variant === 'hero' ? t.placeholderHero : t.placeholder
 
   return (
-    <ComposerFrame variant={variant}>
+    <ComposerFrame variant={variant} attachmentPaths={JSON.stringify(attachments.map(item => item.path))}>
       <div
         className={clsx(ib.card, local.card)}
         data-composer-card
@@ -131,7 +134,7 @@ export function Composer({ variant, text, onTextChange, running = false, onSend,
         {attachments.length > 0 && (
           <div className={local.attachments} data-composer-attachments>
             {attachments.map(item => (
-              <div key={item.path} className={local.chip} title={item.path}>
+              <div key={item.path} className={local.chip} title={item.path} data-attachment-card>
                 {item.thumbnail !== undefined && item.thumbnail !== ''
                   ? <img className={local.chipThumb} src={item.thumbnail} alt="" />
                   : <span className={local.chipGlyph}><MaskIcon src={fileIcon} size={24} /></span>}
@@ -142,7 +145,21 @@ export function Composer({ variant, text, onTextChange, running = false, onSend,
                     className={local.chipRemove}
                     aria-label={`${t.removeAttachment} ${item.name}`}
                     onMouseDown={keepFocus}
-                    onClick={() => { onRemoveAttachment(item.path) }}
+                    onClick={event => {
+                      const card = event.currentTarget.closest<HTMLElement>('[data-attachment-card]')
+                      if (!card || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                        onRemoveAttachment(item.path)
+                        return
+                      }
+                      event.currentTarget.disabled = true
+                      const animation = card.animate(
+                        [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.94)' }],
+                        { duration: 140, easing: 'ease-out', fill: 'forwards' },
+                      )
+                      void animation.finished.then(() => {
+                        if (card.isConnected) onRemoveAttachment(item.path)
+                      }, () => {})
+                    }}
                   >
                     ×
                   </button>
