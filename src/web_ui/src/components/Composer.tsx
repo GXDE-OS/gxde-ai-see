@@ -118,29 +118,6 @@ export function Composer({ variant, text, onTextChange, running = false, onSend,
 
   return (
     <ComposerFrame variant={variant}>
-      {attachments.length > 0 && (
-        <div className={local.attachments} data-composer-attachments>
-          {attachments.map(item => (
-            <div key={item.path} className={local.chip} title={item.path}>
-              {item.thumbnail !== undefined && item.thumbnail !== ''
-                ? <img className={local.chipThumb} src={item.thumbnail} alt="" />
-                : <span className={local.chipGlyph}><MaskIcon src={fileIcon} size={24} /></span>}
-              <span className={local.chipDetails}><span className={local.chipName}>{item.name}</span><span className={local.chipSize}>{fileSize(item.size) || '文件'}</span></span>
-              {onRemoveAttachment !== undefined && (
-                <button
-                  type="button"
-                  className={local.chipRemove}
-                  aria-label={`${t.removeAttachment} ${item.name}`}
-                  onMouseDown={keepFocus}
-                  onClick={() => { onRemoveAttachment(item.path) }}
-                >
-                  ×
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
       <div
         className={clsx(ib.card, local.card)}
         data-composer-card
@@ -151,6 +128,29 @@ export function Composer({ variant, text, onTextChange, running = false, onSend,
           }
         }}
       >
+        {attachments.length > 0 && (
+          <div className={local.attachments} data-composer-attachments>
+            {attachments.map(item => (
+              <div key={item.path} className={local.chip} title={item.path}>
+                {item.thumbnail !== undefined && item.thumbnail !== ''
+                  ? <img className={local.chipThumb} src={item.thumbnail} alt="" />
+                  : <span className={local.chipGlyph}><MaskIcon src={fileIcon} size={24} /></span>}
+                <span className={local.chipDetails}><span className={local.chipName}>{item.name}</span><span className={local.chipSize}>{fileSize(item.size) || '文件'}</span></span>
+                {onRemoveAttachment !== undefined && (
+                  <button
+                    type="button"
+                    className={local.chipRemove}
+                    aria-label={`${t.removeAttachment} ${item.name}`}
+                    onMouseDown={keepFocus}
+                    onClick={() => { onRemoveAttachment(item.path) }}
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
         <div className={ib.scroll}>
           <div className={ib.grow}>
             <textarea
