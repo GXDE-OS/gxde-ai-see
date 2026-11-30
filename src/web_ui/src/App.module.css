@@ -14,9 +14,23 @@
 }
 
 :global(html[data-gxde-backdrop]) .frame,
-:global(html[data-gxde-backdrop]) .sidebarCol,
 :global(html[data-gxde-backdrop]) .sidebarCol > :first-child,
-:global(html[data-gxde-backdrop]) .centerCol,
 :global(html[data-gxde-backdrop]) .centerCol > [data-phase] {
   background: transparent;
+}
+
+:global(html[data-gxde-backdrop]) .sidebarCol {
+  background: #f7f7f861;
+}
+
+:global(html[data-gxde-backdrop]) .centerCol {
+  background: #ffffffd1;
+}
+
+:global(html[data-gxde-backdrop][data-gxde-scheme='dark']) .sidebarCol {
+  background: #20202259;
+}
+
+:global(html[data-gxde-backdrop][data-gxde-scheme='dark']) .centerCol {
+  background: #1c1c1ec7;
 }

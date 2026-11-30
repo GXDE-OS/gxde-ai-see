@@ -18,6 +18,7 @@ GX.GXMainWindow {
     minimumWidth: 760
     minimumHeight: 520
     title: qsTranslate("WebChatWindow", "小埃同学")
+    titlebar.backgroundTransparent: window.windowBackground.isSet
     titlebar.iconName: Qt.application.name
     titlebar.autoHideOnFullscreen: true
     aboutDialog.description: qsTranslate("WebChatWindow", "GXDE 桌面的 AI 助手：传送门、内容工厂、待办与对话。")
