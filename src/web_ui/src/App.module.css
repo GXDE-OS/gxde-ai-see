@@ -9,8 +9,8 @@
 .centerCol {
   background: var(--dsw-alias-bg-base);
   border-top: 0.5px solid var(--dsw-alias-border-l3);
-  border-left: 0.5px solid var(--dsw-alias-border-l3);
-  border-top-left-radius: 12px;
+  border-inline-start: 0.5px solid var(--dsw-alias-border-l3);
+  border-start-start-radius: 12px;
 }
 
 :global(html[data-gxde-backdrop]) .frame,

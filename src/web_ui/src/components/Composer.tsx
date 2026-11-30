@@ -1,3 +1,4 @@
+import { tr } from '../chat/i18n'
 /*
  * Markup follows DeepSeek Harness ui-conversation InputBar and HeroShell
  * (MIT, see src/vendor/dsh/README.md). The Lexical editor is a textarea here.
@@ -138,7 +139,7 @@ export function Composer({ variant, text, onTextChange, running = false, onSend,
                 {item.thumbnail !== undefined && item.thumbnail !== ''
                   ? <img className={local.chipThumb} src={item.thumbnail} alt="" />
                   : <span className={local.chipGlyph}><MaskIcon src={fileIcon} size={24} /></span>}
-                <span className={local.chipDetails}><span className={local.chipName}>{item.name}</span><span className={local.chipSize}>{fileSize(item.size) || '文件'}</span></span>
+                <span className={local.chipDetails}><span className={local.chipName}>{item.name}</span><span className={local.chipSize}>{fileSize(item.size) || tr("文件")}</span></span>
                 {onRemoveAttachment !== undefined && (
                   <button
                     type="button"

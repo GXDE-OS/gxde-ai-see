@@ -1,3 +1,4 @@
+import { tr } from '../chat/i18n'
 import { useState } from 'react'
 import type { Approval } from '../chat/useChat'
 import type { Answers } from '../ipc/bridge'
@@ -17,14 +18,14 @@ export function QuestionCard({ approval, onAnswer }: {
   })
 
   return (
-    <form className={css.card} aria-label="回答小埃的问题" onSubmit={event => {
+    <form className={css.card} aria-label={tr("回答小埃的问题")} onSubmit={event => {
       event.preventDefault()
       if (Object.keys(answers).length) onAnswer('ask_user/submit', answers)
     }}>
       <div className={css.questions}>
         {approval.questions.map((question, index) => {
           const options = question.type === 'yesno'
-            ? [{ label: 'Yes', description: '是' }, { label: 'No', description: '否' }]
+            ? [{ label: 'Yes', description: tr("是") }, { label: 'No', description: tr("否") }]
             : question.options ?? []
           return (
             <fieldset key={index}>
@@ -44,8 +45,8 @@ export function QuestionCard({ approval, onAnswer }: {
                   {question.type !== 'yesno' && description && <small>{description}</small>}
                 </label>
               ))}
-              <textarea aria-label={question.type === 'text' ? question.question : '其他回答'}
-                placeholder={question.placeholder || (question.type === 'text' ? '输入回答' : '其他回答')}
+              <textarea aria-label={question.type === 'text' ? question.question : tr("其他回答")}
+                placeholder={question.placeholder || (question.type === 'text' ? tr("输入回答") : tr("其他回答"))}
                 value={custom[index] ?? ''} onChange={event => {
                   setCustom({ ...custom, [index]: event.target.value })
                   if (!question.multiSelect) setSelected({ ...selected, [index]: [] })
@@ -56,7 +57,7 @@ export function QuestionCard({ approval, onAnswer }: {
       </div>
       <div className={css.actions}>
         <button type="button" className={css.action} onClick={() => onAnswer('')}>{t.cancel}</button>
-        <button type="submit" className={css.action} disabled={!Object.keys(answers).length}>提交回答</button>
+        <button type="submit" className={css.action} disabled={!Object.keys(answers).length}>{tr("提交回答")}</button>
       </div>
     </form>
   )

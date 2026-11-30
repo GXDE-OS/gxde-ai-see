@@ -8,7 +8,7 @@
 #include <QLocale>
 #include <QQuickStyle>
 #include <QStandardPaths>
-#include <QTranslator>
+#include "translation_loader/translation_loader.h"
 #include <QtWebEngineQuick/qtwebenginequickglobal.h>
 
 #include "app.h"
@@ -55,33 +55,10 @@ int main(int argc, char *argv[])
     QQuickStyle::setStyle(QStringLiteral("QtQuick.Controls.Gxde"));
     QQuickStyle::setFallbackStyle(QStringLiteral("Basic"));
 
-    const QString locale = QLocale::system().name();
-    auto *translator = new QTranslator(&app);
-    const QStringList translationDirs = {
-        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
-            + QStringLiteral("/translations"),
-        QStringLiteral("/usr/share/gxde-ai-see/translations"),
-        QStringLiteral("/usr/local/share/gxde-ai-see/translations"),
-    };
-    QStringList candidates{ locale, locale.section(QLatin1Char('_'), 0, 0) };
-    /* ensure unsupported locales fall back to English, never to the Chinese
-     * source strings */
-    if (!locale.startsWith(QLatin1String("zh"))) {
-        candidates.append(QStringLiteral("en"));
-    }
-    for (const QString &dir : translationDirs) {
-        bool loaded = false;
-        for (const QString &candidate : candidates) {
-            if (translator->load(QStringLiteral("gxde-ai-see_") + candidate, dir)) {
-                app.installTranslator(translator);
-                loaded = true;
-                break;
-            }
-        }
-        if (loaded) {
-            break;
-        }
-    }
+    gxde::see::TranslationLoader translator(QStringLiteral(":/translations/translation.conf"),
+                                            gxde::see::LanguageType::kEnUs);
+    app.installTranslator(&translator);
+    app.setApplicationDisplayName(QCoreApplication::translate("main", "GXDE 小埃同学"));
 
     QCommandLineParser parser;
     parser.setApplicationDescription(QStringLiteral("GXDE 小埃同学"));

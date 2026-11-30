@@ -25,6 +25,9 @@ find_package(LayerShellQt QUIET)
 
 set(GXDE_AI_SEE_SOURCES
     src/main.cpp
+    src/translation_loader/translation_loader.cc
+    src/translation_loader/translation_loader.h
+    translations/translations.qrc
     src/app.cpp
     src/config.cpp
     src/staging/stagingmodel.cpp
@@ -89,7 +92,8 @@ add_custom_command(OUTPUT ${WEBUI_RCC_CPP}
             -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/qrc_gen.cmake
     COMMAND Qt6::rcc --name web_ui --output ${WEBUI_RCC_CPP} ${WEBUI_QRC}
     WORKING_DIRECTORY ${WEBUI_SOURCE_DIR}
-    DEPENDS ${WEBUI_NPM_STAMP} ${WEBUI_INPUTS}
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/translations/translation.conf
+            ${WEBUI_NPM_STAMP} ${WEBUI_INPUTS}
             ${CMAKE_CURRENT_SOURCE_DIR}/cmake/qrc_gen.cmake
     COMMENT "Building web UI"
     VERBATIM)
@@ -227,34 +231,6 @@ add_executable(gxde-ai-see-themetest
 )
 target_include_directories(gxde-ai-see-themetest PRIVATE src)
 target_link_libraries(gxde-ai-see-themetest PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
-
-find_package(Qt6 QUIET COMPONENTS LinguistTools)
-if (TARGET Qt6::lrelease)
-    set(LRELEASE_EXECUTABLE Qt6::lrelease)
-else()
-    find_program(LRELEASE_EXECUTABLE NAMES lrelease
-        HINTS "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_BINS}"
-              "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_LIBEXECS}"
-        NO_DEFAULT_PATH)
-    find_program(LRELEASE_EXECUTABLE NAMES lrelease-qt6 lrelease6)
-endif()
-file(GLOB TS_FILES ${CMAKE_CURRENT_SOURCE_DIR}/translations/*.ts)
-if (LRELEASE_EXECUTABLE AND TS_FILES)
-    set(QM_FILES)
-    foreach(ts ${TS_FILES})
-        get_filename_component(ts_name ${ts} NAME_WE)
-        set(qm ${CMAKE_CURRENT_BINARY_DIR}/translations/${ts_name}.qm)
-        add_custom_command(OUTPUT ${qm}
-            COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/translations
-            COMMAND ${LRELEASE_EXECUTABLE} ${ts} -qm ${qm}
-            DEPENDS ${ts}
-            VERBATIM)
-        list(APPEND QM_FILES ${qm})
-    endforeach()
-    add_custom_target(gxde-ai-see-translations ALL DEPENDS ${QM_FILES})
-    add_dependencies(gxde-ai-see gxde-ai-see-translations)
-    install(FILES ${QM_FILES} DESTINATION share/gxde-ai-see/translations)
-endif()
 
 install(TARGETS gxde-ai-see RUNTIME DESTINATION bin)
 install(FILES data/gxde-ai-see.desktop data/gxde-ai-see-todo.desktop

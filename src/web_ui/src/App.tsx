@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { useDrop } from './chat/drop'
+import { tr } from './chat/i18n'
 import { t } from './chat/strings'
 import { useAccounts, useModes } from './chat/useBackend'
 import { useChat } from './chat/useChat'
@@ -223,7 +224,7 @@ export function App() {
       </div>
       <div className={clsx(frame.centerCol, local.centerCol)}>
         <ConversationPanel
-          workspaceName={chat.workspace === null ? null : chat.workspaces.find(folder => folder.path === chat.workspace)?.name ?? '无工作区'}
+          workspaceName={chat.workspace === null ? null : chat.workspaces.find(folder => folder.path === chat.workspace)?.name ?? tr('无工作区')}
           conversation={chat.current}
           running={chat.running}
           busy={chat.runningId !== null && !chat.running}

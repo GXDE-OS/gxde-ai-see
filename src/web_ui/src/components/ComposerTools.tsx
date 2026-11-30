@@ -1,3 +1,4 @@
+import { tr } from '../chat/i18n'
 /*
  * Heavily referenced DeepSeek Harness ui-permission-presets PermissionSelect
  * (MIT, see src/vendor/dsh/README.md).
@@ -137,7 +138,7 @@ export function ModelSelect({ accounts, provider, onSelect, onManage }: {
   const efforts = declared?.length ? declared : ['low', 'medium', 'high', 'xhigh', 'max']
   const effort = efforts.find(id => id === provider?.effort) ?? ''
   const accountId = account?.id
-  const effortLabels: Record<string, string> = { low: '低', medium: '中', high: '高', xhigh: '超高', max: '最高' }
+  const effortLabels: Record<string, string> = { low: tr("低"), medium: tr("中"), high: tr("高"), xhigh: tr("超高"), max: tr("最高") }
   const label = account === undefined
     ? (provider === undefined ? t.noAccount : t.accountGone)
     : `${account.name} · ${model}`
@@ -195,13 +196,13 @@ export function ModelSelect({ accounts, provider, onSelect, onManage }: {
       />
       {accountId && model && (
         <Menu open={effortOpen} selectedId={effort || 'default'} side="top" portal
-          items={[{ id: 'default', label: '跟随 Core 默认设置' }, ...efforts.map(id => ({ id, label: effortLabels[id] ?? id }))]}
+          items={[{ id: 'default', label: tr("跟随 Core 默认设置") }, ...efforts.map(id => ({ id, label: effortLabels[id] ?? id }))]}
           onClose={() => setEffortOpen(false)}
           onSelect={id => {
             setEffortOpen(false)
             onSelect({ accountId, model, ...(id === 'default' ? {} : { effort: id }) })
           }}
-          anchor={<Trigger label={`推理强度 · ${effortLabels[effort] ?? '默认'}`} aria="调整推理强度"
+          anchor={<Trigger label={tr("推理强度 · %1", effortLabels[effort] ?? tr("默认"))} aria={tr("调整推理强度")}
             open={effortOpen} onClick={() => setEffortOpen(!effortOpen)} />}
         />
       )}

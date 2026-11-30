@@ -1,3 +1,4 @@
+import { tr } from '../chat/i18n'
 /*
  * Markup follows DeepSeek Harness ui-sidebar SidebarRoot and ui-workspace
  * session rows and rename dialog (MIT, see src/vendor/dsh/README.md).
@@ -367,11 +368,11 @@ function WorkspaceGroup({ path, name, active, onNew, onWorkspaceAction, ...list 
         <button type="button" title={path || name} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
           <span aria-hidden="true">{expanded ? '▾' : '▸'}</span> {name}
         </button>
-        <button type="button" aria-label={`在 ${path || name} 新建会话`} title="新建 Code 会话" onClick={() => { setExpanded(true); onNew() }}>＋</button>
+        <button type="button" aria-label={tr("在 %1 新建会话", path || name)} title={tr("新建 Code 会话")} onClick={() => { setExpanded(true); onNew() }}>＋</button>
       </div>
       {menu && <Menu open portal autoFocus anchor={null} getAnchorRect={() => menu} onClose={() => setMenu(null)}>
-        <MenuItemButton icon={<IconEditOutlineRegular />} onSelect={() => { setMenu(null); onWorkspaceAction(false, path, name, list.sessions.length) }}>重命名工作区</MenuItemButton>
-        <MenuItemButton danger icon={<IconTrashOutlineRegular />} onSelect={() => { setMenu(null); onWorkspaceAction(true, path, name, list.sessions.length) }}>删除工作区</MenuItemButton>
+        <MenuItemButton icon={<IconEditOutlineRegular />} onSelect={() => { setMenu(null); onWorkspaceAction(false, path, name, list.sessions.length) }}>{tr("重命名工作区")}</MenuItemButton>
+        <MenuItemButton danger icon={<IconTrashOutlineRegular />} onSelect={() => { setMenu(null); onWorkspaceAction(true, path, name, list.sessions.length) }}>{tr("删除工作区")}</MenuItemButton>
       </Menu>}
       {expanded && list.sessions.length > 0 && <div className={local.nested}><SessionList {...list} /></div>}
     </section>
@@ -382,7 +383,7 @@ export function Sidebar({ workspace, workspaces, onWorkspace, onChat, onPickWork
   const code = workspace !== null
   return (
     <div className={clsx(sb.root, local.root)}>
-      {([[t.newSession, newDialogueIcon, onNew], [code ? '聊天' : 'Code', code ? chatIcon : codeIcon, code ? onChat : () => onWorkspace('')]] as const).map(([label, icon, action]) => (
+      {([[t.newSession, newDialogueIcon, onNew], [code ? tr("聊天") : 'Code', code ? chatIcon : codeIcon, code ? onChat : () => onWorkspace('')]] as const).map(([label, icon, action]) => (
         <button key={label} type="button" className={clsx(sb.newSession, local.newSession)} onClick={action}>
           <span className={sb.newSessionLabelMask}>
             <span className={clsx(sb.newSessionContent, local.newSessionContent)}>
@@ -395,13 +396,13 @@ export function Sidebar({ workspace, workspaces, onWorkspace, onChat, onPickWork
       <div className={sb.regionArea} data-mode-content="">
         <div className={wb.root}>
           <div className={wb.sectionHeader}>
-            <span className={clsx(wb.sectionLabel, wb.wide, local.sectionLabel)}>{code ? '工作区' : t.sessions}</span>
-            {code && <button className={local.pickFolder} onClick={onPickWorkspace} title="打开文件夹" aria-label="打开文件夹">＋</button>}
+            <span className={clsx(wb.sectionLabel, wb.wide, local.sectionLabel)}>{code ? tr("工作区") : t.sessions}</span>
+            {code && <button className={local.pickFolder} onClick={onPickWorkspace} title={tr("打开文件夹")} aria-label={tr("打开文件夹")}>＋</button>}
           </div>
           <div className={wb.listArea} data-drop-new={code ? undefined : ''}>
             <HoverCardGroup className={clsx(wb.treeBody, wb.wide)}>
               <div className={wb.list}>
-                {code ? [{ path: '', name: '无工作区' }, ...workspaces].map(({ path, name }) => (
+                {code ? [{ path: '', name: tr("无工作区") }, ...workspaces].map(({ path, name }) => (
                   <WorkspaceGroup key={path} path={path} name={name} onWorkspaceAction={onWorkspaceAction} active={workspace === path} onNew={() => onWorkspace(path)}
                     sessions={sessions.filter(item => item.workspace === path)} {...list} />
                 )) : <SessionList sessions={sessions.filter(item => item.workspace === undefined)} {...list} />}

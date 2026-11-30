@@ -1,3 +1,4 @@
+import { tr } from '../chat/i18n'
 /*
  * Heavily referenced DeepSeek Harness ui-conversation ConversationMainPanel,
  * ConversationHeader and ConversationContent (MIT, see src/vendor/dsh/README.md).
@@ -101,12 +102,12 @@ export function ConversationPanel({
   const percentText = usage ? `${percent.toLocaleString(undefined, { maximumFractionDigits: 1 })}%` : '—%'
   const cost = usage?.cost
   const costText = cost && Number.isFinite(cost.amount) && cost.amount >= 0 && /^[A-Z]{3}$/.test(cost.currency)
-    ? `${cost.scope === 'session' ? '会话累计' : '本次请求'} ${new Intl.NumberFormat(undefined, {
+    ? `${cost.scope === 'session' ? tr("会话累计") : tr("本次请求")} ${new Intl.NumberFormat(undefined, {
       style: 'currency', currency: cost.currency, currencyDisplay: 'code', maximumSignificantDigits: 8,
     }).format(cost.amount)}` : ''
   const usageLabel = usage
-    ? `上下文已用 ${percentText}（${usage.used.toLocaleString()} / ${usage.size.toLocaleString()} tokens）${costText ? ` · ${costText}` : ''}`
-    : '上下文用量尚未上报'
+    ? tr("上下文已用 %1（%2 / %3 tokens）", percentText, usage.used.toLocaleString(), usage.size.toLocaleString()) + (costText ? ` · ${costText}` : '')
+    : tr("上下文用量尚未上报")
 
   return (
     <div className={cr.root} data-phase={phase}>

@@ -1,3 +1,4 @@
+import { tr } from '../chat/i18n'
 /*
  * Form fields reuse DeepSeek Harness ui-primitives ConfigField styling
  * (MIT, see src/vendor/dsh/README.md).
@@ -125,7 +126,7 @@ function AccountEditor({ bridge, presets, original, onCancel, onSave }: {
       const value = windowEdits.get(id)
       if (value && (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value) < 1)) {
         setWindowModel(id)
-        setProblem(`${id} 的上下文窗口必须是正整数（tokens）`)
+        setProblem(tr("%1 的上下文窗口必须是正整数（tokens）", id))
         return
       }
     }
@@ -232,13 +233,13 @@ function AccountEditor({ bridge, presets, original, onCancel, onSave }: {
         )}
       </Field>
       {targetModel !== '' && (
-        <Field label="上下文窗口（tokens）">
+        <Field label={tr("上下文窗口（tokens）")}>
           {id => (
             <div className={css.inline}>
-              <select aria-label="上下文窗口对应的模型" value={targetModel} onChange={event => setWindowModel(event.target.value)}>
+              <select aria-label={tr("上下文窗口对应的模型")} value={targetModel} onChange={event => setWindowModel(event.target.value)}>
                 {modelIds.map(item => <option key={item} value={item}>{item}</option>)}
               </select>
-              <input id={id} inputMode="numeric" value={windowValue} placeholder="Core 默认值"
+              <input id={id} inputMode="numeric" value={windowValue} placeholder={tr("Core 默认值")}
                 onChange={event => setWindowEdits(new Map(windowEdits).set(targetModel, event.target.value.trim()))} />
             </div>
           )}
@@ -371,7 +372,7 @@ function Accounts({ bridge, source }: { bridge: Bridge; source: AccountsSource }
 }
 
 const searchProviderNames: Record<string, string> = {
-  gemini: 'Google（Gemini）', dashscope: '千问（DashScope）',
+  gemini: 'Google（Gemini）', dashscope: tr("千问（DashScope）"),
   deepseek: 'DeepSeek', exa: 'Exa', perplexity: 'Perplexity',
 }
 
@@ -379,7 +380,7 @@ function SearchKeys({ bridge }: { bridge: Bridge }) {
   const [providers, setProviders] = useState<{ id: string; saved: boolean }[]>([])
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
-  const [status, setStatus] = useState('正在读取搜索密钥状态…')
+  const [status, setStatus] = useState(tr("正在读取搜索密钥状态…"))
   useEffect(() => {
     let active = true
     void bridge.listSearchKeys().then(({ providers }) => {
@@ -393,7 +394,7 @@ function SearchKeys({ bridge }: { bridge: Bridge }) {
       await bridge.updateSearchKey(id, value)
       setProviders(previous => previous.map(provider => provider.id === id ? { id, saved: !!value } : provider))
       setDrafts(previous => ({ ...previous, [id]: '' }))
-      setStatus(`${searchProviderNames[id] ?? id} 密钥已${value ? '保存' : '清除'}`)
+      setStatus(tr(value ? "%1 密钥已保存" : "%1 密钥已清除", searchProviderNames[id] ?? id))
     } catch (error) {
       setStatus(messageOf(error))
     } finally {
@@ -401,18 +402,18 @@ function SearchKeys({ bridge }: { bridge: Bridge }) {
     }
   }
   return <section className={css.section}>
-    <h3 className={css.heading}>联网搜索 API Key</h3>
+    <h3 className={css.heading}>{tr("联网搜索 API Key")}</h3>
     {providers.map(({ id, saved }) => (
       <Field key={id} label={searchProviderNames[id] ?? id}>
         {inputId => <div className={css.inline}>
           <input id={inputId} type="password" autoComplete="new-password" spellCheck={false}
-            placeholder={saved ? '已保存，输入新密钥可替换' : '输入 API Key'}
+            placeholder={saved ? tr("已保存，输入新密钥可替换") : tr("输入 API Key")}
             value={drafts[id] ?? ''} disabled={busy}
             onChange={event => setDrafts({ ...drafts, [id]: event.target.value })} />
           <Button variant="outline" disabled={busy || !drafts[id]?.trim()}
-            onClick={() => void update(id, drafts[id]!.trim())}>保存密钥</Button>
+            onClick={() => void update(id, drafts[id]!.trim())}>{tr("保存密钥")}</Button>
           <Button variant="outline" disabled={busy || !saved}
-            onClick={() => void update(id, '')}>清除</Button>
+            onClick={() => void update(id, '')}>{tr("清除")}</Button>
         </div>}
       </Field>
     ))}

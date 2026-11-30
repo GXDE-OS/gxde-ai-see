@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "chatbridge.h"
+#include <QSettings>
+#include <QLocale>
 
 #include "chatclient.h"
 #include "chattitler.h"
@@ -120,7 +122,17 @@ QWebEngineScript ChatBridge::bootstrapScript()
     script.setInjectionPoint(QWebEngineScript::DocumentCreation);
     script.setWorldId(QWebEngineScript::MainWorld);
     script.setRunsOnSubFrames(false);
-    script.setSourceCode(readResource(QStringLiteral(":/qtwebchannel/qwebchannel.js"))
+    QSettings translations(QStringLiteral(":/translations/translation.conf"), QSettings::IniFormat);
+    QJsonObject dictionary;
+    for (const QString &key : translations.allKeys()) {
+        const QString source = key.left(key.lastIndexOf(QLatin1Char('/')));
+        dictionary.insert(source, QCoreApplication::translate("WebChat", source.toUtf8().constData()));
+    }
+    const QString bootstrapTranslations = QStringLiteral("window.gxdeTranslations = %1;\n")
+        .arg(QString::fromUtf8(QJsonDocument(dictionary).toJson(QJsonDocument::Compact)));
+    script.setSourceCode(bootstrapTranslations
+                         + QStringLiteral("window.gxdeLanguage = '%1';\n").arg(QLocale().bcp47Name())
+                         + readResource(QStringLiteral(":/qtwebchannel/qwebchannel.js"))
                          + QString::fromUtf8(kBootstrap));
     return script;
 }
