@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
+import chatIcon from '../assets/icons/chat.svg'
 import codeIcon from '../assets/icons/code_harness.svg'
 import newDialogueIcon from '../assets/icons/new_dialogue.svg'
 import settingsIcon from '../assets/icons/settings.svg'
@@ -381,7 +382,7 @@ export function Sidebar({ workspace, workspaces, onWorkspace, onChat, onPickWork
   const code = workspace !== null
   return (
     <div className={clsx(sb.root, local.root)}>
-      {([[t.newSession, newDialogueIcon, onNew], [code ? '聊天' : 'Code', code ? newDialogueIcon : codeIcon, code ? onChat : () => onWorkspace('')]] as const).map(([label, icon, action]) => (
+      {([[t.newSession, newDialogueIcon, onNew], [code ? '聊天' : 'Code', code ? chatIcon : codeIcon, code ? onChat : () => onWorkspace('')]] as const).map(([label, icon, action]) => (
         <button key={label} type="button" className={clsx(sb.newSession, local.newSession)} onClick={action}>
           <span className={sb.newSessionLabelMask}>
             <span className={clsx(sb.newSessionContent, local.newSessionContent)}>
