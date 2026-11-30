@@ -23,6 +23,13 @@ GX.GXMainWindow {
     titlebar.autoHideOnFullscreen: true
     aboutDialog.description: qsTranslate("WebChatWindow", "GXDE 桌面的 AI 助手：传送门、内容工厂、待办与对话。")
 
+    // The tray reuses this window. Closing its native surface would detach
+    // the compositor from the WebEngine page that stays alive in the background.
+    onClosing: event => {
+        event.accepted = false
+        window.hide()
+    }
+
     Settings {
         id: preferences
         category: "ChatAppearance"
@@ -116,6 +123,7 @@ GX.GXMainWindow {
         id: view
         objectName: "chatWebView"
         anchors.fill: parent
+        visible: window.visible && window.visibility !== Window.Minimized
         backgroundColor: appearance.backdrop ? "transparent" : GX.GxdePalette.window
         focus: true
         webChannel: channel
