@@ -1,8 +1,14 @@
-gxde-ai-see (1.0.3~beta2) unstable; urgency=medium
+gxde-ai-see (1.0.4~beta1) unstable; urgency=medium
 
-  * 修复Archlinux构建
+  * 使用GXTK7重写前端
 
  -- CharOfString <root@charofstring.cc>  Mon, 30 Nov 2026 08:15:30 -0600
+
+ gxde-ai-see (1.0.3~beta2) unstable; urgency=medium
+
+   * 修复Archlinux构建
+
+  -- CharOfString <root@charofstring.cc>  Mon, 30 Nov 2026 08:15:30 -0600
 
 gxde-ai-see (1.0.3~beta1) unstable; urgency=medium
 
