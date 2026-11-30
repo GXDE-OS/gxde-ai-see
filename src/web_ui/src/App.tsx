@@ -19,7 +19,8 @@ function useColorScheme() {
   useEffect(() => {
     const query = window.matchMedia('(prefers-color-scheme: dark)')
     const apply = () => {
-      document.body.toggleAttribute('data-ds-dark-theme', query.matches)
+      const scheme = document.documentElement.dataset.gxdeScheme
+      document.body.toggleAttribute('data-ds-dark-theme', scheme ? scheme === 'dark' : query.matches)
     }
 
     apply()

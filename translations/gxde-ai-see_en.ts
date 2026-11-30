@@ -2,6 +2,13 @@
 <!DOCTYPE TS>
 <TS version="2.1" language="en">
 <context>
+    <name>ChatMainWindow</name>
+    <message><source>外观</source><translation>Appearance</translation></message>
+    <message><source>跟随系统</source><translation>Follow system</translation></message>
+    <message><source>浅色</source><translation>Light</translation></message>
+    <message><source>深色</source><translation>Dark</translation></message>
+</context>
+<context>
     <name>AiCore</name>
     <message>
         <location filename="../src/chat/aicore.cpp" line="78"/>

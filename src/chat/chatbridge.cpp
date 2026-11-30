@@ -32,6 +32,19 @@ namespace {
 constexpr auto kBootstrap = R"(
 window.gxdeBridge = new Promise(function (resolve) {
     new QWebChannel(qt.webChannelTransport, function (channel) {
+        const appearance = channel.objects.appearance;
+        function applyAppearance() {
+            document.documentElement.dataset.gxdeScheme = appearance.dark ? 'dark' : 'light';
+            document.documentElement.toggleAttribute('data-gxde-backdrop', appearance.backdrop);
+            if (document.body)
+                document.body.toggleAttribute('data-ds-dark-theme', appearance.dark);
+        }
+        appearance.darkChanged.connect(applyAppearance);
+        appearance.backdropChanged.connect(applyAppearance);
+        if (document.readyState === 'loading')
+            document.addEventListener('DOMContentLoaded', applyAppearance, { once: true });
+        if (document.documentElement)
+            applyAppearance();
         resolve(channel.objects.chat);
     });
 });

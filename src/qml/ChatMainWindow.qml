@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import QtQuick
+import QtCore
 import QtQuick.Controls.Gxde as GX
 import QtWebChannel
 import QtWebEngine
@@ -19,16 +20,61 @@ GX.GXMainWindow {
     title: qsTranslate("WebChatWindow", "小埃同学")
     titlebar.iconName: Qt.application.name
     titlebar.autoHideOnFullscreen: true
-    backgroundActionVisible: false
     aboutDialog.description: qsTranslate("WebChatWindow", "GXDE 桌面的 AI 助手：传送门、内容工厂、待办与对话。")
 
+    Settings {
+        id: preferences
+        category: "ChatAppearance"
+        property string scheme: "system"
+        onSchemeChanged: window.applyScheme()
+    }
+
+    function applyScheme() {
+        if (preferences.scheme === "system")
+            GX.GxdeTheme.followSystem = true
+        else
+            GX.GxdeTheme.isDark = preferences.scheme === "dark"
+    }
+
+    QtObject {
+        id: appearance
+        readonly property bool dark: GX.GxdeTheme.isDark
+        readonly property bool backdrop: window.windowBackground.isSet
+    }
+
     Component.onCompleted: {
+        applyScheme()
+        channel.registerObject("appearance", appearance)
         channel.registerObject("chat", bridge)
         view.userScripts.insert(bootstrapScript)
         view.url = pageUrl
     }
 
     titlebar.menu: GX.Menu {
+        GX.Menu {
+            title: qsTr("外观")
+            GX.MenuItem {
+                text: qsTr("跟随系统")
+                checkable: true
+                autoExclusive: true
+                checked: preferences.scheme === "system"
+                onTriggered: preferences.scheme = "system"
+            }
+            GX.MenuItem {
+                text: qsTr("浅色")
+                checkable: true
+                autoExclusive: true
+                checked: preferences.scheme === "light"
+                onTriggered: preferences.scheme = "light"
+            }
+            GX.MenuItem {
+                text: qsTr("深色")
+                checkable: true
+                autoExclusive: true
+                checked: preferences.scheme === "dark"
+                onTriggered: preferences.scheme = "dark"
+            }
+        }
         GX.MenuItem {
             text: qsTranslate("WebChatWindow", "重启 GXDE AI Core")
             onTriggered: window.bridge.restartCore()
@@ -41,6 +87,7 @@ GX.GXMainWindow {
         id: view
         objectName: "chatWebView"
         anchors.fill: parent
+        backgroundColor: appearance.backdrop ? "transparent" : GX.GxdePalette.window
         focus: true
         webChannel: channel
         settings.javascriptCanAccessClipboard: true

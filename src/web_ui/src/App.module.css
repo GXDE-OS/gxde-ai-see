@@ -12,3 +12,11 @@
   border-left: 0.5px solid var(--dsw-alias-border-l3);
   border-top-left-radius: 12px;
 }
+
+:global(html[data-gxde-backdrop]) .frame,
+:global(html[data-gxde-backdrop]) .sidebarCol,
+:global(html[data-gxde-backdrop]) .sidebarCol > :first-child,
+:global(html[data-gxde-backdrop]) .centerCol,
+:global(html[data-gxde-backdrop]) .centerCol > [data-phase] {
+  background: transparent;
+}
