@@ -1,3 +1,11 @@
+gxde-ai-see (1.0.3~beta1) unstable; urgency=medium
+
+  * 新增搜索API配置
+  * 允许调节思考强度
+  * 新增context window展示
+
+ -- CharOfString <root@charofstring.cc>  Mon, 30 Nov 2026 08:06:20 -0600
+
 gxde-ai-see (1.0.2~beta12) unstable; urgency=medium
 
   * 修复从「GXDE 待办」托盘退出时误关闭传送门；现在仅退出待办托盘，
