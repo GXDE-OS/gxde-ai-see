@@ -137,7 +137,12 @@ if (TARGET Qt6::WaylandClient AND COMMAND qt6_generate_wayland_protocol_client_s
               ${CMAKE_CURRENT_SOURCE_DIR}/src/portal/protocols/relative-pointer-unstable-v1.xml
               ${CMAKE_CURRENT_SOURCE_DIR}/src/portal/protocols/treeland-dde-shell-v1.xml
               ${CMAKE_CURRENT_SOURCE_DIR}/src/ui/protocols/ukui-shell.xml)
-    target_link_libraries(gxde-ai-see PRIVATE Qt6::WaylandClient)
+    # ukuiwindow.cpp obtains the native wl_surface through a QtGui QPA header.
+    # Older Qt versions export GuiPrivate from Gui, newer ones package it separately.
+    if (NOT TARGET Qt6::GuiPrivate)
+        find_package(Qt6GuiPrivate REQUIRED)
+    endif ()
+    target_link_libraries(gxde-ai-see PRIVATE Qt6::WaylandClient Qt6::GuiPrivate)
     target_compile_definitions(gxde-ai-see PRIVATE GXDE_HAVE_WAYLAND_CLIENT=1)
 endif ()
 
@@ -169,12 +174,6 @@ target_link_libraries(gxde-ai-see PRIVATE
     ${DTK6GUI_LIBRARIES}
     ${ICU_LIBRARIES}
 )
-
-# QPlatformNativeInterface (wl_surface of a QWindow) lives in QtGui's private
-# headers; ukui-shell positioning needs the Wayland surface for the todo window.
-if (TARGET Qt6::GuiPrivate)
-    target_link_libraries(gxde-ai-see PRIVATE Qt6::GuiPrivate)
-endif ()
 
 target_link_directories(gxde-ai-see PRIVATE
     ${DTK2WIDGET_LIBRARY_DIRS}
