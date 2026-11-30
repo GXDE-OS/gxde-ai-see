@@ -69,6 +69,28 @@ export function useDrop(
 ) {
   useEffect(() => {
     if (bridge === null) return
+    let dragDepth = 0
+    let highlighted: HTMLElement | null = null
+    const clearDrag = () => {
+      dragDepth = 0
+      highlighted?.removeAttribute('data-drag-over')
+      highlighted = null
+    }
+    const highlight = () => {
+      const card = document.querySelector<HTMLElement>('[data-composer-card]')
+      if (highlighted !== card) highlighted?.removeAttribute('data-drag-over')
+      highlighted = card
+      card?.setAttribute('data-drag-over', '')
+    }
+    const enter = (event: DragEvent) => {
+      if (!accepts(event.dataTransfer)) return
+      dragDepth++
+      highlight()
+    }
+    const leave = () => {
+      dragDepth = Math.max(0, dragDepth - 1)
+      if (dragDepth === 0) clearDrag()
+    }
     const target = (x: number, y: number) => {
       const element = document.elementFromPoint(x, y)
       const row = element?.closest<HTMLElement>('[data-session-id]')
@@ -79,8 +101,10 @@ export function useDrop(
       if (!accepts(event.dataTransfer)) return
       event.preventDefault()
       event.dataTransfer!.dropEffect = 'copy'
+      highlight()
     }
     const drop = (event: DragEvent) => {
+      clearDrag()
       const data = event.dataTransfer
       if (!accepts(data)) return
       // Also keeps a textarea from taking the text and the page from navigating.
@@ -91,9 +115,14 @@ export function useDrop(
         addAttachments(files)
       })
     }
+    window.addEventListener('dragenter', enter, true)
+    window.addEventListener('dragleave', leave, true)
+    window.addEventListener('dragend', clearDrag, true)
+    window.addEventListener('blur', clearDrag)
     window.addEventListener('dragover', over, true)
     window.addEventListener('drop', drop, true)
     const off = bridge.on('urlsDropped', (urls, x, y) => {
+      clearDrag()
       target(x, y)
       const files: Attachment[] = []
       const texts: string[] = []
@@ -114,6 +143,11 @@ export function useDrop(
       addAttachments(files)
     })
     return () => {
+      clearDrag()
+      window.removeEventListener('dragenter', enter, true)
+      window.removeEventListener('dragleave', leave, true)
+      window.removeEventListener('dragend', clearDrag, true)
+      window.removeEventListener('blur', clearDrag)
       window.removeEventListener('dragover', over, true)
       window.removeEventListener('drop', drop, true)
       off()

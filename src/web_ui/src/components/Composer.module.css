@@ -98,3 +98,19 @@
   from { opacity: 0; transform: translateY(6px) scale(0.96); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
+
+.card.card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px dashed var(--gxde-row-selected-accent);
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--gxde-row-selected-accent) 6%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+.card.card[data-drag-over]::after { opacity: 1; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .card.card::after { transition: opacity 160ms ease-out; }
+}
