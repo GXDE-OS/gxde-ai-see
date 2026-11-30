@@ -183,6 +183,8 @@ interface RawBridge extends RawSignals {
   saveConversations: QtMethod<[store: ConversationStore], boolean>
   listAccounts: QtMethod<[callId: number]>
   currentAccount: QtMethod<[callId: number]>
+  listSearchKeys: QtMethod<[callId: number]>
+  updateSearchKey: QtMethod<[callId: number, provider: string, key: string]>
   saveAccount: QtMethod<[callId: number, account: object, apiKey: string]>
   deleteAccount: QtMethod<[callId: number, id: string]>
   activateAccount: QtMethod<[callId: number, id: string, model: string]>
@@ -314,6 +316,14 @@ export class Bridge {
   }
 
   /** An empty apiKey keeps the stored key of an existing account. */
+  listSearchKeys(): Promise<{ providers: { id: string; saved: boolean }[] }> {
+    return this.request(id => this.raw.listSearchKeys(id)) as Promise<{ providers: { id: string; saved: boolean }[] }>
+  }
+
+  updateSearchKey(provider: string, key: string): Promise<unknown> {
+    return this.request(id => this.raw.updateSearchKey(id, provider, key))
+  }
+
   saveAccount(account: object, apiKey = ''): Promise<unknown> {
     return this.request((id) => this.raw.saveAccount(id, account, apiKey))
   }

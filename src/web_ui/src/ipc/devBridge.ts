@@ -70,6 +70,7 @@ export function installDevBridge() {
 
   let mode = 'default'
   let turn: { id: string; cancelled: boolean } | null = null
+  const searchKeys = new Set<string>()
   const answers = new Map<string, (optionId: string) => void>()
   const asks: [string, string[]][] = []
   let ready = false
@@ -187,6 +188,14 @@ export function installDevBridge() {
         return { account: state.accounts.find(account => account.id === state.activeAccountId) ?? null }
       })
     },
+    listSearchKeys: (id: number) => reply(id, () => ({
+      providers: ['gemini', 'dashscope', 'deepseek', 'exa', 'perplexity'].map(id => ({ id, saved: searchKeys.has(id) })),
+    })),
+    updateSearchKey: (id: number, provider: string, key: string) => reply(id, () => {
+      if (key) searchKeys.add(provider)
+      else searchKeys.delete(provider)
+      return { saved: searchKeys.has(provider) }
+    }),
     saveAccount: (callId: number, account: Record<string, unknown>) => {
       reply(callId, () => {
         const state = accounts()

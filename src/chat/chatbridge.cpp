@@ -249,6 +249,19 @@ void ChatBridge::currentAccount(int callId)
     AiCore::instance()->currentAccount(replyTo(callId));
 }
 
+void ChatBridge::listSearchKeys(int callId)
+{
+    AiCore::instance()->call(QStringLiteral("gxde-ai-core/search/keys/list"), {}, replyTo(callId));
+}
+
+void ChatBridge::updateSearchKey(int callId, const QString &provider, const QString &key)
+{
+    AiCore::instance()->call(QStringLiteral("gxde-ai-core/search/keys/update"),
+        { { QStringLiteral("provider"), provider },
+          { QStringLiteral("key"), key.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(key) } },
+        replyTo(callId));
+}
+
 void ChatBridge::saveAccount(int callId, const QJsonObject &account, const QString &apiKey)
 {
     AiCore::instance()->saveAccount(account, apiKey, replyTo(callId));

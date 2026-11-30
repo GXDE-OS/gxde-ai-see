@@ -370,6 +370,56 @@ function Accounts({ bridge, source }: { bridge: Bridge; source: AccountsSource }
   )
 }
 
+const searchProviderNames: Record<string, string> = {
+  gemini: 'Google（Gemini）', dashscope: '千问（DashScope）',
+  deepseek: 'DeepSeek', exa: 'Exa', perplexity: 'Perplexity',
+}
+
+function SearchKeys({ bridge }: { bridge: Bridge }) {
+  const [providers, setProviders] = useState<{ id: string; saved: boolean }[]>([])
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState(false)
+  const [status, setStatus] = useState('正在读取搜索密钥状态…')
+  useEffect(() => {
+    let active = true
+    void bridge.listSearchKeys().then(({ providers }) => {
+      if (active) { setProviders(providers); setStatus('') }
+    }, error => { if (active) setStatus(messageOf(error)) })
+    return () => { active = false }
+  }, [bridge])
+  const update = async (id: string, value: string) => {
+    setBusy(true)
+    try {
+      await bridge.updateSearchKey(id, value)
+      setProviders(previous => previous.map(provider => provider.id === id ? { id, saved: !!value } : provider))
+      setDrafts(previous => ({ ...previous, [id]: '' }))
+      setStatus(`${searchProviderNames[id] ?? id} 密钥已${value ? '保存' : '清除'}`)
+    } catch (error) {
+      setStatus(messageOf(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return <section className={css.section}>
+    <h3 className={css.heading}>联网搜索 API Key</h3>
+    {providers.map(({ id, saved }) => (
+      <Field key={id} label={searchProviderNames[id] ?? id}>
+        {inputId => <div className={css.inline}>
+          <input id={inputId} type="password" autoComplete="new-password" spellCheck={false}
+            placeholder={saved ? '已保存，输入新密钥可替换' : '输入 API Key'}
+            value={drafts[id] ?? ''} disabled={busy}
+            onChange={event => setDrafts({ ...drafts, [id]: event.target.value })} />
+          <Button variant="outline" disabled={busy || !drafts[id]?.trim()}
+            onClick={() => void update(id, drafts[id]!.trim())}>保存密钥</Button>
+          <Button variant="outline" disabled={busy || !saved}
+            onClick={() => void update(id, '')}>清除</Button>
+        </div>}
+      </Field>
+    ))}
+    {status && <p role="status" className={css.hint}>{status}</p>}
+  </section>
+}
+
 export function SettingsDialog({ bridge, accounts, onClose }: { bridge: Bridge; accounts: AccountsSource; onClose: () => void }) {
   const [mcpServers, setMcpServers] = useState<string | null>(null)
   const [systemPrompt, setSystemPrompt] = useState('')
@@ -405,6 +455,7 @@ export function SettingsDialog({ bridge, accounts, onClose }: { bridge: Bridge; 
       )}
     >
       <Accounts bridge={bridge} source={accounts} />
+      <SearchKeys bridge={bridge} />
       <section className={css.section}>
         <h3 className={css.heading}>{t.portalSection}</h3>
         <label className={css.checkRow}>
