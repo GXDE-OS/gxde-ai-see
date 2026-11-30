@@ -215,7 +215,12 @@ export function useChat(bridge: Bridge | null): Chat {
         dispatch({ type: 'stream', id, time: now(), update: (reply, time) => appendText(reply, text, time) })
       }),
       bridge.on('contextUsage', (id, used, size, cost) => {
-        dispatch({ type: 'stream', id, time: now(), update: reply => ({ ...reply, contextUsage: { used, size, cost } }) })
+        dispatch({ type: 'stream', id, time: now(), update: reply => {
+          const reportedCost = cost && Number.isFinite(cost.amount) && cost.amount >= 0 && /^[A-Z]{3}$/.test(cost.currency)
+            ? cost : reply.contextUsage?.cost
+          const context = used >= 0 && size > 0 ? { used, size } : reply.contextUsage ?? { used: 0, size: 0 }
+          return { ...reply, contextUsage: { ...context, cost: reportedCost } }
+        } })
       }),
       bridge.on('thought', (id, text) => {
         dispatch({ type: 'stream', id, time: now(), update: (reply, time) => appendReasoning(reply, text, time) })

@@ -100,14 +100,17 @@ export function ConversationPanel({
   const usage = conversation?.messages.findLast(message => (message.contextUsage?.size ?? 0) > 0)?.contextUsage
   const percent = usage ? Math.min(100, Math.max(0, usage.used / usage.size * 100)) : 0
   const percentText = usage ? `${percent.toLocaleString(undefined, { maximumFractionDigits: 1 })}%` : '—%'
-  const cost = usage?.cost
+  const cost = conversation?.messages.findLast(message => {
+    const reported = message.contextUsage?.cost
+    return reported && Number.isFinite(reported.amount) && reported.amount >= 0 && /^[A-Z]{3}$/.test(reported.currency)
+  })?.contextUsage?.cost
   const costText = cost && Number.isFinite(cost.amount) && cost.amount >= 0 && /^[A-Z]{3}$/.test(cost.currency)
-    ? `${cost.scope === 'session' ? tr("会话累计") : tr("本次请求")} ${new Intl.NumberFormat(undefined, {
+    ? `${cost.scope === 'session' ? tr("会话累计") : tr("最近请求")} ${new Intl.NumberFormat(undefined, {
       style: 'currency', currency: cost.currency, currencyDisplay: 'code', maximumSignificantDigits: 8,
-    }).format(cost.amount)}` : ''
-  const usageLabel = usage
-    ? tr("上下文已用 %1（%2 / %3 tokens）", percentText, usage.used.toLocaleString(), usage.size.toLocaleString()) + (costText ? ` · ${costText}` : '')
-    : tr("上下文用量尚未上报")
+    }).format(cost.amount)}` : conversation ? tr('费用未上报') : ''
+  const usageLabel = (usage
+    ? tr("上下文已用 %1（%2 / %3 tokens）", percentText, usage.used.toLocaleString(), usage.size.toLocaleString())
+    : tr("上下文用量尚未上报")) + (costText ? ` · ${costText}` : '')
 
   return (
     <div className={cr.root} data-phase={phase}>

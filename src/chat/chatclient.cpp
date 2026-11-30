@@ -477,18 +477,17 @@ void ChatClient::handleUpdate(const QString &sessionId, const QJsonObject &updat
     if (kind == QStringLiteral("usage_update")) {
         const qint64 used = update.value(QStringLiteral("used")).toInteger(-1);
         const qint64 size = update.value(QStringLiteral("size")).toInteger(-1);
-        if (used >= 0 && size > 0) {
-            QJsonObject cost = update.value(QStringLiteral("cost")).toObject();
-            if (!cost.isEmpty()) {
-                cost.insert(QStringLiteral("scope"), QStringLiteral("session"));
-            } else {
-                cost = update.value(QStringLiteral("_meta")).toObject()
-                           .value(QStringLiteral("gxde-ai-core/requestCost")).toObject();
-                if (!cost.isEmpty())
-                    cost.insert(QStringLiteral("scope"), QStringLiteral("request"));
-            }
-            Q_EMIT contextUsage(used, size, cost);
+        QJsonObject cost = update.value(QStringLiteral("cost")).toObject();
+        if (!cost.isEmpty()) {
+            cost.insert(QStringLiteral("scope"), QStringLiteral("session"));
+        } else {
+            cost = update.value(QStringLiteral("_meta")).toObject()
+                       .value(QStringLiteral("gxde-ai-core/requestCost")).toObject();
+            if (!cost.isEmpty())
+                cost.insert(QStringLiteral("scope"), QStringLiteral("request"));
         }
+        if ((used >= 0 && size > 0) || !cost.isEmpty())
+            Q_EMIT contextUsage(used, size, cost);
     } else if (kind == QStringLiteral("agent_message_chunk")) {
         const QJsonObject content = update.value(QStringLiteral("content")).toObject();
         if (content.value(QStringLiteral("type")).toString() == QStringLiteral("text")) {
