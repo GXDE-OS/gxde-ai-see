@@ -116,7 +116,6 @@ export function ConversationPanel({
       >
         <div className={cr.headerLeading} />
         <div className={cr.titleRow}>
-          {workspace && <span className={local.workspace} title={workspace}>{workspace}</span>}
           {!hero && (
             <div key={conversation.id} className={clsx(cr.titleCluster, local.pageEnter)}>
               <nav className={cr.crumbs}>

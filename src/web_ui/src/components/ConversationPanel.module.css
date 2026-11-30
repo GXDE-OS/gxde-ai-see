@@ -53,11 +53,4 @@
   }
 }
 
-.workspace {
-  max-width: 40%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--dsw-alias-label-secondary);
-}
 .codeTitle { text-align: center; overflow-wrap: anywhere; }
