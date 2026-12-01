@@ -263,6 +263,13 @@ void ChatBridge::listAccounts(int callId)
     AiCore::instance()->listAccounts(replyTo(callId));
 }
 
+void ChatBridge::accountBilling(int callId, const QString &accountId)
+{
+    QJsonObject params;
+    if (!accountId.isEmpty()) params.insert(QStringLiteral("accountId"), accountId);
+    AiCore::instance()->call(QStringLiteral("gxde-ai-core/auth/providers/billing"), params, replyTo(callId));
+}
+
 void ChatBridge::currentAccount(int callId)
 {
     AiCore::instance()->currentAccount(replyTo(callId));

@@ -9,7 +9,7 @@ import { ModelSelect, ModeSelect } from './components/ComposerTools'
 import { ConversationPanel } from './components/ConversationPanel'
 import { SettingsDialog } from './components/SettingsDialog'
 import { Sidebar } from './components/Sidebar'
-import type { Attachment } from './ipc/bridge'
+import type { Attachment, AccountBilling } from './ipc/bridge'
 import { useBridge } from './ipc/useBridge'
 import frame from './vendor/dsh/layout/AppFrame.module.css'
 import local from './App.module.css'
@@ -57,6 +57,19 @@ export function App() {
   }, [code])
 
   const accounts = useAccounts(bridge)
+  const accountId = chat.provider?.accountId || accounts.list?.activeAccountId || ''
+  const [accountBilling, setAccountBilling] = useState<AccountBilling | undefined>()
+  const billedRequests = chat.current?.billingRequests?.length ?? 0
+  useEffect(() => {
+    if (!bridge || !accountId) return
+    let alive = true
+    void bridge.accountBilling(accountId).then(value => {
+      if (alive) setAccountBilling(value)
+    }, () => {
+      if (alive) setAccountBilling(undefined)
+    })
+    return () => { alive = false }
+  }, [bridge, accountId, billedRequests])
   const modes = useModes(bridge)
   const [draft, setDraft] = useState('')
   const [attachments, setAttachments] = useState<Attachment[]>([])
@@ -224,6 +237,7 @@ export function App() {
       </div>
       <div className={clsx(frame.centerCol, local.centerCol)}>
         <ConversationPanel
+          accountBilling={accountBilling?.accountId === accountId ? accountBilling : undefined}
           workspaceName={chat.workspace === null ? null : chat.workspaces.find(folder => folder.path === chat.workspace)?.name ?? tr('无工作区')}
           conversation={chat.current}
           running={chat.running}

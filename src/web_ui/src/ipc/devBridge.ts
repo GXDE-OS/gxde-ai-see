@@ -182,6 +182,7 @@ export function installDevBridge() {
     listAccounts: (callId: number) => {
       reply(callId, () => ({ presets: PRESETS, ...accounts() }))
     },
+    accountBilling: (id: number, accountId: string) => reply(id, () => ({ accountId, status: 'unsupported', scope: 'account' })),
     currentAccount: (callId: number) => {
       reply(callId, () => {
         const state = accounts()

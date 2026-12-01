@@ -17,7 +17,10 @@ GX.GXAbstractDialog {
     readonly property var endpoints: typeof preset?.baseUrl === "string" ? [{url:preset.baseUrl}] : (preset?.baseUrl || [])
     readonly property var protocols: ["openai", "anthropic", "gemini"]
     readonly property var ids: Array.from(new Set(models.text.split(/[,，\n]/).map(s => s.trim()).filter(Boolean)))
-    readonly property var metadata: (original?.models || []).concat(preset?.models || [])
+    property var discoveredModels: []
+    readonly property var metadata: (original?.models || []).map(model =>
+        Object.assign({}, discoveredModels.find(entry => entry.id === model.id), model))
+        .concat(discoveredModels, preset?.models || [])
     property var windows: ({})
     property var prices: ({})
     property string defaultId: ""
@@ -27,6 +30,7 @@ GX.GXAbstractDialog {
     readonly property string target: ids.includes(editingWindow) ? editingWindow : defaultModel.currentText
 
     function choosePreset() {
+        discoveredModels = []
         windows = Object.create(null)
         prices = Object.create(null)
         protocol.currentIndex = Math.max(0, protocols.indexOf(preset.protocol || "openai"))
@@ -55,7 +59,10 @@ GX.GXAbstractDialog {
             const upstream = result?.models || result || []
             const names = Array.isArray(upstream) ? upstream.map(v => typeof v === "string" ? v : v?.id).filter(Boolean) : []
             problem = error || (!names.length ? qsTr("未取得模型列表") : "")
-            if (!problem) models.text = Array.from(new Set(names)).join(", ")
+            if (!problem) {
+                discoveredModels = upstream.filter(value => typeof value === "object")
+                models.text = Array.from(new Set(names)).join(", ")
+            }
         })
     }
     function save() {
@@ -136,6 +143,13 @@ GX.GXAbstractDialog {
         ColumnLayout {
             width: parent.width
             spacing: 10
+            GX.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+                text: String(editor.metadata.find(model => model.id === priceDialog.modelId)?.priceDescription || "")
+                visible: text.length > 0
+            }
             GX.Label {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap

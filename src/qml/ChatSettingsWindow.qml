@@ -22,6 +22,9 @@ GX.GXSettingsDialog {
     readonly property var active: accounts.find(a => a.id === activeId)
     readonly property var selected: accounts.find(a => a.id === selectedId) || active || accounts[0]
     property var keys: []
+    property string accountBillingText: ""
+    property bool queryingBilling: false
+    onSelectedChanged: accountBillingText = ""
     property string accountStatus: ""
     property string keyStatus: ""
     property string generalStatus: ""
@@ -142,6 +145,32 @@ GX.GXSettingsDialog {
                 model: root.active ? root.active.models.map(m => m.id) : []
                 currentIndex: model.indexOf(root.active?.model)
                 onActivated: index => root.changeAccount("activateAccount", [root.active.id, model[index]])
+            }
+            GX.Button {
+                text: qsTr("查询账号用量")
+                Layout.minimumHeight: root.controlHeight
+                enabled: !!root.selected && !root.queryingBilling
+                onClicked: {
+                    const id = root.selected.id
+                    root.queryingBilling = true
+                    root.request("accountBilling", [id], (result, error) => {
+                        root.queryingBilling = false
+                        if (root.selected?.id !== id) return
+                        const format = value => Number(value.amount).toLocaleString(Qt.locale(), 'f', 6) + " " + (value.unit || qsTr("上游单位"))
+                        root.accountBillingText = error || (result?.status === "available"
+                            ? [result.used ? qsTr("账号累计 %1").arg(format(result.used)) : "",
+                               result.remaining ? qsTr("账号余额 %1").arg(format(result.remaining)) : ""].filter(Boolean).join(" · ")
+                            : qsTr("端点未提供可用计费查询"))
+                    })
+                }
+            }
+            GX.Label {
+                Layout.fillWidth: true
+                Layout.bottomMargin: 16
+                text: root.accountBillingText
+                textFormat: Text.PlainText
+                visible: text.length > 0
+                wrapMode: Text.Wrap
             }
             GX.Label {
                 Layout.fillWidth: true; wrapMode: Text.Wrap

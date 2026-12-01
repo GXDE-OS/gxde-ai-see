@@ -18,6 +18,14 @@ export type ToolOutput =
   | { type: 'text'; text: string }
   | { type: 'diff'; path: string; lines: string[] }
 
+export interface AccountBilling {
+  accountId: string
+  status: 'available' | 'unsupported' | 'unavailable'
+  scope: 'apiKey' | 'account'
+  used?: { amount: number; unit: string }
+  remaining?: { amount: number; unit: string }
+}
+
 export interface BillingRequest {
   id: string
   model: string
@@ -204,6 +212,7 @@ interface RawBridge extends RawSignals {
   loadConversations: QtMethod<[], ConversationStore>
   saveConversations: QtMethod<[store: ConversationStore], boolean>
   listAccounts: QtMethod<[callId: number]>
+  accountBilling: QtMethod<[callId: number, accountId: string]>
   currentAccount: QtMethod<[callId: number]>
   listSearchKeys: QtMethod<[callId: number]>
   updateSearchKey: QtMethod<[callId: number, provider: string, key: string]>
@@ -343,6 +352,10 @@ export class Bridge {
 
   listAccounts(): Promise<unknown> {
     return this.request((id) => this.raw.listAccounts(id))
+  }
+
+  accountBilling(accountId: string): Promise<AccountBilling> {
+    return this.request(id => this.raw.accountBilling(id, accountId)) as Promise<AccountBilling>
   }
 
   currentAccount(): Promise<unknown> {

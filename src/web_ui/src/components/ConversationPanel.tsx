@@ -8,7 +8,7 @@ import type { ReactNode } from 'react'
 import clsx from 'clsx'
 import { t } from '../chat/strings'
 import type { Approval } from '../chat/useChat'
-import type { Conversation } from '../ipc/bridge'
+import type { Conversation, AccountBilling } from '../ipc/bridge'
 import cr from '../vendor/dsh/conversation/ConversationRoot.module.css'
 import { ApprovalCard } from './ApprovalCard'
 import { ChatView } from './ChatView'
@@ -60,6 +60,7 @@ function useScrolled(scroller: HTMLElement | null): boolean {
 }
 
 export interface ConversationPanelProps {
+  accountBilling?: AccountBilling
   workspaceName: string | null
   conversation: Conversation | undefined
   running: boolean
@@ -87,7 +88,7 @@ export interface ConversationPanelProps {
 }
 
 export function ConversationPanel({
-  workspaceName, conversation, running, busy, activityAt, approval, draft, onDraftChange, tools, notice, focusRequest, onAttach, attachments, onRemoveAttachment, onSend, onStop, onAnswer, onRetry, onEdit, onFork,
+  accountBilling, workspaceName, conversation, running, busy, activityAt, approval, draft, onDraftChange, tools, notice, focusRequest, onAttach, attachments, onRemoveAttachment, onSend, onStop, onAnswer, onRetry, onEdit, onFork,
 }: ConversationPanelProps) {
   const hero = conversation === undefined
   const phase = hero ? 'hero' : 'active'
@@ -120,15 +121,18 @@ export function ConversationPanel({
   const billingText = [...totals].map(([currency, amount]) => new Intl.NumberFormat(undefined, {
     style: 'currency', currency, currencyDisplay: 'code', maximumSignificantDigits: 8,
   }).format(amount)).join(' + ')
+  const upstreamAmount = accountBilling?.status === 'available' ? accountBilling.used : undefined
+  const accountCostText = upstreamAmount && Number.isFinite(upstreamAmount.amount)
+    ? `${tr("账号累计")} ${upstreamAmount.amount.toLocaleString(undefined, { maximumFractionDigits: 6 })} ${upstreamAmount.unit || tr("上游单位")}` : ''
   const costText = billingText
     ? `${estimated ? tr("估算累计") : tr("会话累计")} ${billingText}${unpriced ? ` · ${tr("部分费用")}` : ''}`
     : cost && Number.isFinite(cost.amount) && cost.amount >= 0 && /^[A-Z]{3}$/.test(cost.currency)
     ? `${cost.scope === 'session' ? tr("会话累计") : tr("最近请求")} ${new Intl.NumberFormat(undefined, {
       style: 'currency', currency: cost.currency, currencyDisplay: 'code', maximumSignificantDigits: 8,
-    }).format(cost.amount)}` : conversation ? tr('费用未上报') : ''
+    }).format(cost.amount)}` : accountCostText || (conversation ? tr('费用未上报') : '')
   const usageLabel = (usage
     ? tr("上下文已用 %1（%2 / %3 tokens）", percentText, usage.used.toLocaleString(), usage.size.toLocaleString())
-    : tr("上下文用量尚未上报")) + (costText ? ` · ${costText}` : '')
+    : tr("上下文用量尚未上报")) + (costText ? ` · ${costText}` : '') + (accountCostText && costText !== accountCostText ? ` · ${accountCostText}` : '')
 
   return (
     <div className={cr.root} data-phase={phase}>

@@ -55,6 +55,7 @@ public:
     Q_INVOKABLE bool saveConversations(const QJsonObject &store);
     Q_INVOKABLE void listAccounts(int callId);
     Q_INVOKABLE void currentAccount(int callId);
+    Q_INVOKABLE void accountBilling(int callId, const QString &accountId);
     Q_INVOKABLE void listSearchKeys(int callId);
     Q_INVOKABLE void updateSearchKey(int callId, const QString &provider, const QString &key);
     Q_INVOKABLE void saveAccount(int callId, const QJsonObject &account, const QString &apiKey);
