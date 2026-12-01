@@ -19,6 +19,7 @@ GX.GXAbstractDialog {
     readonly property var ids: Array.from(new Set(models.text.split(/[,，\n]/).map(s => s.trim()).filter(Boolean)))
     readonly property var metadata: (original?.models || []).concat(preset?.models || [])
     property var windows: ({})
+    property var prices: ({})
     property string defaultId: ""
     property string editingWindow: ""
     property string problem: ""
@@ -27,6 +28,7 @@ GX.GXAbstractDialog {
 
     function choosePreset() {
         windows = Object.create(null)
+        prices = Object.create(null)
         protocol.currentIndex = Math.max(0, protocols.indexOf(preset.protocol || "openai"))
         urlField.text = endpoints[0]?.url || ""
         if (!original || !nameField.text) nameField.text = preset.id === "custom" ? "" : preset.label
@@ -76,6 +78,10 @@ GX.GXAbstractDialog {
                 }
                 entry.contextWindowSize = Number(raw)
             }
+            if (Object.prototype.hasOwnProperty.call(prices, id)) {
+                if (prices[id] === null) delete entry.pricing
+                else entry.pricing = prices[id]
+            }
             entries.push(entry)
         }
         const account = {name:nameField.text.trim(), providerId:preset.id, protocol:protocol.currentText,
@@ -87,6 +93,89 @@ GX.GXAbstractDialog {
             if (activate && result?.account?.id) owner.changeAccount("activateAccount", [result.account.id, ""])
             editor.close()
         })
+    }
+
+    GX.GXDialog {
+        id: priceDialog
+        objectName: "modelPricingDialog"
+        property string modelId: ""
+        property var draft: ({})
+        readonly property bool valid: /^[A-Z]{3}$/.test(String(draft.currency || "").trim().toUpperCase())
+            && ["input", "output"].every(key => String(draft[key] || "").trim() !== "")
+            && ["input", "output", "cachedRead", "cachedWrite"].every(key =>
+                !String(draft[key] || "").trim() || (Number.isFinite(Number(draft[key])) && Number(draft[key]) >= 0))
+        transientParent: editor
+        frameWidth: Math.min(460, Screen.desktopAvailableWidth - 48)
+        title: qsTr("模型计费价格")
+        text: modelId
+        standardButtons: GX.Dialog.Cancel | GX.Dialog.Save
+        closeButtonVisible: true
+        function showFor(id) {
+            modelId = id
+            const price = Object.prototype.hasOwnProperty.call(editor.prices, id)
+                ? editor.prices[id] : editor.metadata.find(model => model.id === id)?.pricing
+            draft = {currency: price?.currency || "USD", input: String(price?.input ?? ""),
+                output: String(price?.output ?? ""), cachedRead: String(price?.cachedRead ?? ""),
+                cachedWrite: String(price?.cachedWrite ?? "")}
+            open()
+        }
+        onOpened: {
+            standardButton(GX.Dialog.Cancel).text = qsTr("取消")
+            standardButton(GX.Dialog.Save).text = qsTr("保存")
+            standardButton(GX.Dialog.Save).enabled = Qt.binding(() => priceDialog.valid)
+        }
+        onAccepted: {
+            const price = {currency: String(draft.currency).trim().toUpperCase(),
+                input: Number(draft.input), output: Number(draft.output)}
+            for (const key of ["cachedRead", "cachedWrite"])
+                if (String(draft[key]).trim()) price[key] = Number(draft[key])
+            const next = Object.assign(Object.create(null), editor.prices)
+            next[modelId] = price
+            editor.prices = next
+        }
+        ColumnLayout {
+            width: parent.width
+            spacing: 10
+            GX.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: qsTr("单价以每百万 tokens 计。缓存价格留空时使用输入单价；上游报告的费用优先。")
+            }
+            Repeater {
+                model: [
+                    {key:"currency", label:qsTr("币种（ISO 代码）")},
+                    {key:"input", label:qsTr("输入单价")},
+                    {key:"output", label:qsTr("输出单价")},
+                    {key:"cachedRead", label:qsTr("缓存读取单价")},
+                    {key:"cachedWrite", label:qsTr("缓存写入单价")}
+                ]
+                delegate: RowLayout {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    GX.Label { Layout.preferredWidth: 150; text: modelData.label; wrapMode: Text.Wrap }
+                    GX.TextField {
+                        Layout.fillWidth: true
+                        Layout.minimumHeight: 32
+                        text: priceDialog.draft[modelData.key] || ""
+                        inputMethodHints: modelData.key === "currency" ? Qt.ImhLatinOnly : Qt.ImhFormattedNumbersOnly
+                        onTextEdited: {
+                            const next = Object.assign({}, priceDialog.draft)
+                            next[modelData.key] = text
+                            priceDialog.draft = next
+                        }
+                    }
+                }
+            }
+            GX.Button {
+                text: qsTr("恢复自动计费")
+                onClicked: {
+                    const next = Object.assign(Object.create(null), editor.prices)
+                    next[priceDialog.modelId] = null
+                    editor.prices = next
+                    priceDialog.reject()
+                }
+            }
+        }
     }
 
     ColumnLayout {
@@ -167,6 +256,11 @@ GX.GXAbstractDialog {
                             editor.windows = next
                         }
                     }
+                }
+                GX.Button {
+                    text: qsTr("计费价格…")
+                    enabled: editor.ids.length > 0
+                    onClicked: priceDialog.showFor(editor.target)
                 }
             }
         }
