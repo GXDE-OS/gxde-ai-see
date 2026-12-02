@@ -78,6 +78,7 @@ signals:
     void settingFailed(const QString &error);
     void contextUsage(qint64 used, qint64 size, const QJsonObject &cost);
     void thought(const QString &text);
+    void streamState(const QString &id, const QString &phase);
     /**
      * A tool started, progressed or ended (\a status: pending, in_progress, completed, failed).
      * \a content is the ACP ToolCallContent array, or null when this update left it unchanged.

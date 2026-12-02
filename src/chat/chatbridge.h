@@ -101,6 +101,7 @@ signals:
     void finished(const QString &conversationId, const QString &stopReason);
     void failed(const QString &conversationId, const QString &error);
     void activity(const QString &conversationId);
+    void streamState(const QString &conversationId, const QString &id, const QString &phase);
 
     void accountsChanged();
     void askRequested(const QString &text, const QStringList &files);

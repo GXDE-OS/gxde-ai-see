@@ -46,6 +46,7 @@ struct Step
     ChatProvider provider = {};
     /* runs right after the turn was sent */
     std::function<void()> alongside = {};
+    bool expectInterrupted = false;
 };
 
 struct TitleCase
@@ -169,6 +170,24 @@ int main(int argc, char *argv[])
     QString thoughts;
     QVector<Step> steps;
     int stepsUsers = -1;
+
+    steps.append(Step{
+        QStringLiteral("socket termination retries and replaces partial text"), QStringLiteral("socket"),
+        { user(QStringLiteral("socket retry")) }, QStringLiteral("default"), false,
+        [](const QString &text, int) -> QString {
+            return text == QStringLiteral("recovered attempts=2") ? QString() : text;
+        } });
+    steps.append(Step{
+        QStringLiteral("exhausted stream retries preserve the session"), QStringLiteral("interrupted"),
+        { user(QStringLiteral("interrupt after tool")) }, QStringLiteral("yolo"), false,
+        [](const QString &, int) -> QString { return {}; }, {}, {}, true });
+    steps.append(Step{
+        QStringLiteral("continue retains completed tool context after interruption"), QStringLiteral("interrupted"),
+        { user(QStringLiteral("interrupt after tool")), assistant(QStringLiteral("incomplete")),
+          user(QStringLiteral("resume interrupted")) }, QStringLiteral("yolo"), false,
+        [](const QString &text, int) -> QString {
+            return text == QStringLiteral("retained tools=1") ? QString() : text;
+        } });
 
     steps.append(Step{
         QStringLiteral("ask_user receives indexed answers"), QStringLiteral("questions"),
@@ -406,6 +425,15 @@ int main(int argc, char *argv[])
     int permissions = 0;
     std::function<void()> next;
 
+    QString streamId, checkpointText;
+    QObject::connect(&client, &ChatClient::streamState, [&](const QString &id, const QString &phase) {
+        if (phase == QStringLiteral("start")) {
+            streamId = id;
+            checkpointText = text;
+        } else if (phase == QStringLiteral("retry") && id == streamId) {
+            text = checkpointText;
+        }
+    });
     QObject::connect(&client, &ChatClient::delta, [&](const QString &chunk) { text += chunk; });
     QObject::connect(&client, &ChatClient::thought,
                      [&](const QString &chunk) { thoughts += chunk; });
@@ -457,7 +485,7 @@ int main(int argc, char *argv[])
                      });
     QObject::connect(&client, &ChatClient::finished, [&](const QString &stopReason) {
         const Step &step = steps.at(current);
-        if (step.cancelOnPermission) {
+        if (step.cancelOnPermission || step.expectInterrupted) {
             finish(false, step.name + QStringLiteral(": turn finished (%1)").arg(stopReason));
             next();
             return;
@@ -468,7 +496,10 @@ int main(int argc, char *argv[])
         next();
     });
     QObject::connect(&client, &ChatClient::failed, [&](const QString &error) {
-        finish(false, steps.at(current).name + QStringLiteral(": failed: ") + error);
+        const Step &step = steps.at(current);
+        const bool expected = step.expectInterrupted && error == AiCore::friendlyError(
+            QStringLiteral("Provider stream ended before a completion marker. Please retry."));
+        finish(expected, step.name + (expected ? QString() : QStringLiteral(": failed: ") + error));
         next();
     });
 

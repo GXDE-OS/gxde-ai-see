@@ -327,6 +327,10 @@ QString AiCore::friendlyError(const QString &error)
     if (error.contains(QStringLiteral("HTTP 401"))) {
         return tr("API Key 无效或已过期，请在「设置」里检查当前账号。");
     }
+    if (error.trimmed() == QStringLiteral("terminated") ||
+        error.contains(QStringLiteral("Provider stream ended before a completion marker"))) {
+        return tr("模型流式连接意外中断。可检查网络后发送“继续”恢复任务。");
+    }
     return error;
 }
 

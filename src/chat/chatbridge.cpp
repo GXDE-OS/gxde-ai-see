@@ -80,6 +80,9 @@ ChatBridge::ChatBridge(QObject *parent)
     connect(m_client, &ChatClient::contextUsage, this, [this](qint64 used, qint64 size, const QJsonObject &cost) {
         Q_EMIT contextUsage(m_turnConversation, used, size, cost);
     });
+    connect(m_client, &ChatClient::streamState, this, [this](const QString &id, const QString &phase) {
+        Q_EMIT streamState(m_turnConversation, id, phase);
+    });
     connect(m_client, &ChatClient::thought, this, [this](const QString &text) {
         Q_EMIT thought(m_turnConversation, text);
     });

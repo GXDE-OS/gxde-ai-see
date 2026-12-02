@@ -155,6 +155,7 @@ export interface BridgeEvents {
   busyChanged: []
   modeChanged: []
   settingFailed: [error: string]
+  streamState: [conversationId: string, streamId: string, phase: 'start' | 'retry']
   delta: [conversationId: string, text: string]
   contextUsage: [conversationId: string, used: number, size: number, cost?: UsageCost]
   thought: [conversationId: string, text: string]
@@ -276,6 +277,7 @@ export class Bridge {
     callback: (...args: BridgeEvents[K]) => void,
   ): () => void {
     const signal = this.raw[event] as QtSignal<BridgeEvents[K]>
+    if (!signal) return () => {}
     signal.connect(callback)
     return () => signal.disconnect(callback)
   }

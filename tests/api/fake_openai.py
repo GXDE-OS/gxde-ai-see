@@ -6,6 +6,9 @@
 GXDE AI Core talks to it like to a real provider.  The answer depends on the
 last message:
 
+* "socket retry"           -> terminate SSE once, then recover
+* "interrupt after tool"   -> complete a tool, then repeatedly truncate SSE
+* "resume interrupted"     -> report retained tool history
 * a request for a title    -> a decorated title naming the model, or a tool call
   when the conversation says "use a tool"
 * a tool result            -> "完成：<tool output>"
@@ -18,6 +21,7 @@ last message:
 """
 
 import json
+import socket
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 
@@ -39,6 +43,9 @@ def tool_call(name, arguments):
     }]}, "tool_calls")
 
 
+stream_attempts = {}
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         length = int(self.headers.get("Content-Length", 0))
@@ -52,7 +59,35 @@ class Handler(BaseHTTPRequestHandler):
         # message: only the final line is what the user just asked
         asked = last_text.strip().splitlines()[-1] if last_text.strip() else ""
 
-        if "简短的标题" in last_text:
+        # Simulate a real Undici socket termination after one valid SSE chunk.
+        if asked == "socket retry":
+            attempt = stream_attempts.get(asked, 0) + 1
+            stream_attempts[asked] = attempt
+            if attempt == 1:
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Content-Length", "999999")
+                self.end_headers()
+                self.wfile.write(("data: " + json.dumps(chunk({"content": "DISCARD"})) + "\n\n").encode())
+                self.wfile.flush()
+                self.connection.shutdown(socket.SHUT_RDWR)
+                self.close_connection = True
+                return
+            chunks = [chunk({"content": "recovered attempts=%d" % attempt}, "stop")]
+        elif asked == "resume interrupted":
+            results = [m for m in messages if m.get("role") == "tool"]
+            chunks = [chunk({"content": "retained tools=%d" % len(results)}, "stop")]
+        elif asked == "interrupt after tool":
+            chunks = [tool_call("run_shell_command", {"command": "echo retained-tool-context"})]
+        elif last.get("role") == "tool" and any(text_of(m).strip().endswith("interrupt after tool") for m in users):
+            # Valid SSE followed by EOF without a completion marker, on every retry.
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            self.wfile.write(("data: " + json.dumps(chunk({"content": "incomplete"})) + "\n\n").encode())
+            self.wfile.flush()
+            return
+        elif "简短的标题" in last_text:
             if "use a tool" in last_text:
                 chunks = [tool_call("run_shell_command",
                                     {"command": "touch touched_by_title",

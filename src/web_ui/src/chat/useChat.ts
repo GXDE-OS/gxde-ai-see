@@ -23,6 +23,7 @@ function folderName(path: string) {
 }
 
 interface State {
+  checkpoint: { conversationId: string; streamId: string; reply: ChatMessage } | null
   workspace: string | null
   workspaces: Workspace[]
   loaded: boolean
@@ -39,6 +40,7 @@ interface State {
 }
 
 type Action =
+  | { type: 'streamState'; id: string; streamId: string; phase: 'start' | 'retry'; time: number }
   | { type: 'load'; store: ConversationStore }
   | { type: 'billing'; id: string; request: BillingRequest }
   | { type: 'open'; id: string | null }
@@ -70,6 +72,16 @@ function updateReply(state: State, id: string, update: (reply: ChatMessage) => C
 
 function reduce(state: State, action: Action): State {
   switch (action.type) {
+    case 'streamState': {
+      if (state.running !== action.id) return state
+      if (action.phase === 'start') {
+        const reply = state.conversations.find(conversation => conversation.id === action.id)?.messages.at(-1)
+        return reply?.role === 'assistant' ? { ...state, checkpoint: { conversationId: action.id, streamId: action.streamId, reply } } : state
+      }
+      const checkpoint = state.checkpoint
+      if (!checkpoint || checkpoint.conversationId !== action.id || checkpoint.streamId !== action.streamId) return state
+      return { ...state, activityAt: action.time, conversations: updateReply(state, action.id, () => checkpoint.reply) }
+    }
     case 'load': {
       const folders = action.store.workspaces ?? []
       const code = folders.flatMap(folder => folder.sessions.map(session => ({ ...session, workspace: folder.path })))
@@ -175,6 +187,7 @@ function reduce(state: State, action: Action): State {
         ...state,
         conversations: conversations.sort(byRecent),
         running: state.running === action.id ? null : state.running,
+        checkpoint: state.checkpoint?.conversationId === action.id ? null : state.checkpoint,
         approvals: state.approvals.filter(approval => approval.conversationId !== action.id),
         revision: state.revision + 1,
       }
@@ -183,7 +196,7 @@ function reduce(state: State, action: Action): State {
 }
 
 const INITIAL: State = {
-  workspace: null, workspaces: [], loaded: false, conversations: [], currentId: null, running: null, activityAt: 0, approvals: [], draftProvider: undefined, revision: 0,
+  checkpoint: null, workspace: null, workspaces: [], loaded: false, conversations: [], currentId: null, running: null, activityAt: 0, approvals: [], draftProvider: undefined, revision: 0,
 }
 
 export interface Chat {
@@ -226,6 +239,9 @@ export function useChat(bridge: Bridge | null): Chat {
     let alive = true
     const now = Date.now
     const unsubscribe = [
+      bridge.on('streamState', (id, streamId, phase) => {
+        dispatch({ type: 'streamState', id, streamId, phase, time: now() })
+      }),
       bridge.on('delta', (id, text) => {
         dispatch({ type: 'stream', id, time: now(), update: (reply, time) => appendText(reply, text, time) })
       }),

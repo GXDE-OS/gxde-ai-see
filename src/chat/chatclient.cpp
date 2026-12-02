@@ -359,7 +359,15 @@ void ChatClient::prompt(const QString &conversationId, const QString &sessionId,
             dropPermissions();
             endTurn();
             if (!error.isEmpty()) {
-                m_sessions.remove(conversationId);
+                const bool interrupted = error.trimmed() == QStringLiteral("terminated") ||
+                    error.contains(QStringLiteral("Provider stream ended before a completion marker"));
+                auto it = m_sessions.find(conversationId);
+                if (interrupted && it != m_sessions.end() && it->id == sessionId) {
+                    // Keep completed tool rounds available when the user sends “continue”.
+                    it->synced = syncedAfter;
+                } else {
+                    m_sessions.remove(conversationId);
+                }
                 Q_EMIT failed(AiCore::friendlyError(error));
                 return;
             }
@@ -473,6 +481,13 @@ void ChatClient::handleUpdate(const QString &sessionId, const QJsonObject &updat
     const QString kind = update.value(QStringLiteral("sessionUpdate")).toString();
     if (kind != QStringLiteral("available_commands_update")) {
         Q_EMIT activity();
+    }
+    const QJsonObject stream = update.value(QStringLiteral("_meta")).toObject()
+                                   .value(QStringLiteral("gxde-ai-core/stream")).toObject();
+    const QString phase = stream.value(QStringLiteral("phase")).toString();
+    const QString streamId = stream.value(QStringLiteral("id")).toString();
+    if (!streamId.isEmpty() && (phase == QStringLiteral("start") || phase == QStringLiteral("retry"))) {
+        Q_EMIT streamState(streamId, phase);
     }
     if (kind == QStringLiteral("usage_update")) {
         const qint64 used = update.value(QStringLiteral("used")).toInteger(-1);
