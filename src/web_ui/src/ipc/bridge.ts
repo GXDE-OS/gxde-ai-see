@@ -31,7 +31,11 @@ export interface BillingRequest {
   model: string
   accountId?: string
   tokens: { input: number; output: number; cachedRead: number; cachedWrite: number }
-  charge?: { amount: number; currency: string; source: 'reported' | 'estimated' }
+  charge?: { amount: number; currency: string; source: 'reported' | 'estimated'; pricing?: {
+    currency: string; input: number; output: number; cachedRead?: number; cachedWrite?: number
+    origin: 'official' | 'cache' | 'builtin' | 'configured'
+    url?: string; retrievedAt?: string; asOf?: string; stale: boolean
+  } }
 }
 
 export interface UsageCost {

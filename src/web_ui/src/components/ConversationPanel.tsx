@@ -118,6 +118,19 @@ export function ConversationPanel({
     totals.set(charge.currency, (totals.get(charge.currency) ?? 0) + charge.amount)
     estimated ||= charge.source === 'estimated'
   }
+  const priceNotes = new Set<string>()
+  let stalePricing = false
+  for (const request of requests.values()) {
+    const rate = request.charge?.pricing
+    if (!rate || request.charge?.source !== 'estimated') continue
+    stalePricing ||= rate.stale
+    const source = rate.origin === 'configured' ? tr("自定义费率")
+      : rate.origin === 'builtin' ? tr("内置费率快照")
+      : rate.origin === 'cache' ? tr("缓存费率") : tr("官方费率")
+    const date = rate.retrievedAt ? new Date(rate.retrievedAt).toLocaleString() : rate.asOf
+    priceNotes.add(tr("费率来源：%1", source + (rate.url ? ` ${rate.url}` : ''))
+      + (date ? ` · ${tr("费率时间：%1", date)}` : ''))
+  }
   const billingText = [...totals].map(([currency, amount]) => new Intl.NumberFormat(undefined, {
     style: 'currency', currency, currencyDisplay: 'code', maximumSignificantDigits: 8,
   }).format(amount)).join(' + ')
@@ -125,14 +138,14 @@ export function ConversationPanel({
   const accountCostText = upstreamAmount && Number.isFinite(upstreamAmount.amount)
     ? `${tr("账号累计")} ${upstreamAmount.amount.toLocaleString(undefined, { maximumFractionDigits: 6 })} ${upstreamAmount.unit || tr("上游单位")}` : ''
   const costText = billingText
-    ? `${estimated ? tr("估算累计") : tr("会话累计")} ${billingText}${unpriced ? ` · ${tr("部分费用")}` : ''}`
+    ? `${estimated ? tr("估算累计") : tr("会话累计")} ${billingText}${unpriced ? ` · ${tr("部分费用")}` : ''}${stalePricing ? ` · ${tr("使用旧费率")}` : ''}`
     : cost && Number.isFinite(cost.amount) && cost.amount >= 0 && /^[A-Z]{3}$/.test(cost.currency)
     ? `${cost.scope === 'session' ? tr("会话累计") : tr("最近请求")} ${new Intl.NumberFormat(undefined, {
       style: 'currency', currency: cost.currency, currencyDisplay: 'code', maximumSignificantDigits: 8,
     }).format(cost.amount)}` : accountCostText || (conversation ? tr('费用未上报') : '')
   const usageLabel = (usage
     ? tr("上下文已用 %1（%2 / %3 tokens）", percentText, usage.used.toLocaleString(), usage.size.toLocaleString())
-    : tr("上下文用量尚未上报")) + (costText ? ` · ${costText}` : '') + (accountCostText && costText !== accountCostText ? ` · ${accountCostText}` : '')
+    : tr("上下文用量尚未上报")) + (costText ? ` · ${costText}` : '') + (accountCostText && costText !== accountCostText ? ` · ${accountCostText}` : '') + (priceNotes.size ? `\n${[...priceNotes].join('\n')}` : '')
 
   return (
     <div className={cr.root} data-phase={phase}>
