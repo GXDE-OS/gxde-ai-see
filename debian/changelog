@@ -1,3 +1,10 @@
+gxde-ai-see (1.0.5~beta1) unstable; urgency=medium
+
+  * 加入Code harness功能
+  * 新增Context Window与费率展示
+
+ -- CharOfString <root@charofstring.cc>  Tue, 01 Dec 2026 20:59:47 -0600
+
 gxde-ai-see (1.0.4~beta2) unstable; urgency=medium
 
   * 使用GXTK7重写前端
