@@ -3,8 +3,9 @@ import { tr } from '../chat/i18n'
  * Markup follows DeepSeek Harness ui-sidebar SidebarRoot and ui-workspace
  * session rows and rename dialog (MIT, see src/vendor/dsh/README.md).
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import clsx from 'clsx'
+import chevronIcon from '../assets/icons/chevron_down.svg'
 import chatIcon from '../assets/icons/chat.svg'
 import codeIcon from '../assets/icons/code_harness.svg'
 import newDialogueIcon from '../assets/icons/new_dialogue.svg'
@@ -357,6 +358,7 @@ function WorkspaceGroup({ path, name, active, onNew, onWorkspaceAction, ...list 
 }) {
   const [menu, setMenu] = useState<DOMRect | null>(null)
   const [expanded, setExpanded] = useState(true)
+  const sessionsId = useId()
   useEffect(() => { if (active) setExpanded(true) }, [active, list.currentId])
   return (
     <section className={local.folder}>
@@ -365,8 +367,9 @@ function WorkspaceGroup({ path, name, active, onNew, onWorkspaceAction, ...list 
         event.preventDefault()
         setMenu(new DOMRect(event.clientX, event.clientY, 0, 0))
       }}>
-        <button type="button" title={path || name} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          <span aria-hidden="true">{expanded ? '▾' : '▸'}</span> {name}
+        <button type="button" title={path || name} aria-expanded={expanded} aria-controls={sessionsId} onClick={() => setExpanded(value => !value)}>
+          <span className={local.folderChevron} data-expanded={expanded}><MaskIcon src={chevronIcon} size={16} /></span>
+          <span className={local.folderName}>{name}</span>
         </button>
         <button type="button" aria-label={tr("在 %1 新建会话", path || name)} title={tr("新建 Code 会话")} onClick={() => { setExpanded(true); onNew() }}>＋</button>
       </div>
@@ -374,7 +377,9 @@ function WorkspaceGroup({ path, name, active, onNew, onWorkspaceAction, ...list 
         <MenuItemButton icon={<IconEditOutlineRegular />} onSelect={() => { setMenu(null); onWorkspaceAction(false, path, name, list.sessions.length) }}>{tr("重命名工作区")}</MenuItemButton>
         <MenuItemButton danger icon={<IconTrashOutlineRegular />} onSelect={() => { setMenu(null); onWorkspaceAction(true, path, name, list.sessions.length) }}>{tr("删除工作区")}</MenuItemButton>
       </Menu>}
-      {expanded && list.sessions.length > 0 && <div className={local.nested}><SessionList {...list} /></div>}
+      <div id={sessionsId} className={local.folderSessions} data-expanded={expanded} inert={!expanded} aria-hidden={!expanded}>
+        <div className={local.nested}>{list.sessions.length > 0 && <SessionList {...list} />}</div>
+      </div>
     </section>
   )
 }
