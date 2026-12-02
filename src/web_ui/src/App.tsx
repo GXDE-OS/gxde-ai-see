@@ -63,12 +63,24 @@ export function App() {
   useEffect(() => {
     if (!bridge || !accountId) return
     let alive = true
-    void bridge.accountBilling(accountId).then(value => {
-      if (alive) setAccountBilling(value)
-    }, () => {
-      if (alive) setAccountBilling(undefined)
-    })
-    return () => { alive = false }
+    let pending = false
+    const refresh = () => {
+      if (pending) return
+      pending = true
+      void bridge.accountBilling(accountId).then(value => {
+        if (alive) setAccountBilling(value)
+      }, () => {
+        if (alive) setAccountBilling(undefined)
+      }).finally(() => { pending = false })
+    }
+    refresh()
+    const timer = window.setInterval(refresh, 60_000)
+    window.addEventListener('focus', refresh)
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+    }
   }, [bridge, accountId, billedRequests])
   const modes = useModes(bridge)
   const [draft, setDraft] = useState('')
