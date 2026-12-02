@@ -1,7 +1,14 @@
+gxde-ai-see (1.0.5~beta2) unstable; urgency=medium
+
+  * 修复UI缺失的问题
+  * 优化shell call样式，展示shell输入输出
+
+ -- CharOfString <root@charofstring.cc>  Wed, 02 Dec 2026 05:01:57 -0600
+
 gxde-ai-see (1.0.5~beta1) unstable; urgency=medium
 
   * 加入Code harness功能
-  * 新增Context Window与费率展示
+  * 新增Context Window展示
 
  -- CharOfString <root@charofstring.cc>  Tue, 01 Dec 2026 20:59:47 -0600
 
