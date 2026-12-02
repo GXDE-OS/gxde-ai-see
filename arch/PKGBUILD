@@ -31,7 +31,8 @@ makedepends=(
     'qt6-tools'
 )
 optdepends=('gxde-k9: startup and background keep-alive support'
-            'gxde-ai-core')
+            'gxde-ai-core'
+            'fcitx5-qt: Fcitx input in the chat editor on FlakeWM')
 provides=("gxde-ai-see-git=$pkgver")
 conflicts=('gxde-ai-see-git')
 replaces=('gxde-ai-see-git')

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <DApplication>
+#include <QByteArray>
 #include <QCommandLineOption>
 #include <QCommandLineParser>
 #include <QIcon>
@@ -36,6 +37,12 @@ protected:
 
 int main(int argc, char *argv[])
 {
+    if (qgetenv("DDE_CURRENT_COMPOSITOR") == "flakewm" &&
+        qEnvironmentVariableIsEmpty("QT_IM_MODULE") &&
+        qEnvironmentVariableIsEmpty("QT_IM_MODULES")) {
+        qputenv("QT_IM_MODULES", "fcitx;wayland");
+    }
+
     QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
     QtWebEngineQuick::initialize();
     Application app(argc, argv);
