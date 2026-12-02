@@ -101,55 +101,19 @@ export function ConversationPanel({
   const usage = conversation?.messages.findLast(message => (message.contextUsage?.size ?? 0) > 0)?.contextUsage
   const percent = usage ? Math.min(100, Math.max(0, usage.used / usage.size * 100)) : 0
   const percentText = usage ? `${percent.toLocaleString(undefined, { maximumFractionDigits: 1 })}%` : '—%'
-  const cost = conversation?.messages.findLast(message => {
-    const reported = message.contextUsage?.cost
-    return reported && Number.isFinite(reported.amount) && reported.amount >= 0 && /^[A-Z]{3}$/.test(reported.currency)
-  })?.contextUsage?.cost
-  const requests = new Map(conversation?.billingRequests?.map(request => [request.id, request] as const))
-  const totals = new Map<string, number>()
-  let estimated = false
-  let unpriced = conversation?.billingIncomplete ?? false
-  for (const request of requests.values()) {
-    const charge = request.charge
-    if (!charge || !Number.isFinite(charge.amount) || charge.amount < 0 || !/^[A-Z]{3}$/.test(charge.currency)) {
-      unpriced = true
-      continue
-    }
-    totals.set(charge.currency, (totals.get(charge.currency) ?? 0) + charge.amount)
-    estimated ||= charge.source === 'estimated'
-  }
-  const priceNotes = new Set<string>()
-  let stalePricing = false
-  for (const request of requests.values()) {
-    const rate = request.charge?.pricing
-    if (!rate || request.charge?.source !== 'estimated') continue
-    stalePricing ||= rate.stale
-    const source = rate.origin === 'configured' ? tr("自定义费率")
-      : rate.origin === 'builtin' ? tr("内置费率快照")
-      : rate.origin === 'cache' ? tr("缓存费率") : tr("官方费率")
-    const date = rate.retrievedAt ? new Date(rate.retrievedAt).toLocaleString() : rate.asOf
-    priceNotes.add(tr("费率来源：%1", source + (rate.url ? ` ${rate.url}` : ''))
-      + (date ? ` · ${tr("费率时间：%1", date)}` : ''))
-  }
-  const billingText = [...totals].map(([currency, amount]) => new Intl.NumberFormat(undefined, {
-    style: 'currency', currency, currencyDisplay: 'code', maximumSignificantDigits: 8,
-  }).format(amount)).join(' + ')
-  const upstreamAmount = accountBilling?.status === 'available' ? accountBilling.used : undefined
-  const accountCostText = upstreamAmount && Number.isFinite(upstreamAmount.amount)
-    ? `${tr("账号累计")} ${upstreamAmount.amount.toLocaleString(undefined, { maximumFractionDigits: 6 })} ${upstreamAmount.unit || tr("上游单位")}` : ''
-  const remaining = accountBilling?.status === 'available' ? accountBilling.remaining : undefined
-  const balanceText = remaining && Number.isFinite(remaining.amount)
-    ? tr("账号余额 %1", `${remaining.amount.toLocaleString(undefined, { maximumFractionDigits: 6 })} ${remaining.unit || tr("上游单位")}`) : ''
-  const costText = billingText
-    ? `${estimated ? tr("估算累计") : tr("会话累计")} ${billingText}${unpriced ? ` · ${tr("部分费用")}` : ''}${stalePricing ? ` · ${tr("使用旧费率")}` : ''}`
-    : cost && Number.isFinite(cost.amount) && cost.amount >= 0 && /^[A-Z]{3}$/.test(cost.currency)
-    ? `${cost.scope === 'session' ? tr("会话累计") : tr("最近请求")} ${new Intl.NumberFormat(undefined, {
-      style: 'currency', currency: cost.currency, currencyDisplay: 'code', maximumSignificantDigits: 8,
-    }).format(cost.amount)}` : accountCostText || (conversation ? tr('费用未上报') : '')
-  const moneyText = balanceText || costText
+  const officialBilling = accountBilling?.official === true && accountBilling.status === 'available' ? accountBilling : undefined
+  const format = (value: { amount: number; unit: string }) =>
+    `${value.amount.toLocaleString(undefined, { maximumFractionDigits: 6 })} ${value.unit || tr("上游单位")}`
+  const balance = officialBilling?.remaining
+  const balanceText = balance && Number.isFinite(balance.amount) ? tr("账号余额 %1", format(balance)) : ''
+  const used = officialBilling?.used
+  const accountCostText = used && Number.isFinite(used.amount) ? tr("账号累计 %1", format(used)) : ''
+  const quotaTexts = (officialBilling?.quotas ?? []).filter(quota => Number.isFinite(quota.usedPercent) && quota.usedPercent >= 0 && quota.usedPercent <= 100)
+    .map(quota => `${tr(quota.window === '5h' ? "5小时额度" : quota.window === 'week' ? "每周额度" : "每月额度")} · ${tr("套餐已用 %1%", quota.usedPercent.toLocaleString(undefined, { maximumFractionDigits: 1 }))}`)
+  const moneyText = balanceText || accountCostText || quotaTexts[0] || ''
   const usageLabel = (usage
     ? tr("上下文已用 %1（%2 / %3 tokens）", percentText, usage.used.toLocaleString(), usage.size.toLocaleString())
-    : tr("上下文用量尚未上报")) + (balanceText ? ` · ${balanceText}` : '') + (costText ? ` · ${costText}` : '') + (accountCostText && costText !== accountCostText ? ` · ${accountCostText}` : '') + (priceNotes.size ? `\n${[...priceNotes].join('\n')}` : '')
+    : tr("上下文用量尚未上报")) + [balanceText, accountCostText, ...quotaTexts].filter(Boolean).map(text => ` · ${text}`).join('')
 
   return (
     <div className={cr.root} data-phase={phase}>

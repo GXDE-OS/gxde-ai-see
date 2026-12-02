@@ -159,7 +159,8 @@ GX.GXSettingsDialog {
                         const format = value => Number(value.amount).toLocaleString(Qt.locale(), 'f', 6) + " " + (value.unit || qsTr("上游单位"))
                         root.accountBillingText = error || (result?.status === "available"
                             ? [result.used ? qsTr("账号累计 %1").arg(format(result.used)) : "",
-                               result.remaining ? qsTr("账号余额 %1").arg(format(result.remaining)) : ""].filter(Boolean).join(" · ")
+                               result.remaining ? qsTr("账号余额 %1").arg(format(result.remaining)) : "",
+                               ...(result.quotas || []).map(quota => (quota.window === "5h" ? qsTr("5小时额度") : quota.window === "week" ? qsTr("每周额度") : qsTr("每月额度")) + " · " + qsTr("套餐已用 %1%").arg(quota.usedPercent))].filter(Boolean).join(" · ")
                             : qsTr("端点未提供可用计费查询"))
                     })
                 }

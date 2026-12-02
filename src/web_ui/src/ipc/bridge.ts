@@ -18,7 +18,17 @@ export type ToolOutput =
   | { type: 'text'; text: string }
   | { type: 'diff'; path: string; lines: string[] }
 
+export interface ProviderBillingPolicy {
+  official: boolean
+  providerId?: string
+  query: 'balance' | 'quota' | 'balance-or-quota' | 'separate-credentials' | 'console' | 'unverified' | 'manual'
+  automatic: boolean
+}
+
 export interface AccountBilling {
+  official?: boolean
+  providerId?: string
+  quotas?: { id: string; usedPercent: number; window: '5h' | 'week' | 'month' }[]
   accountId: string
   status: 'available' | 'unsupported' | 'unavailable'
   scope: 'apiKey' | 'account'

@@ -59,9 +59,14 @@ export function App() {
   const accounts = useAccounts(bridge)
   const accountId = chat.provider?.accountId || accounts.list?.activeAccountId || ''
   const [accountBilling, setAccountBilling] = useState<AccountBilling | undefined>()
+  const automaticBilling = accounts.list?.billingPolicies?.[accountId]?.automatic === true
+    && accounts.list?.billingPolicies?.[accountId]?.official === true
   const billedRequests = chat.current?.billingRequests?.length ?? 0
   useEffect(() => {
-    if (!bridge || !accountId) return
+    if (!bridge || !accountId || !automaticBilling) {
+      setAccountBilling(undefined)
+      return
+    }
     let alive = true
     let pending = false
     const refresh = () => {
@@ -81,7 +86,7 @@ export function App() {
       window.clearInterval(timer)
       window.removeEventListener('focus', refresh)
     }
-  }, [bridge, accountId, billedRequests])
+  }, [bridge, accountId, billedRequests, automaticBilling])
   const modes = useModes(bridge)
   const [draft, setDraft] = useState('')
   const [attachments, setAttachments] = useState<Attachment[]>([])
@@ -249,7 +254,7 @@ export function App() {
       </div>
       <div className={clsx(frame.centerCol, local.centerCol)}>
         <ConversationPanel
-          accountBilling={accountBilling?.accountId === accountId ? accountBilling : undefined}
+          accountBilling={automaticBilling && accountBilling?.accountId === accountId ? accountBilling : undefined}
           workspaceName={chat.workspace === null ? null : chat.workspaces.find(folder => folder.path === chat.workspace)?.name ?? tr('无工作区')}
           conversation={chat.current}
           running={chat.running}

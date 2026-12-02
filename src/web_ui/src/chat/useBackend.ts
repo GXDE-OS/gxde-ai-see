@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { Bridge, ChatMode } from '../ipc/bridge'
+import type { Bridge, ChatMode, ProviderBillingPolicy } from '../ipc/bridge'
 
 /* AI Core's account JSON, as far as the UI reads and writes it. */
 
@@ -36,6 +36,7 @@ export interface Preset {
 }
 
 export interface AccountList {
+  billingPolicies?: Record<string, ProviderBillingPolicy>
   presets: Preset[]
   accounts: Account[]
   activeAccountId?: string
@@ -70,6 +71,7 @@ export function useAccounts(bridge: Bridge | null): Accounts {
       if (!alive) return
       const next = result as Partial<AccountList> | null
       setList({
+        billingPolicies: next?.billingPolicies ?? {},
         presets: next?.presets ?? [],
         accounts: next?.accounts ?? [],
         ...(next?.activeAccountId ? { activeAccountId: next.activeAccountId } : {}),
