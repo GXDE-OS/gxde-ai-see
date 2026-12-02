@@ -46,6 +46,7 @@ public:
                           const QString &providerAccountId, const QString &model, const QString &effort, const QString &workspace);
     Q_INVOKABLE void summarizeTitle(int callId, const QString &question, const QString &answer,
                                     const QString &providerAccountId, const QString &model);
+    Q_INVOKABLE void retry(const QString &conversationId, int messageCount);
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void forget(const QString &conversationId);
     Q_INVOKABLE void resetSessions();

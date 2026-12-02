@@ -155,6 +155,10 @@ export function installDevBridge() {
       const account = state.accounts.find(item => item.id === (accountId || state.activeAccountId))
       void run(id, history, `${String(account?.name ?? '?')} · ${model || String(account?.model ?? '?')}`)
     },
+    retry: (id: string, _messageCount: number) => {
+      emit('busyChanged')
+      void run(id, [], 'retry')
+    },
     summarizeTitle: (callId: number, question: string) => {
       reply(callId, () => `模拟标题：${question.slice(0, 10)}`)
     },

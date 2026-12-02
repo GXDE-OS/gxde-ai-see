@@ -309,7 +309,7 @@ export function ChatView({ messages, running, activityAt, waiting, scroller, onR
                   key={index}
                   message={message}
                   live={running && index === messages.length - 1}
-                  onRetry={onRetry && messages[index - 1]?.role === 'user' ? () => {
+                  onRetry={onRetry && messages[index - 1]?.role === 'user' && (message.error === undefined || index === messages.length - 1) ? () => {
                     onRetry(index)
                   } : undefined}
                   onFork={() => {

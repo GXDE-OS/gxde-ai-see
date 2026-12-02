@@ -80,7 +80,17 @@ class Handler(BaseHTTPRequestHandler):
         elif asked == "interrupt after tool":
             chunks = [tool_call("run_shell_command", {"command": "echo retained-tool-context"})]
         elif last.get("role") == "tool" and any(text_of(m).strip().endswith("interrupt after tool") for m in users):
-            # Valid SSE followed by EOF without a completion marker, on every retry.
+            # Exhaust automatic retries, then let a manual in-place retry succeed.
+            stream_attempts["interrupted"] = stream_attempts.get("interrupted", 0) + 1
+            if stream_attempts["interrupted"] > 4:
+                results = [m for m in messages if m.get("role") == "tool"]
+                data = chunk({"content": "recovered in place tools=%d users=%d" % (len(results), len(users))}, "stop")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.end_headers()
+                self.wfile.write(("data: " + json.dumps(data) + "\n\ndata: [DONE]\n\n").encode())
+                self.wfile.flush()
+                return
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
             self.end_headers()

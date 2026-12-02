@@ -35,7 +35,7 @@ struct ChatProvider
  * Every conversation gets its own AI Core session, which keeps the history,
  * compresses it and runs the tools.  The conversation list stays the source
  * of truth: when it no longer matches what the session saw (a message was
- * edited, an answer retried, the agent restarted …) the next turn starts a
+ * edited, a successful answer regenerated, the agent restarted …) the next turn starts a
  * fresh session and hands it the earlier messages as context.
  */
 class ChatClient : public QObject
@@ -58,6 +58,7 @@ public:
      */
     void send(const QString &conversationId, const QVector<ChatMessage> &history,
               const ChatProvider &provider, const QString &workspace = {});
+    void retry(const QString &conversationId, int messageCount);
     void cancel();
 
     /** Drop the session of a conversation that was deleted. */
@@ -118,7 +119,7 @@ private:
                      const ChatProvider &provider, const std::function<void()> &then);
     void syncEffort(const QString &conversationId);
     void prompt(const QString &conversationId, const QString &sessionId,
-                const QJsonArray &blocks, int syncedAfter);
+                const QJsonArray &blocks, int syncedAfter, bool retry = false);
     void endTurn();
     void dropPermissions();
     void handleUpdate(const QString &sessionId, const QJsonObject &update);

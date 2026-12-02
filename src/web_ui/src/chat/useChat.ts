@@ -53,6 +53,7 @@ type Action =
   | { type: 'title'; id: string; title?: string }
   | { type: 'remove'; ids: string[] }
   | { type: 'add'; conversation: Conversation }
+  | { type: 'resume'; id: string; time: number }
   | { type: 'start'; conversation: Conversation }
   | { type: 'stream'; id: string; time: number; update: (reply: ChatMessage, time: number) => ChatMessage }
   | { type: 'activity'; id: string; time: number }
@@ -72,6 +73,13 @@ function updateReply(state: State, id: string, update: (reply: ChatMessage) => C
 
 function reduce(state: State, action: Action): State {
   switch (action.type) {
+    case 'resume': {
+      const conversations = updateReply(state, action.id, reply => {
+        const { error: _error, stopReason: _stopReason, time: _time, ...content } = reply
+        return content
+      })
+      return { ...state, conversations, running: action.id, activityAt: action.time, checkpoint: null, revision: state.revision + 1 }
+    }
     case 'streamState': {
       if (state.running !== action.id) return state
       if (action.phase === 'start') {
@@ -181,8 +189,9 @@ function reduce(state: State, action: Action): State {
       // Time spent waiting on the user is not the model going quiet.
       return { ...state, approvals: state.approvals.filter(approval => approval.key !== action.key), activityAt: action.time }
     case 'end': {
+      const snapshot = action.error && state.checkpoint?.conversationId === action.id ? state.checkpoint.reply : undefined
       const conversations = updateReply(state, action.id, reply =>
-        closeReply(reply, action.time, action.stopReason, action.error)).map(conversation => conversation.id === action.id ? { ...conversation, updatedAt: action.time } : conversation)
+        closeReply(snapshot ?? reply, action.time, action.stopReason, action.error)).map(conversation => conversation.id === action.id ? { ...conversation, updatedAt: action.time } : conversation)
       return {
         ...state,
         conversations: conversations.sort(byRecent),
@@ -349,9 +358,15 @@ export function useChat(bridge: Bridge | null): Chat {
 
   const retry = useCallback((index: number) => {
     if (current === undefined || state.running !== null) return
+    if (index === current.messages.length - 1 && current.messages[index]?.error !== undefined) {
+      if (!bridge) return
+      dispatch({ type: 'resume', id: current.id, time: Date.now() })
+      bridge.retry(current.id, current.messages.length)
+      return
+    }
     const history = current.messages.slice(0, index)
     if (history.at(-1)?.role === 'user') start(current, history)
-  }, [current, start, state.running])
+  }, [bridge, current, start, state.running])
 
   const edit = useCallback((index: number, text: string) => {
     const content = text.trim()

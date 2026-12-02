@@ -47,6 +47,7 @@ struct Step
     /* runs right after the turn was sent */
     std::function<void()> alongside = {};
     bool expectInterrupted = false;
+    bool retry = false;
 };
 
 struct TitleCase
@@ -181,6 +182,13 @@ int main(int argc, char *argv[])
         QStringLiteral("exhausted stream retries preserve the session"), QStringLiteral("interrupted"),
         { user(QStringLiteral("interrupt after tool")) }, QStringLiteral("yolo"), false,
         [](const QString &, int) -> QString { return {}; }, {}, {}, true });
+    steps.append(Step{
+        QStringLiteral("manual retry resumes the failed request without replaying the user prompt"), QStringLiteral("interrupted"),
+        { user(QStringLiteral("interrupt after tool")), assistant(QStringLiteral("incomplete")) },
+        QStringLiteral("yolo"), false,
+        [](const QString &text, int) -> QString {
+            return text == QStringLiteral("recovered in place tools=1 users=1") ? QString() : text;
+        }, {}, {}, false, true });
     steps.append(Step{
         QStringLiteral("continue retains completed tool context after interruption"), QStringLiteral("interrupted"),
         { user(QStringLiteral("interrupt after tool")), assistant(QStringLiteral("incomplete")),
@@ -520,7 +528,8 @@ int main(int argc, char *argv[])
         if (provider.accountId == QStringLiteral("other")) {
             provider.accountId = otherId;
         }
-        client.send(step.conversation, step.history, provider);
+        if (step.retry) client.retry(step.conversation, step.history.size());
+        else client.send(step.conversation, step.history, provider);
         if (step.alongside) {
             step.alongside();
         }

@@ -145,6 +145,20 @@ void ChatClient::send(const QString &conversationId, const QVector<ChatMessage> 
     startTurn(conversationId, history, provider, workspace);
 }
 
+void ChatClient::retry(const QString &conversationId, int messageCount)
+{
+    if (busy()) return;
+    const auto it = m_sessions.constFind(conversationId);
+    if (it == m_sessions.constEnd() || it->synced != messageCount) {
+        Q_EMIT failed(tr("中断的会话已不可用，无法就地重试。"));
+        return;
+    }
+    m_turnConversation = conversationId;
+    m_turnEffort = it->provider.effort;
+    ++m_turnToken;
+    prompt(conversationId, it->id, {}, messageCount, true);
+}
+
 void ChatClient::startTurn(const QString &conversationId, const QVector<ChatMessage> &history,
                            const ChatProvider &provider, const QString &workspace)
 {
@@ -345,13 +359,14 @@ void ChatClient::syncEffort(const QString &conversationId)
 }
 
 void ChatClient::prompt(const QString &conversationId, const QString &sessionId,
-                        const QJsonArray &blocks, int syncedAfter)
+                        const QJsonArray &blocks, int syncedAfter, bool retry)
 {
     const int token = m_turnToken;
     m_turnSession = sessionId;
+    QJsonObject params{ { QStringLiteral("sessionId"), sessionId }, { QStringLiteral("prompt"), blocks } };
+    if (retry) params.insert(QStringLiteral("_meta"), QJsonObject{ { QStringLiteral("gxde-ai-core/retry"), true } });
     AiCore::instance()->call(
-        QStringLiteral("session/prompt"),
-        { { QStringLiteral("sessionId"), sessionId }, { QStringLiteral("prompt"), blocks } },
+        QStringLiteral("session/prompt"), params,
         [=, this](const QJsonValue &result, const QString &error) {
             if (token != m_turnToken) {
                 return;

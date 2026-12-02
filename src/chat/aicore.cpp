@@ -329,7 +329,7 @@ QString AiCore::friendlyError(const QString &error)
     }
     if (error.trimmed() == QStringLiteral("terminated") ||
         error.contains(QStringLiteral("Provider stream ended before a completion marker"))) {
-        return tr("模型流式连接意外中断。可检查网络后发送“继续”恢复任务。");
+        return tr("模型流式连接意外中断。请检查网络后点击重试，继续当前任务。");
     }
     return error;
 }

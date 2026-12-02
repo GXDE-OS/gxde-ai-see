@@ -204,6 +204,14 @@ void ChatBridge::send(const QString &conversationId, const QJsonArray &history,
     m_client->send(conversationId, messages, { providerAccountId, model, effort }, workspace);
 }
 
+void ChatBridge::retry(const QString &conversationId, int messageCount)
+{
+    if (busy()) return;
+    m_turnConversation = conversationId;
+    Q_EMIT busyChanged();
+    m_client->retry(conversationId, messageCount);
+}
+
 void ChatBridge::summarizeTitle(int callId, const QString &question, const QString &answer,
                                 const QString &providerAccountId, const QString &model)
 {

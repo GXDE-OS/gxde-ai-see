@@ -217,6 +217,7 @@ interface RawBridge extends RawSignals {
 
   ready: QtMethod<[]>
   modes: QtMethod<[], ChatMode[]>
+  retry: QtMethod<[conversationId: string, messageCount: number]>
   send: QtMethod<[conversationId: string, history: ChatMessage[], providerAccountId: string, model: string, effort: string, workspace: string]>
   summarizeTitle: QtMethod<[callId: number, question: string, answer: string, providerAccountId: string, model: string]>
   cancel: QtMethod<[]>
@@ -314,6 +315,10 @@ export class Bridge {
    * Answer the last message of history, which must be the user's.  Replies
    * stream in as delta / thought / toolCall and end with finished or failed.
    */
+  retry(conversationId: string, messageCount: number): void {
+    this.raw.retry(conversationId, messageCount)
+  }
+
   send(conversationId: string, history: ChatMessage[], provider?: Provider, workspace = ''): void {
     this.raw.send(conversationId, history, provider?.accountId ?? '', provider?.model ?? '', provider?.effort ?? '', workspace)
   }
