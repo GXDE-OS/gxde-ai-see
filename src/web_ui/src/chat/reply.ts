@@ -43,7 +43,7 @@ interface AcpToolContent {
 function toolOutput(content: unknown[]): ToolOutput[] {
   return content.flatMap((item): ToolOutput[] => {
     const block = item as AcpToolContent
-    if (block.type === 'content' && block.content?.type === 'text' && block.content.text) {
+    if (block.type === 'content' && block.content?.type === 'text' && typeof block.content.text === 'string') {
       return [{ type: 'text', text: block.content.text }]
     }
     if (block.type === 'diff' && typeof block.path === 'string') {
@@ -54,18 +54,23 @@ function toolOutput(content: unknown[]): ToolOutput[] {
 }
 
 export function updateTool(
-  reply: ChatMessage, id: string, title: string, kind: string, status: ToolCallStatus, content: unknown[] | null, time: number,
+  reply: ChatMessage, id: string, title: string, kind: string, status: ToolCallStatus, content: unknown[] | null, time: number, rawInput?: unknown,
 ): ChatMessage {
   const parts = settleReasoning(reply.parts ?? [], time)
   const index = parts.findIndex(part => part.type === 'tool' && part.id === id)
   const output = content === null ? undefined : toolOutput(content)
+  const input = typeof rawInput === 'object' && rawInput !== null ? rawInput as Record<string, unknown> : undefined
+  const command = typeof input?.command === 'string' ? input.command : undefined
+  const directory = typeof input?.dir_path === 'string' ? input.dir_path : undefined
+  const details = { ...(command !== undefined ? { command } : {}), ...(directory !== undefined ? { directory } : {}) }
   // A tool_call_update carries only the fields that changed.
   if (index === -1) {
-    return { ...reply, parts: [...parts, { type: 'tool', id, title, kind, status: status || 'pending', ...(output && { output }) }] }
+    return { ...reply, parts: [...parts, { type: 'tool', id, title, kind, status: status || 'pending', ...details, ...(output && { output }) }] }
   }
   const tool = parts[index] as Extract<ReplyPart, { type: 'tool' }>
   const next = {
     ...tool,
+    ...details,
     title: title || tool.title,
     kind: kind || tool.kind,
     status: status || tool.status,

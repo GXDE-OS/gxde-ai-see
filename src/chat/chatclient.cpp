@@ -546,7 +546,8 @@ void ChatClient::handleUpdate(const QString &sessionId, const QJsonObject &updat
                         update.value(QStringLiteral("status")).toString(),
                         update.contains(QStringLiteral("content"))
                                 ? update.value(QStringLiteral("content"))
-                                : QJsonValue(QJsonValue::Null));
+                                : QJsonValue(QJsonValue::Null),
+                        update.value(QStringLiteral("rawInput")));
     }
 }
 

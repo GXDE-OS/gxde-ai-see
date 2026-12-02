@@ -130,6 +130,11 @@ class Handler(BaseHTTPRequestHandler):
                       {"choices": [], "usage": {"prompt_tokens": 3000, "completion_tokens": 72}}]
         elif asked == "which effort":
             chunks = [chunk({"content": body.get("reasoning_effort", "unset")}, "stop")]
+        elif asked == "shell details":
+            chunks = [tool_call("run_shell_command", {
+                "command": "printf 'first\\nsecond\\n'; printf 'stderr\\n' >&2",
+                "description": "Shell output details"
+            })]
         elif "shell" in asked:
             chunks = [tool_call("run_shell_command",
                                 {"command": "touch touched_by_aicoretest",

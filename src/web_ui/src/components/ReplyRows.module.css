@@ -78,3 +78,54 @@
 .diffLine[data-diff='removed'] {
   background: var(--out-removed);
 }
+
+.shellDetails {
+  margin: 6px 0 10px 22px;
+  padding: 10px 12px;
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-base);
+  min-width: 0;
+}
+.shellDetails .output { margin: 0; }
+.shellHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+}
+.shellHeading button {
+  border: 0;
+  border-radius: 4px;
+  padding: 2px 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.shellHeading button:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.command {
+  margin: 0 0 12px;
+  max-height: 240px;
+  overflow: auto;
+  font: 12px/1.6 ui-monospace, 'Cascadia Mono', 'Liberation Mono', monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.directory, .emptyOutput {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.directory { margin-bottom: 12px; }
+@media (prefers-reduced-motion: no-preference) {
+  .shellDetails { animation: shell-details-enter 160ms ease-out; }
+}
+@keyframes shell-details-enter {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}

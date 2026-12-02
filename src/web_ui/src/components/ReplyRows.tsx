@@ -22,6 +22,7 @@ import a11y from '../vendor/dsh/chat/accessibility.module.css'
 import cv from '../vendor/dsh/chat/ChatView.module.css'
 import mi from '../vendor/dsh/chat/MessageItem.module.css'
 import tr from '../vendor/dsh/tool/ToolRow.module.css'
+import { writeClipboard } from '../vendor/dsh/primitives/clipboard'
 import { MaskIcon } from './MaskIcon'
 import css from './ReplyRows.module.css'
 
@@ -62,6 +63,24 @@ function ToolOutputView({ output }: { output: ToolOutput[] }) {
   )
 }
 
+function ShellDetails({ part, settled }: { part: Extract<ReplyPart, { type: 'tool' }>; settled: boolean }) {
+  const command = part.command ?? part.title
+  const [copied, setCopied] = useState(false)
+  const hasOutput = part.output?.some(block => block.type !== 'text' || block.text !== '') ?? false
+  return (
+    <div className={css.shellDetails}>
+      <div className={css.shellHeading}>
+        <span>{t.shellCommand}</span>
+        <button type="button" onClick={() => { void writeClipboard(command).then(ok => { if (ok) setCopied(true) }) }}>{copied ? t.copied : t.copy}</button>
+      </div>
+      <pre className={css.command}>{command}</pre>
+      {part.directory && <div className={css.directory}>{t.shellDirectory} · {part.directory}</div>}
+      <div className={css.shellHeading}>{t.shellOutput}</div>
+      {hasOutput ? <ToolOutputView output={part.output!} /> : <div className={css.emptyOutput}>{settled ? t.shellNoOutput : t.toolRunning}</div>}
+    </div>
+  )
+}
+
 export function ToolRow({ part, turnRunning }: { part: Extract<ReplyPart, { type: 'tool' }>; turnRunning: boolean }) {
   const settled = part.status === 'completed' || part.status === 'failed'
   const state: ToolState = !settled && !turnRunning ? 'stopped'
@@ -75,7 +94,8 @@ export function ToolRow({ part, turnRunning }: { part: Extract<ReplyPart, { type
   const toggle = useCallback(() => {
     setOpen(value => !value)
   }, [])
-  const expandable = (part.output?.length ?? 0) > 0
+  const shell = part.kind === 'execute'
+  const expandable = shell || (part.output?.length ?? 0) > 0
   const collapsedContent = summary !== '' && (
     <>
       <span className={tr.sep} data-shimmer-decoration aria-hidden />
@@ -100,7 +120,7 @@ export function ToolRow({ part, turnRunning }: { part: Extract<ReplyPart, { type
         onToggle={toggle}
         collapsedContent={collapsedContent}
       >
-        {part.output !== undefined && <ToolOutputView output={part.output} />}
+        {shell ? <ShellDetails part={part} settled={settled || !turnRunning} /> : part.output !== undefined && <ToolOutputView output={part.output} />}
       </DisclosureRow>
     </div>
   )

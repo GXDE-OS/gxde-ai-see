@@ -169,9 +169,19 @@ int main(int argc, char *argv[])
     QString alongsideTitle;
     /* reasoning of the running step, see ChatClient::thought */
     QString thoughts;
+    QString shellCommand, shellOutput;
     QVector<Step> steps;
     int stepsUsers = -1;
 
+    steps.append(Step{
+        QStringLiteral("shell input and terminal output survive ACP and native signals"), QStringLiteral("shell-details"),
+        { user(QStringLiteral("shell details")) }, QStringLiteral("yolo"), false,
+        [&](const QString &, int) -> QString {
+            return shellCommand.contains(QStringLiteral("printf")) &&
+                   shellOutput.contains(QStringLiteral("first")) && shellOutput.contains(QStringLiteral("second")) &&
+                   shellOutput.contains(QStringLiteral("stderr"))
+                       ? QString() : QStringLiteral("missing shell command or output");
+        } });
     steps.append(Step{
         QStringLiteral("socket termination retries and replaces partial text"), QStringLiteral("socket"),
         { user(QStringLiteral("socket retry")) }, QStringLiteral("default"), false,
@@ -446,9 +456,17 @@ int main(int argc, char *argv[])
     QObject::connect(&client, &ChatClient::thought,
                      [&](const QString &chunk) { thoughts += chunk; });
     QObject::connect(&client, &ChatClient::toolCall,
-                     [&](const QString &, const QString &title, const QString &,
-                         const QString &status) {
+                     [&](const QString &, const QString &title, const QString &kind,
+                         const QString &status, const QJsonValue &content, const QJsonValue &rawInput) {
                          out << "  tool " << title << " " << status << "\n";
+                         if (kind != QStringLiteral("execute")) return;
+                         const QString command = rawInput.toObject().value(QStringLiteral("command")).toString();
+                         if (!command.isEmpty()) shellCommand = command;
+                         for (const QJsonValue &item : content.toArray()) {
+                             const QJsonObject block = item.toObject().value(QStringLiteral("content")).toObject();
+                             if (block.value(QStringLiteral("type")).toString() == QStringLiteral("text"))
+                                 shellOutput += block.value(QStringLiteral("text")).toString();
+                         }
                      });
     QObject::connect(&client, &ChatClient::permissionRequested,
                      [&](const QString &key, const AiCorePermission &request) {
@@ -519,6 +537,8 @@ int main(int argc, char *argv[])
         }
         const Step &step = steps.at(current);
         text.clear();
+        shellCommand.clear();
+        shellOutput.clear();
         thoughts.clear();
         permissions = 0;
         out << "step " << step.name << "\n";

@@ -85,7 +85,7 @@ signals:
      * \a content is the ACP ToolCallContent array, or null when this update left it unchanged.
      */
     void toolCall(const QString &toolCallId, const QString &title, const QString &kind,
-                  const QString &status, const QJsonValue &content);
+                  const QString &status, const QJsonValue &content, const QJsonValue &rawInput);
     /** \a key identifies the request for answerPermission(). */
     void permissionRequested(const QString &key, const AiCorePermission &request);
     /** The request disappeared without an answer from here (cancelled turn). */

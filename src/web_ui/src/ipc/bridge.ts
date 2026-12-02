@@ -11,7 +11,7 @@ export type Role = 'system' | 'user' | 'assistant'
 export type ReplyPart =
   | { type: 'text'; text: string }
   | { type: 'reasoning'; text: string; startedAt: number; endedAt?: number }
-  | { type: 'tool'; id: string; title: string; kind: string; status: ToolCallStatus; output?: ToolOutput[] }
+  | { type: 'tool'; id: string; title: string; kind: string; status: ToolCallStatus; command?: string; directory?: string; output?: ToolOutput[] }
 
 /** What a tool call showed: its text, or an edit as unified diff lines. */
 export type ToolOutput =
@@ -167,6 +167,7 @@ export interface BridgeEvents {
     status: ToolCallStatus,
     /** ACP ToolCallContent; null when the update left it unchanged. */
     content: unknown[] | null,
+    rawInput?: unknown,
   ]
   permissionRequested: [
     conversationId: string,
