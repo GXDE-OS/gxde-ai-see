@@ -36,14 +36,19 @@
     "simple-icons": "^16.31.0"
   },
   "devDependencies": {
+    "@rolldown/binding-wasm32-wasi": "1.2.16",
     "@types/mdast": "^4.0.4",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
+    "lightningcss": "npm:lightningcss-wasm@1.33.0",
     "micromark-util-types": "^2.0.3",
     "oxlint": "^1.90.0",
-    "typescript": "~7.0.2",
+    "typescript": "6.0.3",
     "vite": "^8.3.6"
+  },
+  "overrides": {
+    "rolldown": "1.2.16"
   }
 }
