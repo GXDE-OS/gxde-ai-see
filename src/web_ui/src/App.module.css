@@ -1,4 +1,6 @@
 .frame {
+  --gxde-content-radius: 12px;
+  --gxde-sidebar-tint: var(--dsw-specific-sidebar-fill);
   background: var(--dsw-specific-sidebar-fill);
 }
 
@@ -7,28 +9,52 @@
 }
 
 .centerCol {
+  grid-area: 1 / 2;
   background: var(--dsw-alias-bg-base);
   border-top: 0.5px solid var(--dsw-alias-border-l3);
   border-inline-start: 0.5px solid var(--dsw-alias-border-l3);
-  border-start-start-radius: 12px;
+  border-start-start-radius: var(--gxde-content-radius);
 }
 
-:global(html[data-gxde-backdrop]) .frame,
 :global(html[data-gxde-backdrop]) .sidebarCol > :first-child,
 :global(html[data-gxde-backdrop]) .centerCol > [data-phase] {
   background: transparent;
 }
 
+/* Paint the outside of the content arc with the sidebar tint. A separate
+   grid layer stays outside the content's rounded overflow clip. The 1px
+   overlap puts its antialiased edge over the tint, as in GXDE Mail. */
+.frame::before {
+  content: '';
+  grid-area: 1 / 2;
+  align-self: start;
+  justify-self: start;
+  width: var(--gxde-content-radius);
+  height: var(--gxde-content-radius);
+  background: var(--gxde-sidebar-tint);
+  mask-image: radial-gradient(circle at bottom right, transparent calc(var(--gxde-content-radius) - 1px), #000 var(--gxde-content-radius));
+  pointer-events: none;
+}
+
+:global(html[dir='rtl']) .frame::before {
+  mask-image: radial-gradient(circle at bottom left, transparent calc(var(--gxde-content-radius) - 1px), #000 var(--gxde-content-radius));
+}
+
+:global(html[data-gxde-backdrop]) .frame {
+  --gxde-sidebar-tint: #f7f7f861;
+  background: transparent;
+}
+
 :global(html[data-gxde-backdrop]) .sidebarCol {
-  background: #f7f7f861;
+  background: var(--gxde-sidebar-tint);
 }
 
 :global(html[data-gxde-backdrop]) .centerCol {
   background: #ffffffd1;
 }
 
-:global(html[data-gxde-backdrop][data-gxde-scheme='dark']) .sidebarCol {
-  background: #20202259;
+:global(html[data-gxde-backdrop][data-gxde-scheme='dark']) .frame {
+  --gxde-sidebar-tint: #20202259;
 }
 
 :global(html[data-gxde-backdrop][data-gxde-scheme='dark']) .centerCol {
