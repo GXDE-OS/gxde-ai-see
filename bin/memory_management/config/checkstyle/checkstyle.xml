@@ -72,6 +72,14 @@
     <property name="offCommentFormat" value='^""".?'/>
     <property name="onCommentFormat" value='.'/>
   </module>
+  <!-- Project-local addition (not part of upstream google_checks.xml):
+       all source code, string literals, and therefore all program I/O
+       must be English (ASCII only). -->
+  <module name="RegexpSingleline">
+    <property name="format" value="[^\x00-\x7F]"/>
+    <property name="maximum" value="0"/>
+    <property name="message" value="Non-ASCII character found: all source code, messages, and program I/O must be English (ASCII only)."/>
+  </module>
   <module name="TreeWalker">
     <module name="IllegalTokenText">
       <property name="id" value="whitespaceCharactersMustBeEscaped"/>

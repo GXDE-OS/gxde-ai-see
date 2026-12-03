@@ -7,6 +7,73 @@ plugins {
 group = 'top.gxde.ai.mem.mgr'
 version = '1.0-SNAPSHOT'
 
+// ---------------------------------------------------------------------------
+// 安全基线：CVE-2026-114938（“Java4Shell”，披露于 2026-11-17）
+//
+// OpenJDK 硬件加速 Base64 解码器存在堆越界写入缺陷，在支持 AVX-512 VBMI
+// 指令集的 x86-64 平台上可被利用实现未认证远程代码执行（RCE）。
+// 各版本线的修复版本（参考 Eclipse Temurin 官方通告）：
+//
+//   JDK 17 >= 17.0.21.1    JDK 21 >= 21.0.13.1
+//   JDK 25 >= 25.0.5.1     JDK 27 >= 27.0.1.1
+//
+//   JDK 8 / 11 不受此 CVE 影响；JDK 26 已 EOL 且无补丁版本，一律拒绝。
+//   JDK 28 及以后已包含修复。
+//
+// 以下校验在配置阶段执行：JDK 不达标时构建立即失败，任何任务都不会运行。
+// 参考: https://adoptium.net/news/2026/11/temurin-november-2026-cspu-java4shell/
+// 参考: https://openjdk.org/groups/vulnerability/advisories/2026-11-17
+// ---------------------------------------------------------------------------
+final Map<String, String> java4shellFixedVersions = [
+    '17': '17.0.21.1',
+    '21': '21.0.13.1',
+    '25': '25.0.5.1',
+    '27': '27.0.1.1',
+]
+
+// 将 "25.0.5.1+2"、"1.8.0_312-b08" 等归一化为可比较的数字列表
+def toVersionNumbers = { String version ->
+    version.split('[-+]')[0].replace('_', '.').split('\\.').collect { Integer.parseInt(it) }
+}
+
+def versionAtLeast = { String version, String minimum ->
+    def actual = toVersionNumbers(version)
+    def required = toVersionNumbers(minimum)
+    int size = Math.max(actual.size(), required.size())
+    def cmp = (0..<size).collect { i ->
+        (actual.size() > i ? actual[i] : 0) <=> (required.size() > i ? required[i] : 0)
+    }.find { it != 0 }
+    cmp == null || cmp > 0
+}
+
+def currentJdkVersion = System.getProperty('java.version')
+def currentJdkRuntime = System.getProperty('java.runtime.version')
+def currentJdkVendor = System.getProperty('java.vendor', 'unknown')
+def versionNumbers = toVersionNumbers(currentJdkVersion)
+int featureLine = versionNumbers.size() >= 2 && versionNumbers[0] == 1 ? versionNumbers[1] : versionNumbers[0]
+
+String fixedVersion = java4shellFixedVersions[featureLine as String]
+if (featureLine >= 28) {
+    logger.lifecycle("JDK security check passed: ${currentJdkRuntime} (${currentJdkVendor}) - JDK ${featureLine} already includes the CVE-2026-114938 fix")
+} else if (fixedVersion == null && featureLine >= 12) {
+    throw new GradleException(
+        "JDK security check failed: ${currentJdkRuntime} (${currentJdkVendor})\n" +
+        "JDK ${featureLine} is vulnerable to CVE-2026-114938 (Java4Shell) and has no patched release (e.g. JDK 26 is EOL).\n" +
+        'Upgrade to a patched JDK: 17.0.21.1+ / 21.0.13.1+ / 25.0.5.1+ / 27.0.1.1+.')
+} else if (fixedVersion == null) {
+    throw new GradleException(
+        "JDK security check failed: ${currentJdkRuntime} (${currentJdkVendor})\n" +
+        'JDK 8/11 are not affected by CVE-2026-114938, but this project requires JDK 21+ (the minimum for Checkstyle 14).')
+} else if (!versionAtLeast(currentJdkVersion, fixedVersion)) {
+    throw new GradleException(
+        "JDK security check failed: ${currentJdkRuntime} (${currentJdkVendor})\n" +
+        "JDK ${featureLine} line affected by CVE-2026-114938 (Java4Shell) detected.\n" +
+        "JDK ${featureLine} >= ${fixedVersion} is required. Please upgrade before building.\n" +
+        'Details: https://adoptium.net/news/2026/11/temurin-november-2026-cspu-java4shell/')
+} else {
+    logger.lifecycle("JDK security check passed: ${currentJdkRuntime} (${currentJdkVendor}) >= ${fixedVersion} - CVE-2026-114938 fixed")
+}
+
 repositories {
     mavenCentral()
 }
@@ -54,7 +121,7 @@ spotless {
         endWithNewline()
     }
     format 'misc', {
-        target '*.gradle', 'gradle/**/*.gradle', '.editorconfig'
+        target '*.gradle', 'gradle/**/*.gradle', 'gradle.properties', '.editorconfig'
         trimTrailingWhitespace()
         endWithNewline()
     }
