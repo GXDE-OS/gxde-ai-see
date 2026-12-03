@@ -135,5 +135,4 @@ private:
     QString m_turnEffort;
     int m_turnToken = 0;
     QHash<QString, AiCorePermission> m_permissions; // by key
-    int m_nextPermission = 1;
 };

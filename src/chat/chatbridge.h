@@ -8,6 +8,8 @@
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QList>
+#include <QHash>
+#include <QSet>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -35,7 +37,7 @@ public:
     { Q_EMIT workspaceDialogRequested(callId, deleting, path, name, count); }
     Q_INVOKABLE void openSettings() { Q_EMIT settingsRequested(); }
 
-    bool busy() const { return !m_turnConversation.isEmpty(); }
+    bool busy() const { return !m_running.isEmpty(); }
     QString mode() const;
     void setMode(const QString &modeId);
     void ask(const QString &text, const QStringList &files);
@@ -47,7 +49,7 @@ public:
     Q_INVOKABLE void summarizeTitle(int callId, const QString &question, const QString &answer,
                                     const QString &providerAccountId, const QString &model);
     Q_INVOKABLE void retry(const QString &conversationId, int messageCount);
-    Q_INVOKABLE void cancel();
+    Q_INVOKABLE void cancel(const QString &conversationId);
     Q_INVOKABLE void forget(const QString &conversationId);
     Q_INVOKABLE void resetSessions();
     Q_INVOKABLE void setEffort(const QString &conversationId, const QString &effort);
@@ -114,17 +116,22 @@ signals:
 
     void permissionPending(const QString &title);
     void coreRestarted();
-    void turnRevealRequested();
+    void turnRevealRequested(const QString &conversationId);
     /** URLs dropped at (x, y) in page coordinates; local files are file:// URLs. */
     void urlsDropped(const QStringList &urls, double x, double y);
 
 private:
     AiCore::Callback replyTo(int callId);
-    void endTurn(const QString &stopReason);
+    void endTurn(const QString &conversationId, const QString &stopReason);
+    ChatClient *clientFor(const QString &conversationId);
+    void cancelAll();
 
-    ChatClient *m_client = nullptr;
+    QHash<QString, ChatClient *> m_clients;
+    QSet<QString> m_running;
+    QHash<QString, QString> m_permissionOwners;
+    QString m_mode;
     ChatTitler *m_titler = nullptr;
-    QString m_turnConversation;
+    QString m_revealConversation;
     QString m_storePath;
     bool m_pageReady = false;
     QList<QPair<QString, QStringList>> m_pendingAsks;

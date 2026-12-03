@@ -182,7 +182,7 @@ export interface BridgeEvents {
   activity: [conversationId: string]
   accountsChanged: []
   askRequested: [text: string, files: string[]]
-  turnRevealRequested: []
+  turnRevealRequested: [conversationId?: string]
   coreRestarted: []
   /** Drops the page cannot read, such as local files, at page coordinates. */
   urlsDropped: [urls: string[], x: number, y: number]
@@ -223,7 +223,7 @@ interface RawBridge extends RawSignals {
   retry: QtMethod<[conversationId: string, messageCount: number]>
   send: QtMethod<[conversationId: string, history: ChatMessage[], providerAccountId: string, model: string, effort: string, workspace: string]>
   summarizeTitle: QtMethod<[callId: number, question: string, answer: string, providerAccountId: string, model: string]>
-  cancel: QtMethod<[]>
+  cancel: QtMethod<[conversationId: string]>
   forget: QtMethod<[conversationId: string]>
   resetSessions: QtMethod<[]>
   setEffort: QtMethod<[conversationId: string, effort: string]>
@@ -343,8 +343,8 @@ export class Bridge {
     return true
   }
 
-  cancel(): void {
-    this.raw.cancel()
+  cancel(conversationId: string): void {
+    this.raw.cancel(conversationId)
   }
 
   forget(conversationId: string): void {

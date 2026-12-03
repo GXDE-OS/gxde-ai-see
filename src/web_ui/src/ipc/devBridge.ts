@@ -69,7 +69,8 @@ export function installDevBridge() {
   })
 
   let mode = 'default'
-  let turn: { id: string; cancelled: boolean } | null = null
+  const turns = new Map<string, { id: string; cancelled: boolean }>()
+  const answerOwners = new Map<string, string>()
   const searchKeys = new Set<string>()
   const answers = new Map<string, (optionId: string) => void>()
   const asks: [string, string[]][] = []
@@ -87,10 +88,12 @@ export function installDevBridge() {
   }
 
   async function run(id: string, history: ChatMessage[], answeredBy: string) {
+    if (turns.has(id)) return
     const self = { id, cancelled: false }
-    turn = self
+    turns.set(id, self)
+    emit('busyChanged')
     const question = history.at(-1)?.content ?? ''
-    const alive = () => turn === self && !self.cancelled
+    const alive = () => turns.get(id) === self && !self.cancelled
     for (const piece of ['开发模式：', '没有连接 GXDE AI Core，', '这是一段模拟的思考。']) {
       await sleep(250)
       if (!alive()) return
@@ -101,6 +104,7 @@ export function installDevBridge() {
     emit('toolCall', id, toolId, `cat ${question.split('\n')[0]!.slice(0, 20) || 'README.md'}`, 'read', 'pending', null)
     if (mode === 'default') {
       const key = crypto.randomUUID()
+      answerOwners.set(key, id)
       emit('permissionRequested', id, key, { toolCallId: toolId, title: '模拟工具调用', kind: 'execute', content: [{ type: 'content', content: { type: 'text', text: `echo ${JSON.stringify(question.slice(0, 40))}` } }] }, [
         { optionId: 'allow', name: '允许', kind: 'allow_once' },
         { optionId: 'always', name: '总是允许', kind: 'allow_always' },
@@ -110,6 +114,7 @@ export function installDevBridge() {
         answers.set(key, resolve)
       })
       answers.delete(key)
+      answerOwners.delete(key)
       if (!alive()) return
       const rejected = answer === 'reject' || answer === ''
       emit('toolCall', id, toolId, '', '', rejected ? 'failed' : 'completed', [{ type: 'content', content: { type: 'text', text: rejected ? '用户拒绝了这次工具调用。' : question } }])
@@ -128,14 +133,28 @@ export function installDevBridge() {
       if (!alive()) return
       emit('delta', id, text.slice(at, at + 6))
     }
-    turn = null
+    turns.delete(id)
     emit('busyChanged')
     emit('finished', id, 'end_turn')
   }
 
+  const cancelTurn = (id: string) => {
+    const turn = turns.get(id)
+    if (!turn) return
+    turn.cancelled = true
+    turns.delete(id)
+    for (const [key, answer] of answers) {
+      if (answerOwners.get(key) !== id) continue
+      emit('permissionDropped', key)
+      answer('')
+    }
+    emit('busyChanged')
+    emit('finished', id, 'cancelled')
+  }
+
   const raw = {
     get busy() {
-      return turn !== null
+      return turns.size > 0
     },
     get mode() {
       return mode
@@ -150,31 +169,18 @@ export function installDevBridge() {
     },
     modes: (done: Callback) => done?.(MODES),
     send: (id: string, history: ChatMessage[], accountId: string, model: string) => {
-      emit('busyChanged')
       const state = accounts()
       const account = state.accounts.find(item => item.id === (accountId || state.activeAccountId))
       void run(id, history, `${String(account?.name ?? '?')} · ${model || String(account?.model ?? '?')}`)
     },
     retry: (id: string, _messageCount: number) => {
-      emit('busyChanged')
       void run(id, [], 'retry')
     },
     summarizeTitle: (callId: number, question: string) => {
       reply(callId, () => `模拟标题：${question.slice(0, 10)}`)
     },
-    cancel: () => {
-      if (turn === null) return
-      const { id } = turn
-      turn.cancelled = true
-      turn = null
-      for (const [key, answer] of answers) {
-        emit('permissionDropped', key)
-        answer('')
-      }
-      emit('busyChanged')
-      emit('finished', id, 'cancelled')
-    },
-    forget: () => undefined,
+    cancel: cancelTurn,
+    forget: cancelTurn,
     resetSessions: () => undefined,
     setEffort: () => undefined,
     answerPermission: (key: string, optionId: string) => answers.get(key)?.(optionId),

@@ -22,16 +22,18 @@ function folderName(path: string) {
   return path.split('/').filter(Boolean).at(-1) || '/'
 }
 
+interface RunningTurn {
+  activityAt: number
+  checkpoint?: { streamId: string; reply: ChatMessage }
+}
+
 interface State {
-  checkpoint: { conversationId: string; streamId: string; reply: ChatMessage } | null
   workspace: string | null
   workspaces: Workspace[]
   loaded: boolean
   conversations: Conversation[]
   currentId: string | null
-  running: string | null
-  /** Last sign of life from the running turn. */
-  activityAt: number
+  running: Record<string, RunningTurn>
   approvals: Approval[]
   /** The last pick, for conversations not started yet. */
   draftProvider: Provider | undefined
@@ -47,7 +49,7 @@ type Action =
   | { type: 'workspace'; path: string }
   | { type: 'renameWorkspace'; path: string; name: string }
   | { type: 'deleteWorkspace'; path: string }
-  | { type: 'reveal' }
+  | { type: 'reveal'; id?: string }
   | { type: 'provider'; provider: Provider }
   | { type: 'rename'; id: string; title: string }
   | { type: 'title'; id: string; title?: string }
@@ -74,21 +76,23 @@ function updateReply(state: State, id: string, update: (reply: ChatMessage) => C
 function reduce(state: State, action: Action): State {
   switch (action.type) {
     case 'resume': {
+      if (state.running[action.id]) return state
       const conversations = updateReply(state, action.id, reply => {
         const { error: _error, stopReason: _stopReason, time: _time, ...content } = reply
         return content
       })
-      return { ...state, conversations, running: action.id, activityAt: action.time, checkpoint: null, revision: state.revision + 1 }
+      return { ...state, conversations, running: { ...state.running, [action.id]: { activityAt: action.time } }, revision: state.revision + 1 }
     }
     case 'streamState': {
-      if (state.running !== action.id) return state
+      const turn = state.running[action.id]
+      if (!turn) return state
       if (action.phase === 'start') {
         const reply = state.conversations.find(conversation => conversation.id === action.id)?.messages.at(-1)
-        return reply?.role === 'assistant' ? { ...state, checkpoint: { conversationId: action.id, streamId: action.streamId, reply } } : state
+        return reply?.role === 'assistant' ? { ...state, running: { ...state.running, [action.id]: { ...turn, checkpoint: { streamId: action.streamId, reply } } } } : state
       }
-      const checkpoint = state.checkpoint
-      if (!checkpoint || checkpoint.conversationId !== action.id || checkpoint.streamId !== action.streamId) return state
-      return { ...state, activityAt: action.time, conversations: updateReply(state, action.id, () => checkpoint.reply) }
+      const checkpoint = turn.checkpoint
+      if (!checkpoint || checkpoint.streamId !== action.streamId) return state
+      return { ...state, running: { ...state.running, [action.id]: { ...turn, activityAt: action.time } }, conversations: updateReply(state, action.id, () => checkpoint.reply) }
     }
     case 'load': {
       const folders = action.store.workspaces ?? []
@@ -110,6 +114,8 @@ function reduce(state: State, action: Action): State {
       return { ...state,
         workspaces: state.workspaces.filter(folder => folder.path !== action.path),
         conversations: state.conversations.filter(session => session.workspace !== action.path),
+        running: Object.fromEntries(Object.entries(state.running).filter(([id]) => !state.conversations.some(session => session.id === id && session.workspace === action.path))),
+        approvals: state.approvals.filter(approval => !state.conversations.some(session => session.id === approval.conversationId && session.workspace === action.path)),
         workspace: active ? '' : state.workspace,
         currentId: active ? null : state.currentId,
         revision: state.revision + 1,
@@ -117,7 +123,7 @@ function reduce(state: State, action: Action): State {
     }
     case 'open':
     case 'reveal': {
-      const id = action.type === 'open' ? action.id : state.running ?? state.currentId
+      const id = action.type === 'open' ? action.id : action.id ?? Object.keys(state.running)[0] ?? state.currentId
       const session = state.conversations.find(item => item.id === id)
       return { ...state, currentId: id, workspace: session?.workspace ?? null }
     }
@@ -150,11 +156,14 @@ function reduce(state: State, action: Action): State {
       return {
         ...state,
         conversations: state.conversations.filter(conversation => !action.ids.includes(conversation.id)),
+        running: Object.fromEntries(Object.entries(state.running).filter(([id]) => !action.ids.includes(id))),
+        approvals: state.approvals.filter(approval => !action.ids.includes(approval.conversationId)),
         currentId: state.currentId !== null && action.ids.includes(state.currentId) ? null : state.currentId,
         revision: state.revision + 1,
       }
     case 'add':
     case 'start': {
+      if (state.running[action.conversation.id]) return state
       const others = state.conversations.filter(conversation => conversation.id !== action.conversation.id)
       const next = {
         ...state,
@@ -162,10 +171,10 @@ function reduce(state: State, action: Action): State {
         currentId: action.conversation.id,
         revision: state.revision + 1,
       }
-      return action.type === 'add' ? next : { ...next, running: action.conversation.id, activityAt: action.conversation.updatedAt }
+      return action.type === 'add' ? next : { ...next, running: { ...state.running, [action.conversation.id]: { activityAt: action.conversation.updatedAt } } }
     }
     case 'billing':
-      if (state.running !== action.id) return state
+      if (!state.running[action.id]) return state
       return {
         ...state,
         conversations: state.conversations.map(conversation => {
@@ -179,24 +188,29 @@ function reduce(state: State, action: Action): State {
         revision: state.revision + 1,
       }
     case 'stream':
-      if (state.running !== action.id) return state
+      if (!state.running[action.id]) return state
       return { ...state, conversations: updateReply(state, action.id, reply => action.update(reply, action.time)) }
     case 'activity':
-      return state.running === action.id ? { ...state, activityAt: action.time } : state
+      return state.running[action.id] ? { ...state, running: { ...state.running, [action.id]: { ...state.running[action.id], activityAt: action.time } } } : state
     case 'ask':
+      if (!state.running[action.approval.conversationId]) return state
       return { ...state, approvals: [...state.approvals, action.approval] }
-    case 'drop':
-      // Time spent waiting on the user is not the model going quiet.
-      return { ...state, approvals: state.approvals.filter(approval => approval.key !== action.key), activityAt: action.time }
+    case 'drop': {
+      const id = state.approvals.find(approval => approval.key === action.key)?.conversationId
+      return { ...state, approvals: state.approvals.filter(approval => approval.key !== action.key),
+        running: id && state.running[id] ? { ...state.running, [id]: { ...state.running[id], activityAt: action.time } } : state.running }
+    }
     case 'end': {
-      const snapshot = action.error && state.checkpoint?.conversationId === action.id ? state.checkpoint.reply : undefined
+      const turn = state.running[action.id]
+      if (!turn) return state
+      const snapshot = action.error ? turn.checkpoint?.reply : undefined
+      const { [action.id]: _ended, ...running } = state.running
       const conversations = updateReply(state, action.id, reply =>
         closeReply(snapshot ?? reply, action.time, action.stopReason, action.error)).map(conversation => conversation.id === action.id ? { ...conversation, updatedAt: action.time } : conversation)
       return {
         ...state,
         conversations: conversations.sort(byRecent),
-        running: state.running === action.id ? null : state.running,
-        checkpoint: state.checkpoint?.conversationId === action.id ? null : state.checkpoint,
+        running,
         approvals: state.approvals.filter(approval => approval.conversationId !== action.id),
         revision: state.revision + 1,
       }
@@ -205,7 +219,7 @@ function reduce(state: State, action: Action): State {
 }
 
 const INITIAL: State = {
-  checkpoint: null, workspace: null, workspaces: [], loaded: false, conversations: [], currentId: null, running: null, activityAt: 0, approvals: [], draftProvider: undefined, revision: 0,
+  workspace: null, workspaces: [], loaded: false, conversations: [], currentId: null, running: {}, approvals: [], draftProvider: undefined, revision: 0,
 }
 
 export interface Chat {
@@ -216,8 +230,8 @@ export interface Chat {
   openWorkspace: (path: string) => void
   conversations: Conversation[]
   current: Conversation | undefined
-  /** The conversation whose turn is streaming, wherever it is. */
-  runningId: string | null
+  /** All conversations whose turns are streaming, including those in the background. */
+  runningIds: string[]
   /** The current conversation's turn is streaming. */
   running: boolean
   activityAt: number
@@ -285,8 +299,8 @@ export function useChat(bridge: Bridge | null): Chat {
       bridge.on('failed', (id, error) => {
         dispatch({ type: 'end', id, time: now(), error })
       }),
-      bridge.on('turnRevealRequested', () => {
-        dispatch({ type: 'reveal' })
+      bridge.on('turnRevealRequested', (id) => {
+        dispatch({ type: 'reveal', ...(id ? { id } : {}) })
       }),
     ]
     void bridge.loadConversations().then((store) => {
@@ -313,7 +327,7 @@ export function useChat(bridge: Bridge | null): Chat {
   useEffect(() => {
     if (bridge === null) return
     for (const { id, autoTitle, messages, provider } of state.conversations) {
-      if (autoTitle !== true || id === state.running || titling.current.has(id)) continue
+      if (autoTitle !== true || state.running[id] !== undefined || titling.current.has(id)) continue
       const [question, reply] = messages.slice(-2)
       if (question?.role !== 'user' || reply?.role !== 'assistant') continue
       // Interrupted or failed: the next good reply gets its turn.
@@ -334,11 +348,11 @@ export function useChat(bridge: Bridge | null): Chat {
 
   // Answers the last message of history, which must be the user's.
   const start = useCallback((base: Conversation, history: ChatMessage[]) => {
-    if (bridge === null) return
+    if (bridge === null || state.running[base.id]) return
     const time = Date.now()
     dispatch({ type: 'start', conversation: { ...base, updatedAt: time, messages: [...history, { role: 'assistant', content: '' }] } })
     bridge.send(base.id, history.map(({ role, content }) => ({ role, content })), base.provider, base.workspace)
-  }, [bridge])
+  }, [bridge, state.running])
 
   const send = useCallback((text: string, title?: string) => {
     const content = text.trim()
@@ -357,7 +371,7 @@ export function useChat(bridge: Bridge | null): Chat {
   }, [current, start, state.draftProvider, state.loaded, state.workspace])
 
   const retry = useCallback((index: number) => {
-    if (current === undefined || state.running !== null) return
+    if (current === undefined || state.running[current.id] !== undefined) return
     if (index === current.messages.length - 1 && current.messages[index]?.error !== undefined) {
       if (!bridge) return
       dispatch({ type: 'resume', id: current.id, time: Date.now() })
@@ -370,7 +384,7 @@ export function useChat(bridge: Bridge | null): Chat {
 
   const edit = useCallback((index: number, text: string) => {
     const content = text.trim()
-    if (current === undefined || state.running !== null || content === '') return
+    if (current === undefined || state.running[current.id] !== undefined || content === '') return
     start(current, [...current.messages.slice(0, index), { role: 'user', content, time: Date.now() }])
   }, [current, start, state.running])
 
@@ -408,8 +422,8 @@ export function useChat(bridge: Bridge | null): Chat {
   }, [bridge])
 
   const stop = useCallback(() => {
-    bridge?.cancel()
-  }, [bridge])
+    if (current) bridge?.cancel(current.id)
+  }, [bridge, current])
 
   const setProvider = useCallback((provider: Provider) => {
     if (current && current.provider?.effort !== provider.effort) {
@@ -432,9 +446,9 @@ export function useChat(bridge: Bridge | null): Chat {
     openWorkspace: path => { if (state.loaded) dispatch({ type: 'workspace', path }) },
     conversations: state.conversations,
     current,
-    runningId: state.running,
-    running: current !== undefined && state.running === current.id,
-    activityAt: state.activityAt,
+    runningIds: Object.keys(state.running),
+    running: current !== undefined && state.running[current.id] !== undefined,
+    activityAt: current ? state.running[current.id]?.activityAt ?? 0 : 0,
     approvals: state.approvals,
     provider: current === undefined ? state.draftProvider : current.provider,
     setProvider,

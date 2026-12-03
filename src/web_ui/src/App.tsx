@@ -214,13 +214,13 @@ export function App() {
     return off
   }, [bridge, openChat, addAttachments, setDraftFor, chat.workspace])
 
-  useEffect(() => bridge?.on('turnRevealRequested', () => {
-    const running = chat.conversations.find(item => item.id === chat.runningId)
+  useEffect(() => bridge?.on('turnRevealRequested', (id) => {
+    const running = chat.conversations.find(item => item.id === (id ?? chat.runningIds[0]))
     if (running && (running.workspace ?? null) !== chat.workspace) {
       setAttachments([])
       setAskTitle(undefined)
     }
-  }), [bridge, chat.conversations, chat.runningId, chat.workspace])
+  }), [bridge, chat.conversations, chat.runningIds, chat.workspace])
 
   useEffect(() => bridge?.on('settingFailed', setNotice), [bridge])
 
@@ -272,7 +272,7 @@ export function App() {
           onOpen={open}
           onRename={chat.rename}
           onDelete={chat.remove}
-          runningId={chat.runningId}
+          runningIds={chat.runningIds}
           waitingIds={chat.approvals.map(item => item.conversationId)}
           onSettings={bridge === null ? undefined : openSettings}
         />
@@ -283,7 +283,6 @@ export function App() {
           workspaceName={chat.workspace === null ? null : chat.workspaces.find(folder => folder.path === chat.workspace)?.name ?? tr('无工作区')}
           conversation={chat.current}
           running={chat.running}
-          busy={chat.runningId !== null && !chat.running}
           activityAt={chat.activityAt}
           approval={approval}
           draft={draft}

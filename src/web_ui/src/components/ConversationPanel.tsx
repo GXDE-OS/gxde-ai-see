@@ -64,8 +64,6 @@ export interface ConversationPanelProps {
   workspaceName: string | null
   conversation: Conversation | undefined
   running: boolean
-  /** Another conversation's turn is running. */
-  busy: boolean
   activityAt: number
   /** The current conversation's pending confirmation. */
   approval: Approval | undefined
@@ -90,7 +88,7 @@ export interface ConversationPanelProps {
 }
 
 export function ConversationPanel({
-  accountBilling, workspaceName, conversation, running, busy, activityAt, approval, draft, onDraftChange, tools, notice, focusRequest, sendOnEnter, onAttach, attachments, onRemoveAttachment, onSend, onStop, onAnswer, onRetry, onEdit, onFork,
+  accountBilling, workspaceName, conversation, running, activityAt, approval, draft, onDraftChange, tools, notice, focusRequest, sendOnEnter, onAttach, attachments, onRemoveAttachment, onSend, onStop, onAnswer, onRetry, onEdit, onFork,
 }: ConversationPanelProps) {
   const hero = conversation === undefined
   const phase = hero ? 'hero' : 'active'
@@ -157,8 +155,8 @@ export function ConversationPanel({
                 activityAt={activityAt}
                 waiting={approval !== undefined}
                 scroller={scroller}
-                onRetry={busy || running ? undefined : onRetry}
-                onEdit={busy || running ? undefined : onEdit}
+                onRetry={running ? undefined : onRetry}
+                onEdit={running ? undefined : onEdit}
                 onFork={onFork}
               />
             </div>
@@ -186,7 +184,7 @@ export function ConversationPanel({
                       text={draft}
                       onTextChange={onDraftChange}
                       running={running}
-                      onSend={busy ? undefined : onSend}
+                      onSend={onSend}
                       onStop={onStop}
                       tools={tools}
                       notice={notice}

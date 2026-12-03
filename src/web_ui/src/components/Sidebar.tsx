@@ -245,7 +245,7 @@ export interface SidebarProps {
   onOpen: (id: string) => void
   onRename: (id: string, title: string) => void
   onDelete: (ids: string[]) => void
-  runningId: string | null
+  runningIds: string[]
   /** Conversations waiting on a tool confirmation. */
   waitingIds: string[]
   onSettings: (() => void) | undefined
@@ -264,9 +264,9 @@ function Footer({ onSettings }: { onSettings: (() => void) | undefined }) {
   )
 }
 
-type SessionListProps = Pick<SidebarProps, 'sessions' | 'currentId' | 'onOpen' | 'onRename' | 'onDelete' | 'runningId' | 'waitingIds'>
+type SessionListProps = Pick<SidebarProps, 'sessions' | 'currentId' | 'onOpen' | 'onRename' | 'onDelete' | 'runningIds' | 'waitingIds'>
 
-function SessionList({ sessions, currentId, onOpen, onRename, onDelete, runningId, waitingIds }: SessionListProps) {
+function SessionList({ sessions, currentId, onOpen, onRename, onDelete, runningIds, waitingIds }: SessionListProps) {
   const now = useNow(60_000)
   const [picked, setPicked] = useState<string[]>([])
   const rangeStart = useRef<string | null>(null)
@@ -320,7 +320,7 @@ function SessionList({ sessions, currentId, onOpen, onRename, onDelete, runningI
             session={session}
             now={now}
             selected={selection.includes(session.id)}
-            state={waitingIds.includes(session.id) ? 'warning' : session.id === runningId ? 'ongoing' : null}
+            state={waitingIds.includes(session.id) ? 'warning' : runningIds.includes(session.id) ? 'ongoing' : null}
             deleteCount={deletion(session.id).length}
             onClick={(event) => {
               onRowClick(session.id, event)

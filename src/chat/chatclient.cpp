@@ -4,6 +4,7 @@
 #include "chatclient.h"
 
 #include <QFileInfo>
+#include <QUuid>
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -553,11 +554,12 @@ void ChatClient::handleUpdate(const QString &sessionId, const QJsonObject &updat
 
 void ChatClient::handlePermission(const AiCorePermission &request)
 {
-    if (!busy() || request.sessionId != m_turnSession) {
+    if (request.sessionId != m_turnSession) return;
+    if (!busy()) {
         AiCore::instance()->answerPermission(request.rpcId, QString());
         return;
     }
-    const QString key = QString::number(m_nextPermission++);
+    const QString key = QUuid::createUuid().toString(QUuid::WithoutBraces);
     m_permissions.insert(key, request);
     Q_EMIT permissionRequested(key, request);
 }

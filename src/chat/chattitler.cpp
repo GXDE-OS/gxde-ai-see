@@ -54,6 +54,11 @@ ChatTitler::ChatTitler(QObject *parent)
     : QObject(parent)
 {
     connect(AiCore::instance(), &AiCore::sessionUpdate, this, &ChatTitler::handleUpdate);
+    connect(AiCore::instance(), &AiCore::permissionRequested, this, [this](const AiCorePermission &request) {
+        // Title sessions must never run tools or answer another conversation's requests.
+        if (m_replies.contains(request.sessionId))
+            AiCore::instance()->answerPermission(request.rpcId, QString());
+    });
 }
 
 void ChatTitler::summarize(const QString &question, const QString &answer,

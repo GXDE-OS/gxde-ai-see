@@ -241,3 +241,18 @@ install(DIRECTORY data/icons/hicolor/ DESTINATION share/icons/hicolor)
 install(FILES data/gxde-k9/slimy/gxde-ai-see.slimy DESTINATION share/gxde-k9/slimy)
 
 include(GNUInstallDirs)
+
+# Exercise real ACP sessions through the native bridge without starting a WebView.
+add_executable(gxde-ai-see-paralleltest
+    tests/parallelchat.cpp
+    src/chat/chatbridge.cpp
+    src/chat/chatclient.cpp
+    src/chat/chatattachments.cpp
+    src/chat/chattitler.cpp
+    src/chat/aicore.cpp
+    src/config.cpp
+    src/translation_loader/translation_loader.cc
+)
+target_include_directories(gxde-ai-see-paralleltest PRIVATE src src/chat)
+target_link_libraries(gxde-ai-see-paralleltest PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::WebEngineQuick)
+target_compile_definitions(gxde-ai-see-paralleltest PRIVATE TESTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")

@@ -22,7 +22,9 @@ last message:
 
 import json
 import socket
-from http.server import BaseHTTPRequestHandler, HTTPServer
+import time
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
 def text_of(message):
@@ -44,6 +46,7 @@ def tool_call(name, arguments):
 
 
 stream_attempts = {}
+parallel_start = threading.Barrier(2)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -59,6 +62,14 @@ class Handler(BaseHTTPRequestHandler):
         # message: only the final line is what the user just asked
         asked = last_text.strip().splitlines()[-1] if last_text.strip() else ""
 
+        # Hold each pair until both provider requests are in flight.
+        if asked in ("parallel left", "parallel right"):
+            parallel_start.wait(timeout=20)
+
+        if asked == "parallel error":
+            self.send_response(400)
+            self.end_headers()
+            return
         # Simulate a real Undici socket termination after one valid SSE chunk.
         if asked == "socket retry":
             attempt = stream_attempts.get(asked, 0) + 1
@@ -117,9 +128,16 @@ class Handler(BaseHTTPRequestHandler):
                                                           "description": "verify live approval mode"})]
             else:
                 chunks = [chunk({"content": body.get("reasoning_effort", "unset")}, "stop")]
+        elif asked.startswith("parallel permission "):
+            chunks = [tool_call("ask_user", {"questions": [
+                {"type": "text", "header": "Name", "question": "Which answer?"}
+            ]})]
+        elif asked.startswith("parallel "):
+            chunks = [chunk({"content": asked + " model=" + body.get("model", "") + " "}),
+                      chunk({"content": "chunk two"}), chunk({"content": " done"}, "stop")]
         elif last.get("role") == "tool":
             chunks = [chunk({"role": "assistant", "content": "完成："}),
-                      chunk({"content": last_text[:200]}, "stop")]
+                      chunk({"content": last_text if any("parallel permission" in text_of(m) for m in users) else last_text[:200]}, "stop")]
         elif asked == "ask a question":
             chunks = [tool_call("ask_user", {"questions": [
                 {"type": "text", "header": "Name", "question": "Which name?"},
@@ -161,7 +179,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
         for item in chunks:
+            if asked.startswith("parallel "):
+                time.sleep(0.25)
             self.wfile.write(("data: " + json.dumps(item, ensure_ascii=False) + "\n\n").encode())
+            self.wfile.flush()
         self.wfile.write(b"data: [DONE]\n\n")
         self.wfile.flush()
 
@@ -173,6 +194,6 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-server = HTTPServer(("127.0.0.1", 0), Handler)
+server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
 print("PORT", server.server_port, flush=True)
 server.serve_forever()

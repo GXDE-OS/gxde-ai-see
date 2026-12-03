@@ -67,37 +67,47 @@ QString readResource(const QString &path)
 
 ChatBridge::ChatBridge(QObject *parent)
     : QObject(parent)
-    , m_client(new ChatClient(this))
     , m_titler(new ChatTitler(this))
     , m_storePath(Config::instance()->dataDir() + QStringLiteral("/chat.json"))
 {
-    /* ChatClient's signals belong to the running turn; tag them with its
-     * conversation so the page can follow a turn while another is shown */
-    connect(m_client, &ChatClient::delta, this, [this](const QString &text) {
-        Q_EMIT delta(m_turnConversation, text);
+    m_mode = Config::instance()->get(QStringLiteral("chat/approvalMode"), QStringLiteral("default")).toString();
+    if (!ChatClient::modeIds().contains(m_mode)) m_mode = QStringLiteral("default");
+    connect(AiCore::instance(), &AiCore::accountsChanged, this, &ChatBridge::accountsChanged);
+}
+
+ChatClient *ChatBridge::clientFor(const QString &conversationId)
+{
+    if (auto *existing = m_clients.value(conversationId)) return existing;
+    auto *client = new ChatClient(this);
+    m_clients.insert(conversationId, client);
+    client->setMode(m_mode);
+    connect(client, &ChatClient::delta, this, [this, conversationId](const QString &text) {
+        Q_EMIT delta(conversationId, text);
     });
-    connect(m_client, &ChatClient::settingFailed, this, &ChatBridge::settingFailed);
-    connect(m_client, &ChatClient::contextUsage, this, [this](qint64 used, qint64 size, const QJsonObject &cost) {
-        Q_EMIT contextUsage(m_turnConversation, used, size, cost);
+    connect(client, &ChatClient::settingFailed, this, &ChatBridge::settingFailed);
+    connect(client, &ChatClient::contextUsage, this, [this, conversationId](qint64 used, qint64 size, const QJsonObject &cost) {
+        Q_EMIT contextUsage(conversationId, used, size, cost);
     });
-    connect(m_client, &ChatClient::streamState, this, [this](const QString &id, const QString &phase) {
-        Q_EMIT streamState(m_turnConversation, id, phase);
+    connect(client, &ChatClient::streamState, this, [this, conversationId](const QString &id, const QString &phase) {
+        Q_EMIT streamState(conversationId, id, phase);
     });
-    connect(m_client, &ChatClient::thought, this, [this](const QString &text) {
-        Q_EMIT thought(m_turnConversation, text);
+    connect(client, &ChatClient::thought, this, [this, conversationId](const QString &text) {
+        Q_EMIT thought(conversationId, text);
     });
-    connect(m_client, &ChatClient::toolCall, this,
-            [this](const QString &id, const QString &title, const QString &kind,
+    connect(client, &ChatClient::toolCall, this,
+            [this, conversationId](const QString &id, const QString &title, const QString &kind,
                    const QString &status, const QJsonValue &content, const QJsonValue &rawInput) {
-                Q_EMIT toolCall(m_turnConversation, id, title, kind, status, content, rawInput);
+                Q_EMIT toolCall(conversationId, id, title, kind, status, content, rawInput);
             });
-    connect(m_client, &ChatClient::permissionRequested, this,
-            [this](const QString &key, const AiCorePermission &request) {
+    connect(client, &ChatClient::permissionRequested, this,
+            [this, conversationId](const QString &key, const AiCorePermission &request) {
                 QJsonArray options;
                 for (const QJsonObject &option : request.options) {
                     options.append(option);
                 }
-                Q_EMIT permissionRequested(m_turnConversation, key, request.toolCall, options, request.questions);
+                m_permissionOwners.insert(key, conversationId);
+                m_revealConversation = conversationId;
+                Q_EMIT permissionRequested(conversationId, key, request.toolCall, options, request.questions);
 
                 QString title = request.toolCall.value(QStringLiteral("title")).toString();
                 if (title.trimmed().isEmpty()) {
@@ -105,18 +115,22 @@ ChatBridge::ChatBridge(QObject *parent)
                 }
                 Q_EMIT permissionPending(title.trimmed());
             });
-    connect(m_client, &ChatClient::permissionDropped, this, &ChatBridge::permissionDropped);
-    connect(m_client, &ChatClient::activity, this, [this]() {
-        Q_EMIT activity(m_turnConversation);
+    connect(client, &ChatClient::permissionDropped, this, [this](const QString &key) {
+        m_permissionOwners.remove(key);
+        Q_EMIT permissionDropped(key);
     });
-    connect(m_client, &ChatClient::finished, this, &ChatBridge::endTurn);
-    connect(m_client, &ChatClient::failed, this, [this](const QString &error) {
-        const QString conversationId = m_turnConversation;
-        m_turnConversation.clear();
+    connect(client, &ChatClient::activity, this, [this, conversationId]() {
+        Q_EMIT activity(conversationId);
+    });
+    connect(client, &ChatClient::finished, this, [this, conversationId](const QString &reason) {
+        endTurn(conversationId, reason);
+    });
+    connect(client, &ChatClient::failed, this, [this, conversationId](const QString &error) {
+        m_running.remove(conversationId);
         Q_EMIT failed(conversationId, error);
         Q_EMIT busyChanged();
     });
-    connect(AiCore::instance(), &AiCore::accountsChanged, this, &ChatBridge::accountsChanged);
+    return client;
 }
 
 QWebEngineScript ChatBridge::bootstrapScript()
@@ -144,14 +158,19 @@ QWebEngineScript ChatBridge::bootstrapScript()
 
 QString ChatBridge::mode() const
 {
-    return m_client->mode();
+    return m_mode;
 }
 
 void ChatBridge::setMode(const QString &modeId)
 {
     /* notify even when the mode stays: the page has already cached what it
      * assigned, the signal hands it back the real value */
-    m_client->setMode(modeId);
+    if (ChatClient::modeIds().contains(modeId)) {
+        m_mode = modeId;
+        Config::instance()->set(QStringLiteral("chat/approvalMode"), modeId);
+        Config::instance()->sync();
+        for (auto *client : std::as_const(m_clients)) client->setMode(modeId);
+    }
     Q_EMIT modeChanged();
 }
 
@@ -186,10 +205,7 @@ QJsonArray ChatBridge::modes() const
 void ChatBridge::send(const QString &conversationId, const QJsonArray &history,
                       const QString &providerAccountId, const QString &model, const QString &effort, const QString &workspace)
 {
-    /* ChatClient::send() drops a running turn without a word */
-    if (busy()) {
-        endTurn(QStringLiteral("cancelled"));
-    }
+    if (conversationId.isEmpty() || m_running.contains(conversationId)) return;
 
     QVector<ChatMessage> messages;
     messages.reserve(history.size());
@@ -199,17 +215,19 @@ void ChatBridge::send(const QString &conversationId, const QJsonArray &history,
                           object.value(QStringLiteral("content")).toString() });
     }
 
-    m_turnConversation = conversationId;
+    m_running.insert(conversationId);
+    m_revealConversation = conversationId;
     Q_EMIT busyChanged();
-    m_client->send(conversationId, messages, { providerAccountId, model, effort }, workspace);
+    clientFor(conversationId)->send(conversationId, messages, { providerAccountId, model, effort }, workspace);
 }
 
 void ChatBridge::retry(const QString &conversationId, int messageCount)
 {
-    if (busy()) return;
-    m_turnConversation = conversationId;
+    if (conversationId.isEmpty() || m_running.contains(conversationId)) return;
+    m_running.insert(conversationId);
+    m_revealConversation = conversationId;
     Q_EMIT busyChanged();
-    m_client->retry(conversationId, messageCount);
+    clientFor(conversationId)->retry(conversationId, messageCount);
 }
 
 void ChatBridge::summarizeTitle(int callId, const QString &question, const QString &answer,
@@ -218,36 +236,40 @@ void ChatBridge::summarizeTitle(int callId, const QString &question, const QStri
     m_titler->summarize(question, answer, { providerAccountId, model }, replyTo(callId));
 }
 
-void ChatBridge::cancel()
+void ChatBridge::cancel(const QString &conversationId)
 {
-    if (!busy()) {
-        return;
-    }
-    m_client->cancel();
-    endTurn(QStringLiteral("cancelled"));
+    if (!m_running.contains(conversationId)) return;
+    if (auto *client = m_clients.value(conversationId)) client->cancel();
+    endTurn(conversationId, QStringLiteral("cancelled"));
+}
+
+void ChatBridge::cancelAll()
+{
+    const auto running = m_running.values();
+    for (const QString &id : running) cancel(id);
 }
 
 void ChatBridge::forget(const QString &conversationId)
 {
-    if (conversationId == m_turnConversation) {
-        cancel();
-    }
-    m_client->forget(conversationId);
+    cancel(conversationId);
+    // Keep the client alive for outstanding RPC callbacks; only discard its session.
+    if (auto *client = m_clients.value(conversationId)) client->forget(conversationId);
 }
 
 void ChatBridge::resetSessions()
 {
-    m_client->resetSessions();
+    for (auto *client : std::as_const(m_clients)) client->resetSessions();
 }
 
 void ChatBridge::setEffort(const QString &conversationId, const QString &effort)
 {
-    m_client->setEffort(conversationId, effort);
+    if (auto *client = m_clients.value(conversationId)) client->setEffort(conversationId, effort);
 }
 
 void ChatBridge::answerPermission(const QString &key, const QString &optionId, const QJsonObject &answers)
 {
-    m_client->answerPermission(key, optionId, answers);
+    if (auto *client = m_clients.value(m_permissionOwners.take(key)))
+        client->answerPermission(key, optionId, answers);
 }
 
 QJsonObject ChatBridge::loadConversations() const
@@ -353,14 +375,14 @@ QString ChatBridge::saveSettings(const QJsonObject &settings)
 
     /* sessions get MCP servers and instructions when they start */
     if (changed) {
-        m_client->resetSessions();
+        resetSessions();
     }
     return QString();
 }
 
 void ChatBridge::restartCore()
 {
-    cancel();
+    cancelAll();
     AiCore::instance()->stop();
     Q_EMIT coreRestarted();
 }
@@ -473,7 +495,9 @@ QString ChatBridge::attachmentPreview(const QString &path) const
 
 void ChatBridge::revealTurn()
 {
-    Q_EMIT turnRevealRequested();
+    const QString id = m_running.contains(m_revealConversation) ? m_revealConversation
+                      : m_running.isEmpty() ? QString() : *m_running.constBegin();
+    if (!id.isEmpty()) Q_EMIT turnRevealRequested(id);
 }
 
 AiCore::Callback ChatBridge::replyTo(int callId)
@@ -487,10 +511,9 @@ AiCore::Callback ChatBridge::replyTo(int callId)
     };
 }
 
-void ChatBridge::endTurn(const QString &stopReason)
+void ChatBridge::endTurn(const QString &conversationId, const QString &stopReason)
 {
-    const QString conversationId = m_turnConversation;
-    m_turnConversation.clear();
+    if (!m_running.remove(conversationId)) return;
     Q_EMIT finished(conversationId, stopReason);
     Q_EMIT busyChanged();
 }
