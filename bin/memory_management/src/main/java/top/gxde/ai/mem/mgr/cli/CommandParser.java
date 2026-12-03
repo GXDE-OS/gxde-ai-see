@@ -19,21 +19,18 @@ package top.gxde.ai.mem.mgr.cli;
 import java.util.Arrays;
 import java.util.List;
 
-/**
- * The parser to parse commands.
- */
+/** The parser to parse commands. */
 public class CommandParser {
   private HelpPrinter helpPrinter;
 
-  /**
-   * The default constructor.
-   */
+  /** The default constructor. */
   public CommandParser() {
     helpPrinter = new HelpPrinter();
   }
 
   /**
    * Gets actions for individual command.
+   *
    * @param command The command input.
    */
   public void parseCommand(String command) {
@@ -46,7 +43,7 @@ public class CommandParser {
     } else if (commandList.get(0).equalsIgnoreCase("exit")) {
       System.out.println("GXDE AI memory management CLI interface shutting down... Bye!");
       System.exit(0);
-    }else {
+    } else {
       System.out.println("Unknown command: " + command + ".");
     }
   }

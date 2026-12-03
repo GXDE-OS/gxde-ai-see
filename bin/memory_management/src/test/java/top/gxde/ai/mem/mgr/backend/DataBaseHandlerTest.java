@@ -1,0 +1,125 @@
+/* Copyright (C) 2026 CharOfString <root@charofstring.cc>
+ *
+ * This program is free software: you can redistribute it and/or modify it under the terms of the
+ * GNU General Public License as published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See
+ * the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ * ------------------------------------------------------------------------------------------------
+ * Tests for {@link DataBaseHandler}.
+ */
+
+package top.gxde.ai.mem.mgr.backend;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** Tests for {@link DataBaseHandler}. */
+public class DataBaseHandlerTest {
+  /** Ensures the constructor creates the database file and the memory table. */
+  @Test
+  public void constructorCreatesDatabaseFileAndTable(@TempDir Path tempDir) throws Exception {
+    Path databaseFile = tempDir.resolve("global_memory.db");
+    try (DataBaseHandler handler = new DataBaseHandler(tempDir)) {
+      assertTrue(Files.exists(databaseFile), "The database file should exist.");
+      List<String> columns = new ArrayList<>();
+      try (Statement statement = handler.getConnection().createStatement();
+          ResultSet resultSet = statement.executeQuery("PRAGMA table_info(memory)")) {
+        while (resultSet.next()) {
+          columns.add(resultSet.getString("name"));
+        }
+      }
+      assertEquals(List.of("id", "content", "creation_time", "created_by"), columns);
+    }
+  }
+
+  /** Ensures the ID column auto-increments and creation_time gets a default value. */
+  @Test
+  public void addMemoryAutoIncrementsId(@TempDir Path tempDir) throws Exception {
+    try (DataBaseHandler handler = new DataBaseHandler(tempDir)) {
+      assertEquals(1, handler.addMemory("first memory", "tester"));
+      assertEquals(2, handler.addMemory("second memory", "tester"));
+      try (Statement statement = handler.getConnection().createStatement();
+          ResultSet resultSet =
+              statement.executeQuery(
+                  "SELECT content, creation_time, created_by FROM memory WHERE id = 1")) {
+        assertTrue(resultSet.next(), "The first record should exist.");
+        assertEquals("first memory", resultSet.getString("content"));
+        assertEquals("tester", resultSet.getString("created_by"));
+        assertTrue(
+            resultSet.getString("creation_time") != null
+                && !resultSet.getString("creation_time").isEmpty());
+      }
+    }
+  }
+
+  /** Ensures an existing database with a consistent structure is accepted and reused. */
+  @Test
+  public void reopensExistingDatabaseWithConsistentStructure(@TempDir Path tempDir)
+      throws Exception {
+    try (DataBaseHandler handler = new DataBaseHandler(tempDir)) {
+      assertEquals(1, handler.addMemory("first memory", "tester"));
+    }
+    try (DataBaseHandler handler = new DataBaseHandler(tempDir)) {
+      assertEquals(2, handler.addMemory("second memory", "tester"));
+      try (Statement statement = handler.getConnection().createStatement();
+          ResultSet resultSet = statement.executeQuery("SELECT COUNT(*) FROM memory")) {
+        assertTrue(resultSet.next(), "The table should contain rows.");
+        assertEquals(2, resultSet.getInt(1));
+      }
+    }
+  }
+
+  /** Ensures a memory table with incompatible columns is rejected. */
+  @Test
+  public void rejectsTableWithIncompatibleColumns(@TempDir Path tempDir) throws Exception {
+    createTable(
+        tempDir,
+        "CREATE TABLE memory (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            + "content TEXT NOT NULL, owner TEXT NOT NULL)");
+    SQLException exception = assertThrows(SQLException.class, () -> new DataBaseHandler(tempDir));
+    assertTrue(
+        exception.getMessage().contains("does not match the expected structure"),
+        "The error should describe the mismatch: " + exception.getMessage());
+  }
+
+  /** Ensures a memory table whose id column lacks AUTOINCREMENT is rejected. */
+  @Test
+  public void rejectsTableWithoutAutoIncrement(@TempDir Path tempDir) throws Exception {
+    createTable(
+        tempDir,
+        "CREATE TABLE memory (id INTEGER PRIMARY KEY, content TEXT NOT NULL, "
+            + "creation_time TEXT NOT NULL, created_by TEXT NOT NULL)");
+    SQLException exception = assertThrows(SQLException.class, () -> new DataBaseHandler(tempDir));
+    assertTrue(
+        exception.getMessage().contains("AUTOINCREMENT"),
+        "The error should mention AUTOINCREMENT: " + exception.getMessage());
+  }
+
+  private static void createTable(Path tempDir, String createTableSql) throws SQLException {
+    try (Connection connection =
+        DriverManager.getConnection("jdbc:sqlite:" + tempDir.resolve("global_memory.db"))) {
+      try (Statement statement = connection.createStatement()) {
+        statement.execute(createTableSql);
+      }
+    }
+  }
+}

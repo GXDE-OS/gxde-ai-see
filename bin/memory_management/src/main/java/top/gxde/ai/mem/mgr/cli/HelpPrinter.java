@@ -16,18 +16,12 @@
 
 package top.gxde.ai.mem.mgr.cli;
 
-/**
- * Class for printing help for CLI mode.
- */
+/** Class for printing help for CLI mode. */
 public class HelpPrinter {
-  /**
-   * The default constructor.
-   */
+  /** The default constructor. */
   public HelpPrinter() {}
 
-  /**
-   * Prints help for CLI mode.
-   */
+  /** Prints help for CLI mode. */
   public static void printHelp() {
     System.out.println("Commands: ");
     System.out.println("\texit: Quits the CLI interface.");

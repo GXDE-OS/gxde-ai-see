@@ -18,15 +18,11 @@ package top.gxde.ai.mem.mgr;
 
 import top.gxde.ai.mem.mgr.cli.ReplHandler;
 
-/**
- * Entry point of GXDE AI memory management program.
- */
+/** Entry point of GXDE AI memory management program. */
 public class Main {
   private static boolean isExternalModeSet = false;
 
-  /**
-   * Prints out help information for this program.
-   */
+  /** Prints out help information for this program. */
   public static void printHelp() {
     System.out.println("GXDE AI Memory Management REL 1.0.0");
     System.out.println("====================================");
@@ -38,6 +34,7 @@ public class Main {
 
   /**
    * Handles single argument.
+   *
    * @param curArg The current argument.
    */
   public static void handleArg(String curArg) {
@@ -52,8 +49,8 @@ public class Main {
   }
 
   /**
-   * The main entry point of program that prints help, runs the CLI REPL main loop, and handles
-   * SDK calls.
+   * The main entry point of program that prints help, runs the CLI REPL main loop, and handles SDK
+   * calls.
    *
    * @param args The arguments passed in to the program.
    */
@@ -66,7 +63,7 @@ public class Main {
 
     if (!isExternalModeSet) {
       ReplHandler replHandler = new ReplHandler();
-      replHandler.startREPL();
+      replHandler.startRepl();
     }
   }
 }

@@ -17,23 +17,18 @@
 package top.gxde.ai.mem.mgr.utils;
 
 import dev.dirs.ProjectDirectories;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/**
- * Handles paths across different systems.
- */
+/** Handles paths across different systems. */
 public class PathHandler {
   private static final String ORGANIZATION_NAME = "gxde";
   private static final String APPLICATION_NAME = "gxde-ai-mem-mgr";
-  private static final ProjectDirectories BASE_DIR = ProjectDirectories.from(null,
-      ORGANIZATION_NAME, APPLICATION_NAME);
+  private static final ProjectDirectories BASE_DIR =
+      ProjectDirectories.from(null, ORGANIZATION_NAME, APPLICATION_NAME);
 
-  /**
-   * The default handler.
-   */
+  /** The default handler. */
   public PathHandler() {}
 
   /**
