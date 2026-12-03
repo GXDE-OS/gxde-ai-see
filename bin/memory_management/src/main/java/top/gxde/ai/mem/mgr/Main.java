@@ -16,10 +16,14 @@
 
 package top.gxde.ai.mem.mgr;
 
+import top.gxde.ai.mem.mgr.cli.ReplHandler;
+
 /**
  * Entry point of GXDE AI memory management program.
  */
 public class Main {
+  private static boolean isExternalModeSet = false;
+
   /**
    * Prints out help information for this program.
    */
@@ -29,6 +33,7 @@ public class Main {
     System.out.println("Usage: gxde-ai-mem <Options>");
     System.out.println("Options: ");
     System.out.println("\t-h, --help: Prints out this message.");
+    System.out.println("\t-e, --external: Starts serialized server for external process.");
   }
 
   /**
@@ -38,6 +43,11 @@ public class Main {
   public static void handleArg(String curArg) {
     if (curArg.equals("-h") || curArg.equals("--help")) {
       printHelp();
+    } else if (curArg.equals("-e") || curArg.equals("--external")) {
+      isExternalModeSet = true;
+      System.err.println("This feature is NOT implemented yet.");
+    } else {
+      System.err.println("Skipping unknown argument: \"" + curArg + "\"...");
     }
   }
 
@@ -52,6 +62,11 @@ public class Main {
       for (String curArg : args) {
         handleArg(curArg);
       }
+    }
+
+    if (!isExternalModeSet) {
+      ReplHandler replHandler = new ReplHandler();
+      replHandler.startREPL();
     }
   }
 }
