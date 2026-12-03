@@ -88,7 +88,33 @@ export function App() {
     }
   }, [bridge, accountId, billedRequests, automaticBilling])
   const modes = useModes(bridge)
-  const [draft, setDraft] = useState('')
+  /** 草稿按会话保存；还没发出去的「新对话」按工作区分开。 */
+  const draftKey = chat.current?.id ?? `new:${chat.workspace ?? ''}`
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const draft = drafts[draftKey] ?? ''
+  const setDraft = useCallback((text: string) => {
+    setDrafts(current => ({ ...current, [draftKey]: text }))
+  }, [draftKey])
+  const setDraftFor = useCallback((key: string, text: string) => {
+    setDrafts(current => ({ ...current, [key]: text }))
+  }, [])
+  const [sendOnEnter, setSendOnEnter] = useState(true)
+  useEffect(() => {
+    if (bridge === null) return
+    let alive = true
+    const load = () => {
+      void bridge.settings().then((settings) => {
+        if (alive) setSendOnEnter(settings.sendOnEnter !== false)
+      })
+    }
+    load()
+    // 原生设置窗口保存后回到页面，重新读一次。
+    window.addEventListener('focus', load)
+    return () => {
+      alive = false
+      window.removeEventListener('focus', load)
+    }
+  }, [bridge])
   const [attachments, setAttachments] = useState<Attachment[]>([])
   const [thumbnails, setThumbnails] = useState<Record<string, { thumbnail: string; size: number }>>({})
   // Title for the conversation an ask from the panel starts.
@@ -104,13 +130,11 @@ export function App() {
   const open = useCallback((id: string | null) => {
     setAskTitle(undefined)
     setAttachments([])
-    if (chat.workspace !== (chat.conversations.find(item => item.id === id)?.workspace ?? null)) setDraft('')
     openChat(id)
-  }, [openChat, chat.workspace, chat.conversations])
+  }, [openChat])
 
   const openWorkspace = (path: string) => {
     setAskTitle(undefined)
-    setDraft('')
     setAttachments([])
     chat.openWorkspace(path)
   }
@@ -126,9 +150,12 @@ export function App() {
   }
 
   const insert = useCallback((text: string) => {
-    setDraft(current => current === '' || current.endsWith('\n') ? current + text : `${current}\n${text}`)
+    setDrafts(current => {
+      const value = current[draftKey] ?? ''
+      return { ...current, [draftKey]: value === '' || value.endsWith('\n') ? value + text : `${value}\n${text}` }
+    })
     setFocusRequest(n => n + 1)
-  }, [])
+  }, [draftKey])
 
   const addAttachments = useCallback((files: Attachment[]) => {
     if (files.length === 0) return
@@ -176,7 +203,7 @@ export function App() {
     if (bridge === null) return
     const off = bridge.on('askRequested', (text, files) => {
       openChat(null)
-      setDraft(text)
+      setDraftFor(`new:${chat.workspace ?? ''}`, text)
       setAttachments(files.map(file => ({ path: file, name: fileName(file), image: false })))
       const title = text === '' ? fileName(files[0] ?? '') : text.replace(/\s+/g, ' ').trim().slice(0, 24)
       setAskTitle(title === '' ? undefined : title)
@@ -185,12 +212,11 @@ export function App() {
     // Asks queued before the page listened arrive now.
     bridge.ready()
     return off
-  }, [bridge, openChat, addAttachments])
+  }, [bridge, openChat, addAttachments, setDraftFor, chat.workspace])
 
   useEffect(() => bridge?.on('turnRevealRequested', () => {
     const running = chat.conversations.find(item => item.id === chat.runningId)
     if (running && (running.workspace ?? null) !== chat.workspace) {
-      setDraft('')
       setAttachments([])
       setAskTitle(undefined)
     }
@@ -233,7 +259,6 @@ export function App() {
               return
             }
             if (path === chat.workspace) {
-              setDraft('')
               setAttachments([])
               setAskTitle(undefined)
             }
@@ -276,6 +301,7 @@ export function App() {
           )}
           notice={notice}
           focusRequest={focusRequest}
+          sendOnEnter={sendOnEnter}
           onAttach={bridge === null ? undefined : pickAttachments}
           attachments={attachments.map(item => ({ path: item.path, name: item.name, thumbnail: thumbnails[item.path]?.thumbnail ?? '', size: thumbnails[item.path]?.size }))}
           onRemoveAttachment={removeAttachment}

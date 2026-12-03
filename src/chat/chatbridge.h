@@ -71,8 +71,11 @@ public:
     /** 附件缩略图（data URL），非图片或读不出来返回空。 */
     Q_INVOKABLE qint64 attachmentSize(const QString &path) const;
     Q_INVOKABLE QString attachmentPreview(const QString &path) const;
-    /** 让 AI Core 按账号从上游拉取模型列表。 */
-    Q_INVOKABLE void fetchAccountModels(int callId, const QString &accountId);
+    /** 让 AI Core 按账号（或表单里的地址/协议/密钥）从上游拉取模型列表。 */
+    Q_INVOKABLE void fetchAccountModels(int callId, const QString &accountId,
+                                        const QString &baseUrl = QString(),
+                                        const QString &protocol = QString(),
+                                        const QString &apiKey = QString());
     /** Let the user pick local files; answers with [{path, name, image}]. */
     Q_INVOKABLE void pickWorkspace(int callId);
     Q_INVOKABLE void pickAttachments(int callId, const QString &workspace);

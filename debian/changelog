@@ -1,3 +1,12 @@
+gxde-ai-see (1.0.5~beta4) unstable; urgency=medium
+
+  * 账号对话框：模型列表改为勾选式，「获取模型」无需先保存账号
+  * 计费价格：币种改为双语下拉，默认按服务商/区域推断
+  * 联网搜索：默认收起其它服务商密钥，使用当前账号 API Key
+  * 输入框：回车发送（可在设置中关闭），切换会话保留草稿
+
+ -- CharOfString <root@charofstring.cc>  Thu, 03 Dec 2026 21:51:27 +0800
+
 gxde-ai-see (1.0.5~beta3) unstable; urgency=medium
 
   * 在Wayland上默认启用IME

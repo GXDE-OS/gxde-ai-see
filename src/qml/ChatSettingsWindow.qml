@@ -22,6 +22,7 @@ GX.GXSettingsDialog {
     readonly property var active: accounts.find(a => a.id === activeId)
     readonly property var selected: accounts.find(a => a.id === selectedId) || active || accounts[0]
     property var keys: []
+    property bool advancedKeys: false
     property string accountBillingText: ""
     property bool queryingBilling: false
     onSelectedChanged: accountBillingText = ""
@@ -79,6 +80,7 @@ GX.GXSettingsDialog {
     }
     onOpened: {
         const current = bridge.settings()
+        setValue("general.chat.sendOnEnter", current.sendOnEnter !== false)
         setValue("general.chat.portal", current.portalEnabled)
         setValue("general.chat.mcp", current.mcpServers)
         setValue("general.chat.prompt", current.systemPrompt)
@@ -92,6 +94,7 @@ GX.GXSettingsDialog {
         {key:"accounts", name:qsTr("模型账号"), groups:[{key:"providers", options:[{key:"list",type:"accounts"}]}]},
         {key:"search", name:qsTr("联网搜索"), groups:[{key:"keys", options:[{key:"providers",type:"keys"}]}]},
         {key:"general", name:qsTr("通用设置"), groups:[{key:"chat", options:[
+            {key:"sendOnEnter",type:"checkbox",text:qsTr("回车发送消息（关闭后用 Ctrl+Enter）"),default:true},
             {key:"portal",type:"checkbox",text:qsTr("拖拽时唤起传送门"),default:true},
             {key:"mcp",type:"multiline",label:qsTr("MCP 服务器（JSON 数组）"),default:""},
             {key:"prompt",type:"multiline",label:qsTr("额外系统提示词"),default:""},
@@ -187,13 +190,24 @@ GX.GXSettingsDialog {
             required property var dialog
             required property var option
             width: root.fieldWidth
-            spacing: 16
+            spacing: 12
+            GX.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: qsTr("留空即可：联网搜索会使用当前模型账号的 API Key（DeepSeek、DashScope 等支持该回退）。")
+            }
+            GX.Button {
+                Layout.minimumHeight: root.controlHeight
+                text: root.advancedKeys ? qsTr("收起其它服务商") : qsTr("高级：配置其它服务商")
+                onClicked: root.advancedKeys = !root.advancedKeys
+            }
             Repeater {
                 model: root.keys
                 delegate: ColumnLayout {
                     id: keyRow
                     required property int index
                     required property var modelData
+                    visible: root.advancedKeys
                     spacing: 6
                     Layout.bottomMargin: index === root.keys.length - 1 ? 18 : 0
                     property bool saved: modelData.saved
@@ -258,6 +272,7 @@ GX.GXSettingsDialog {
                 highlighted: true
                 onClicked: {
                     root.generalStatus = root.bridge.saveSettings({
+                        sendOnEnter:root.value("general.chat.sendOnEnter") !== false,
                         portalEnabled:root.value("general.chat.portal"), mcpServers:root.value("general.chat.mcp"),
                         systemPrompt:root.value("general.chat.prompt")
                     })

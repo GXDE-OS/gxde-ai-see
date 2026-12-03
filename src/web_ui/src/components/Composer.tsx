@@ -64,6 +64,8 @@ export interface ComposerProps {
   notice?: string | undefined
   /** Bumped to focus the input with the caret at the end. */
   focusRequest?: number
+  /** Enter 发送（Shift+Enter 换行）；关闭后为 Ctrl+Enter 发送。 */
+  sendOnEnter?: boolean
 }
 
 // Measure before React moves the same input between the welcome page and the footer.
@@ -97,7 +99,7 @@ class ComposerFrame extends Component<{ variant: ComposerProps['variant']; attac
   }
 }
 
-export function Composer({ variant, text, onTextChange, running = false, onSend, onStop, attachments = [], onRemoveAttachment, tools, onAttach, notice, focusRequest = 0 }: ComposerProps) {
+export function Composer({ variant, text, onTextChange, running = false, onSend, onStop, attachments = [], onRemoveAttachment, tools, onAttach, notice, focusRequest = 0, sendOnEnter = true }: ComposerProps) {
   const textarea = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     const input = textarea.current
@@ -114,11 +116,14 @@ export function Composer({ variant, text, onTextChange, running = false, onSend,
     onTextChange('')
   }
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key !== 'Enter' || !event.ctrlKey || event.nativeEvent.isComposing) return
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+    if (!event.ctrlKey && !(sendOnEnter && !event.shiftKey)) return
     event.preventDefault()
     submit()
   }
-  const placeholder = variant === 'hero' ? t.placeholderHero : t.placeholder
+  const placeholder = sendOnEnter
+    ? (variant === 'hero' ? t.placeholderHeroEnter : t.placeholderEnter)
+    : (variant === 'hero' ? t.placeholderHero : t.placeholder)
 
   return (
     <ComposerFrame variant={variant} attachmentPaths={JSON.stringify(attachments.map(item => item.path))}>

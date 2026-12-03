@@ -321,6 +321,8 @@ QJsonObject ChatBridge::settings() const
                config->get(QStringLiteral("chat/mcpServers")).toString() },
              { QStringLiteral("systemPrompt"),
                config->get(QStringLiteral("chat/systemPrompt")).toString() },
+             { QStringLiteral("sendOnEnter"),
+               config->getBool(QStringLiteral("chat/sendOnEnter"), true) },
              { QStringLiteral("portalEnabled"),
                config->getBool(QStringLiteral("portal/enabled"), true) } };
 }
@@ -338,6 +340,10 @@ QString ChatBridge::saveSettings(const QJsonObject &settings)
                          config->get(QStringLiteral("chat/systemPrompt")).toString() != systemPrompt;
     config->set(QStringLiteral("chat/mcpServers"), mcp);
     config->set(QStringLiteral("chat/systemPrompt"), systemPrompt);
+    if (settings.contains(QStringLiteral("sendOnEnter"))) {
+        config->set(QStringLiteral("chat/sendOnEnter"),
+                    settings.value(QStringLiteral("sendOnEnter")).toBool(true));
+    }
     /* 传送门快捷入口：拖拽时是否唤起面板（App::onDragStarted 每次实时读取） */
     if (settings.contains(QStringLiteral("portalEnabled"))) {
         config->set(QStringLiteral("portal/enabled"),
@@ -416,11 +422,22 @@ void ChatBridge::pickAttachments(int callId, const QString &workspace)
     replyTo(callId)(attachments, QString());
 }
 
-void ChatBridge::fetchAccountModels(int callId, const QString &accountId)
+void ChatBridge::fetchAccountModels(int callId, const QString &accountId,
+                                    const QString &baseUrl, const QString &protocol,
+                                    const QString &apiKey)
 {
     QJsonObject params;
     if (!accountId.isEmpty()) {
         params.insert(QStringLiteral("accountId"), accountId);
+    }
+    if (!baseUrl.isEmpty()) {
+        params.insert(QStringLiteral("baseUrl"), baseUrl);
+    }
+    if (!protocol.isEmpty()) {
+        params.insert(QStringLiteral("protocol"), protocol);
+    }
+    if (!apiKey.isEmpty()) {
+        params.insert(QStringLiteral("apiKey"), apiKey);
     }
     AiCore::instance()->call(QStringLiteral("gxde-ai-core/auth/providers/models"), params,
                              replyTo(callId));

@@ -193,6 +193,8 @@ export interface ChatSettings {
   /** JSON array text, as the user wrote it. */
   mcpServers: string
   systemPrompt: string
+  /** 回车发送消息；关闭后为 Ctrl+Enter。 */
+  sendOnEnter: boolean
   /** 拖拽时是否唤起传送门面板（「传送门快捷入口」）。 */
   portalEnabled: boolean
 }
@@ -243,7 +245,7 @@ interface RawBridge extends RawSignals {
   pickAttachments: QtMethod<[callId: number, workspace: string], Attachment[]>
   attachmentSize: QtMethod<[path: string], number>
   attachmentPreview: QtMethod<[path: string], string>
-  fetchAccountModels: QtMethod<[callId: number, accountId: string]>
+  fetchAccountModels: QtMethod<[callId: number, accountId: string, baseUrl: string, protocol: string, apiKey: string]>
 }
 
 declare global {
@@ -419,10 +421,10 @@ export class Bridge {
     return this.invoke(this.raw.saveImage, base64)
   }
 
-  /** 按账号从上游（供应商 API）拉取模型列表。 */
-  fetchAccountModels(accountId: string): Promise<unknown> {
+  /** 按账号（或尚未保存的表单值）从上游（供应商 API）拉取模型列表。 */
+  fetchAccountModels(accountId: string, baseUrl = '', protocol = '', apiKey = ''): Promise<unknown> {
     return this.request((id) => {
-      this.raw.fetchAccountModels(id, accountId)
+      this.raw.fetchAccountModels(id, accountId, baseUrl, protocol, apiKey)
     })
   }
 

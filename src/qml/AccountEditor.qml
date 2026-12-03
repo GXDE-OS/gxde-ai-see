@@ -16,19 +16,55 @@ GX.GXAbstractDialog {
     readonly property var preset: providers[providerBox.currentIndex]
     readonly property var endpoints: typeof preset?.baseUrl === "string" ? [{url:preset.baseUrl}] : (preset?.baseUrl || [])
     readonly property var protocols: ["openai", "anthropic", "gemini"]
-    readonly property var ids: Array.from(new Set(models.text.split(/[,，\n]/).map(s => s.trim()).filter(Boolean)))
+    /** 勾选进账号的模型，顺序即保存顺序。 */
+    property var selected: []
+    readonly property var ids: selected
     property var discoveredModels: []
-    readonly property var metadata: (original?.models || []).map(model =>
-        Object.assign({}, discoveredModels.find(entry => entry.id === model.id), model))
-        .concat(discoveredModels, preset?.models || [])
+    /** 可勾选的模型目录：账号已有、预设、上游拉取，按 id 去重。 */
+    readonly property var catalog: {
+        const list = []
+        const seen = Object.create(null)
+        const push = entry => {
+            const id = typeof entry === "string" ? entry : entry?.id
+            if (!id || seen[id]) return
+            seen[id] = true
+            list.push(typeof entry === "string" ? {id:id} : entry)
+        }
+        ;(original?.models || []).forEach(push)
+        ;(preset?.models || []).forEach(push)
+        discoveredModels.forEach(push)
+        return list
+    }
+    readonly property var metadata: catalog
     property var windows: ({})
     property var prices: ({})
     property string defaultId: ""
+    property string defaultCurrency: "USD"
     property string editingWindow: ""
     property string problem: ""
     property bool fetching: false
     readonly property string target: ids.includes(editingWindow) ? editingWindow : defaultModel.currentText
 
+    function currencyForUrl(url) {
+        const value = String(url)
+        if (value.indexOf("coding-intl.dashscope.aliyuncs.com") >= 0) return "USD"
+        return value.indexOf("api.deepseek.com") >= 0 || value.indexOf("dashscope.aliyuncs.com") >= 0 ? "CNY" : "USD"
+    }
+    function toggleModel(id, checked) {
+        if (checked) {
+            if (!selected.includes(id)) selected = selected.concat([id])
+        } else {
+            selected = selected.filter(value => value !== id)
+        }
+    }
+    function addModels(text) {
+        const added = Array.from(new Set(String(text).split(/[,，\n]/).map(s => s.trim()).filter(Boolean)))
+        if (!added.length) return
+        const next = discoveredModels.slice()
+        for (const id of added) if (!next.some(entry => entry.id === id)) next.push({id:id})
+        discoveredModels = next
+        selected = Array.from(new Set(selected.concat(added)))
+    }
     function choosePreset() {
         discoveredModels = []
         windows = Object.create(null)
@@ -36,7 +72,8 @@ GX.GXAbstractDialog {
         protocol.currentIndex = Math.max(0, protocols.indexOf(preset.protocol || "openai"))
         urlField.text = endpoints[0]?.url || ""
         if (!original || !nameField.text) nameField.text = preset.id === "custom" ? "" : preset.label
-        models.text = (preset.models || []).map(m => m.id).join(", ")
+        selected = (preset.models || []).map(m => m.id)
+        defaultCurrency = currencyForUrl(urlField.text)
     }
     Component.onCompleted: {
         const preferred = original?.providerId || "deepseek"
@@ -48,21 +85,27 @@ GX.GXAbstractDialog {
             urlField.text = original.baseUrl
             nameField.text = original.name
             protocol.currentIndex = protocols.indexOf(original.protocol)
-            models.text = original.models.map(m => m.id).join(", ")
+            selected = original.models.map(m => m.id)
             defaultId = original.model
+            defaultCurrency = original.defaultCurrency || currencyForUrl(original.baseUrl)
         }
     }
     function fetchModels() {
+        problem = ""
+        if (!original?.id && !keyField.text.trim()) { problem = qsTr("请先填写 API Key"); return }
         fetching = true
-        owner.request("fetchAccountModels", [original.id], (result, error) => {
+        owner.request("fetchAccountModels", [original?.id || "", urlField.text.trim(), protocol.currentText, keyField.text.trim()], (result, error) => {
             fetching = false
             const upstream = result?.models || result || []
-            const names = Array.isArray(upstream) ? upstream.map(v => typeof v === "string" ? v : v?.id).filter(Boolean) : []
-            problem = error || (!names.length ? qsTr("未取得模型列表") : "")
-            if (!problem) {
-                discoveredModels = upstream.filter(value => typeof value === "object")
-                models.text = Array.from(new Set(names)).join(", ")
-            }
+            const entries = Array.isArray(upstream)
+                ? upstream.map(value => typeof value === "string" ? {id:value} : value).filter(entry => !!entry?.id)
+                : []
+            problem = error || (!entries.length ? qsTr("未取得模型列表") : "")
+            if (problem) return
+            discoveredModels = entries
+            if (typeof result?.defaultCurrency === "string") defaultCurrency = result.defaultCurrency
+            const configured = entries.filter(entry => entry.configured === true).map(entry => entry.id)
+            if (configured.length) selected = configured
         })
     }
     function save() {
@@ -75,6 +118,7 @@ GX.GXAbstractDialog {
         const entries = []
         for (const id of ids) {
             const entry = Object.assign({}, metadata.find(m => m.id === id) || {id:id})
+            delete entry.configured
             const raw = windows[id]
             if (raw === "") delete entry.contextWindowSize
             else if (raw !== undefined) {
@@ -107,6 +151,13 @@ GX.GXAbstractDialog {
         objectName: "modelPricingDialog"
         property string modelId: ""
         property var draft: ({})
+        readonly property var currencyCodes: ["CNY", "USD", "EUR", "HKD", "JPY", "GBP", "TWD", "SGD"]
+        readonly property var currencyLabels: [
+            qsTr("CNY 人民币 (Chinese Yuan)"), qsTr("USD 美元 (US Dollar)"),
+            qsTr("EUR 欧元 (Euro)"), qsTr("HKD 港币 (Hong Kong Dollar)"),
+            qsTr("JPY 日元 (Japanese Yen)"), qsTr("GBP 英镑 (Pound Sterling)"),
+            qsTr("TWD 新台币 (New Taiwan Dollar)"), qsTr("SGD 新加坡元 (Singapore Dollar)")
+        ]
         readonly property bool valid: /^[A-Z]{3}$/.test(String(draft.currency || "").trim().toUpperCase())
             && ["input", "output"].every(key => String(draft[key] || "").trim() !== "")
             && ["input", "output", "cachedRead", "cachedWrite"].every(key =>
@@ -121,9 +172,11 @@ GX.GXAbstractDialog {
             modelId = id
             const price = Object.prototype.hasOwnProperty.call(editor.prices, id)
                 ? editor.prices[id] : editor.metadata.find(model => model.id === id)?.pricing
-            draft = {currency: price?.currency || "USD", input: String(price?.input ?? ""),
+            draft = {currency: price?.currency || editor.defaultCurrency, input: String(price?.input ?? ""),
                 output: String(price?.output ?? ""), cachedRead: String(price?.cachedRead ?? ""),
                 cachedWrite: String(price?.cachedWrite ?? "")}
+            /* 自定义币种输入框只在币种不在下拉列表时填入，避免与下拉框互相覆盖。 */
+            currencyCustom.text = currencyCodes.indexOf(String(draft.currency)) < 0 ? String(draft.currency) : ""
             open()
         }
         onOpened: {
@@ -155,9 +208,37 @@ GX.GXAbstractDialog {
                 wrapMode: Text.Wrap
                 text: qsTr("单价以每百万 tokens 计。缓存价格留空时使用输入单价；上游报告的费用优先。")
             }
+            RowLayout {
+                Layout.fillWidth: true
+                GX.Label { Layout.preferredWidth: 150; text: qsTr("币种"); wrapMode: Text.Wrap }
+                GX.ComboBox {
+                    id: currencyBox
+                    Layout.fillWidth: true
+                    Layout.minimumHeight: 32
+                    model: priceDialog.currencyLabels
+                    currentIndex: priceDialog.currencyCodes.indexOf(String(priceDialog.draft.currency || ""))
+                    onActivated: index => {
+                        const next = Object.assign({}, priceDialog.draft)
+                        next.currency = priceDialog.currencyCodes[index]
+                        priceDialog.draft = next
+                        currencyCustom.text = ""
+                    }
+                }
+                GX.TextField {
+                    id: currencyCustom
+                    Layout.preferredWidth: 92
+                    Layout.minimumHeight: 32
+                    placeholderText: qsTr("自定义")
+                    inputMethodHints: Qt.ImhLatinOnly
+                    onTextEdited: {
+                        const next = Object.assign({}, priceDialog.draft)
+                        next.currency = text.trim()
+                        priceDialog.draft = next
+                    }
+                }
+            }
             Repeater {
                 model: [
-                    {key:"currency", label:qsTr("币种（ISO 代码）")},
                     {key:"input", label:qsTr("输入单价")},
                     {key:"output", label:qsTr("输出单价")},
                     {key:"cachedRead", label:qsTr("缓存读取单价")},
@@ -171,7 +252,7 @@ GX.GXAbstractDialog {
                         Layout.fillWidth: true
                         Layout.minimumHeight: 32
                         text: priceDialog.draft[modelData.key] || ""
-                        inputMethodHints: modelData.key === "currency" ? Qt.ImhLatinOnly : Qt.ImhFormattedNumbersOnly
+                        inputMethodHints: Qt.ImhFormattedNumbersOnly
                         onTextEdited: {
                             const next = Object.assign({}, priceDialog.draft)
                             next[modelData.key] = text
@@ -235,14 +316,61 @@ GX.GXAbstractDialog {
                     readonly property string docs: editor.endpoints.find(e => e.url === urlField.text)?.documentationUrl || ""
                     visible: !!docs; text: qsTr("获取密钥说明"); onClicked: Qt.openUrlExternally(docs)
                 }
-                GX.Label { text: qsTr("模型列表（以逗号分隔）") }
+                GX.Label { text: qsTr("模型列表") }
                 RowLayout {
                     Layout.fillWidth: true
-                    GX.TextField { id: models; Layout.fillWidth: true }
+                    GX.TextField {
+                        id: manual
+                        Layout.fillWidth: true
+                        placeholderText: qsTr("手动添加模型 ID，多个用逗号分隔")
+                        onAccepted: {
+                            editor.addModels(text)
+                            text = ""
+                        }
+                    }
                     GX.Button {
-                        enabled: !!editor.original?.id && !editor.fetching
+                        text: qsTr("添加")
+                        enabled: !!manual.text.trim()
+                        onClicked: {
+                            editor.addModels(manual.text)
+                            manual.text = ""
+                        }
+                    }
+                    GX.Button {
+                        enabled: !editor.fetching
                         text: editor.fetching ? qsTr("读取中…") : qsTr("获取模型")
                         onClicked: editor.fetchModels()
+                    }
+                }
+                GX.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: qsTr("勾选要加入账号的模型（共 %1 个）").arg(editor.catalog.length)
+                    visible: editor.catalog.length > 0
+                }
+                ListView {
+                    id: modelList
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.min(220, contentHeight)
+                    visible: editor.catalog.length > 0
+                    clip: true
+                    model: editor.catalog
+                    boundsBehavior: Flickable.StopAtBounds
+                    delegate: RowLayout {
+                        required property var modelData
+                        width: modelList.width
+                        spacing: 8
+                        GX.CheckBox {
+                            text: modelData.id
+                            checked: editor.selected.includes(modelData.id)
+                            onToggled: editor.toggleModel(modelData.id, checked)
+                        }
+                        GX.Label {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignRight
+                            opacity: 0.6
+                            text: modelData.contextWindowSize ? qsTr("%1 tokens").arg(Number(modelData.contextWindowSize).toLocaleString(Qt.locale(), 'f', 0)) : ""
+                        }
                     }
                 }
                 GX.Label { text: qsTr("默认模型") }

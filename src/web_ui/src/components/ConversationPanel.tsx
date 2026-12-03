@@ -74,6 +74,8 @@ export interface ConversationPanelProps {
   tools: ReactNode
   notice: string | undefined
   focusRequest: number
+  /** 回车发送消息；关闭后为 Ctrl+Enter。 */
+  sendOnEnter: boolean
   /** The composer's + button: pick files to attach. */
   onAttach?: (() => void) | undefined
   /** 待发送附件，显示在输入框上方。 */
@@ -88,7 +90,7 @@ export interface ConversationPanelProps {
 }
 
 export function ConversationPanel({
-  accountBilling, workspaceName, conversation, running, busy, activityAt, approval, draft, onDraftChange, tools, notice, focusRequest, onAttach, attachments, onRemoveAttachment, onSend, onStop, onAnswer, onRetry, onEdit, onFork,
+  accountBilling, workspaceName, conversation, running, busy, activityAt, approval, draft, onDraftChange, tools, notice, focusRequest, sendOnEnter, onAttach, attachments, onRemoveAttachment, onSend, onStop, onAnswer, onRetry, onEdit, onFork,
 }: ConversationPanelProps) {
   const hero = conversation === undefined
   const phase = hero ? 'hero' : 'active'
@@ -189,6 +191,7 @@ export function ConversationPanel({
                       tools={tools}
                       notice={notice}
                       focusRequest={focusRequest}
+                      sendOnEnter={sendOnEnter}
                       onAttach={onAttach}
                       attachments={attachments}
                       onRemoveAttachment={onRemoveAttachment}

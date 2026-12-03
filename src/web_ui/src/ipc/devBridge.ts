@@ -229,7 +229,7 @@ export function installDevBridge() {
         return {}
       })
     },
-    settings: (done: Callback) => done?.(read<ChatSettings>(SETTINGS, { mcpServers: '', systemPrompt: '', portalEnabled: true })),
+    settings: (done: Callback) => done?.(read<ChatSettings>(SETTINGS, { mcpServers: '', systemPrompt: '', sendOnEnter: true, portalEnabled: true })),
     saveSettings: (settings: ChatSettings, done: Callback) => {
       const mcp = settings.mcpServers.trim()
       let valid = mcp === ''
@@ -245,7 +245,7 @@ export function installDevBridge() {
     saveImage: (_base64: string, done: Callback) => done?.(`/tmp/gxde-dev-${crypto.randomUUID()}.png`),
     attachmentSize: (_path: string, done: Callback) => done?.(34330),
     attachmentPreview: (_path: string, done: Callback) => done?.(''),
-    fetchAccountModels: (callId: number) => {
+    fetchAccountModels: (callId: number, _accountId: string, _baseUrl: string, _protocol: string, _apiKey: string) => {
       reply(callId, () => ({ models: PRESETS[0]!.models.map(item => item.id) }))
     },
     openWorkspaceDialog: (id: number, deleting: boolean, path: string, name: string, count: number) => {

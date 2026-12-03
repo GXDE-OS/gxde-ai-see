@@ -94,15 +94,11 @@ function AccountEditor({ bridge, presets, original, onCancel, onSave }: {
     setModels(idsOf(next?.models).join(', '))
   }
 
-  /** 让 AI Core 用这个账号的 API Key 去上游拉模型列表 */
+  /** 让 AI Core 用这个账号的 API Key（或表单里刚填的值）去上游拉模型列表 */
   const fetchUpstream = () => {
-    if (original?.id === undefined) {
-      setFetchError(t.fetchModelsNeedSaved)
-      return
-    }
     setFetching(true)
     setFetchError('')
-    void bridge.fetchAccountModels(original.id).then((result: unknown) => {
+    void bridge.fetchAccountModels(original?.id ?? '', baseUrl.trim(), protocol, apiKey.trim()).then((result: unknown) => {
       setFetching(false)
       const payload = result as { models?: unknown } | unknown[] | null
       const list = Array.isArray(payload) ? payload : (payload as { models?: unknown } | null)?.models
@@ -424,18 +420,20 @@ function SearchKeys({ bridge }: { bridge: Bridge }) {
 export function SettingsDialog({ bridge, accounts, onClose }: { bridge: Bridge; accounts: AccountsSource; onClose: () => void }) {
   const [mcpServers, setMcpServers] = useState<string | null>(null)
   const [systemPrompt, setSystemPrompt] = useState('')
+  const [sendOnEnter, setSendOnEnter] = useState(true)
   const [portalEnabled, setPortalEnabled] = useState(true)
   const [problem, setProblem] = useState('')
   useEffect(() => {
     void bridge.settings().then((settings) => {
       setMcpServers(settings.mcpServers)
       setSystemPrompt(settings.systemPrompt)
+      setSendOnEnter(settings.sendOnEnter !== false)
       setPortalEnabled(settings.portalEnabled)
     })
   }, [bridge])
   const save = () => {
     if (mcpServers === null) return
-    void bridge.saveSettings({ mcpServers, systemPrompt, portalEnabled }).then((error) => {
+    void bridge.saveSettings({ mcpServers, systemPrompt, sendOnEnter, portalEnabled }).then((error) => {
       if (error === '') onClose()
       else setProblem(error)
     })
@@ -457,6 +455,18 @@ export function SettingsDialog({ bridge, accounts, onClose }: { bridge: Bridge; 
     >
       <Accounts bridge={bridge} source={accounts} />
       <SearchKeys bridge={bridge} />
+      <section className={css.section}>
+        <label className={css.checkRow}>
+          <input
+            type="checkbox"
+            checked={sendOnEnter}
+            disabled={mcpServers === null}
+            onChange={(event) => { setSendOnEnter(event.target.checked) }}
+          />
+          <span>{t.sendOnEnter}</span>
+        </label>
+        <p className={css.hint}>{t.sendOnEnterHint}</p>
+      </section>
       <section className={css.section}>
         <h3 className={css.heading}>{t.portalSection}</h3>
         <label className={css.checkRow}>
