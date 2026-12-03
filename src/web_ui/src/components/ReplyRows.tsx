@@ -25,6 +25,7 @@ import tr from '../vendor/dsh/tool/ToolRow.module.css'
 import { writeClipboard } from '../vendor/dsh/primitives/clipboard'
 import { MaskIcon } from './MaskIcon'
 import css from './ReplyRows.module.css'
+import { SubagentCard } from './SubagentCard'
 
 type ToolState = 'preparing' | 'running' | 'ok' | 'error' | 'stopped'
 
@@ -82,6 +83,10 @@ function ShellDetails({ part, settled }: { part: Extract<ReplyPart, { type: 'too
 }
 
 export function ToolRow({ part, turnRunning }: { part: Extract<ReplyPart, { type: 'tool' }>; turnRunning: boolean }) {
+  return part.subagent ? <SubagentCard part={part} turnRunning={turnRunning} /> : <StandardToolRow part={part} turnRunning={turnRunning} />
+}
+
+function StandardToolRow({ part, turnRunning }: { part: Extract<ReplyPart, { type: 'tool' }>; turnRunning: boolean }) {
   const settled = part.status === 'completed' || part.status === 'failed'
   const state: ToolState = !settled && !turnRunning ? 'stopped'
     : part.status === 'pending' ? 'preparing'

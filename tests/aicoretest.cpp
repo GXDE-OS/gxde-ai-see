@@ -170,6 +170,7 @@ int main(int argc, char *argv[])
     /* reasoning of the running step, see ChatClient::thought */
     QString thoughts;
     QVector<QJsonArray> taskPlans;
+    QVector<QJsonObject> childProgress;
     QString shellCommand, shellOutput;
     QVector<Step> steps;
     int stepsUsers = -1;
@@ -208,6 +209,31 @@ int main(int argc, char *argv[])
             return text == QStringLiteral("retained tools=1") ? QString() : text;
         } });
 
+    steps.append(Step{
+        QStringLiteral("read-only subagents run concurrently and return both reports"), QStringLiteral("parallel-children"),
+        { user(QStringLiteral("delegate read parallel")) }, QStringLiteral("yolo"), false,
+        [&](const QString &text, int permissions) -> QString {
+            return text == "read agent reports=2" && permissions == 0 && childProgress.size() >= 4
+                ? QString() : QStringLiteral("parallel agents did not complete: ") + text;
+        } });
+    steps.append(Step{
+        QStringLiteral("cancelling the parent stops a child awaiting permission"), QStringLiteral("cancel-child"),
+        { user(QStringLiteral("delegate test")) }, QStringLiteral("default"), true,
+        [](const QString &, int) -> QString { return {}; } });
+    for (const QString &agentMode : { QStringLiteral("default"), QStringLiteral("yolo") }) {
+        steps.append(Step{
+            QStringLiteral("subagent inherits custom provider and streams approved tools in ") + agentMode,
+            QStringLiteral("child-") + agentMode, { user(QStringLiteral("delegate test")) }, agentMode, false,
+            [&, agentMode](const QString &text, int permissions) -> QString {
+                bool output = false;
+                for (const QJsonObject &progress : childProgress)
+                    for (const QJsonValue &item : progress["recentActivity"].toArray())
+                        output = output || item.toObject()["output"].toString().contains("subagent-output");
+                return text.contains("child successful model=fake-model") && childProgress.size() >= 3 && output &&
+                    childProgress.constLast()["state"] == "completed" && permissions == (agentMode == "default" ? 1 : 0)
+                    ? QString() : QStringLiteral("missing child progress, output or permission: ") + text;
+            } });
+    }
     steps.append(Step{
         QStringLiteral("task planning works for custom models and emits ACP plan updates"), QStringLiteral("tasks"),
         { user(QStringLiteral("task board")) }, QStringLiteral("yolo"), false,
@@ -486,6 +512,10 @@ int main(int argc, char *argv[])
                      [&](const QString &, const QString &title, const QString &kind,
                          const QString &status, const QJsonValue &content, const QJsonValue &rawInput) {
                          out << "  tool " << title << " " << status << "\n";
+                         for (const QJsonValue &item : content.toArray()) {
+                             const auto progress = item.toObject()["_meta"].toObject()["gxde-ai-core/subagent"].toObject();
+                             if (!progress.isEmpty()) childProgress.append(progress);
+                         }
                          if (kind != QStringLiteral("execute")) return;
                          const QString command = rawInput.toObject().value(QStringLiteral("command")).toString();
                          if (!command.isEmpty()) shellCommand = command;
@@ -568,6 +598,7 @@ int main(int argc, char *argv[])
         shellOutput.clear();
         thoughts.clear();
         taskPlans.clear();
+        childProgress.clear();
         permissions = 0;
         out << "step " << step.name << "\n";
         out.flush();

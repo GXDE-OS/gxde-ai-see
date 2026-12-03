@@ -47,6 +47,7 @@ def tool_call(name, arguments):
 
 stream_attempts = {}
 parallel_start = threading.Barrier(2)
+subagent_start = threading.Barrier(2)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -128,6 +129,28 @@ class Handler(BaseHTTPRequestHandler):
                                                           "description": "verify live approval mode"})]
             else:
                 chunks = [chunk({"content": body.get("reasoning_effort", "unset")}, "stop")]
+        elif "complete_task" in tools and any("SUBAGENT_READ_TEST" in text_of(m) for m in users):
+            subagent_start.wait(timeout=20)
+            chunks = [tool_call("complete_task", {"report": {
+                "SummaryOfFindings": "parallel investigation model=" + body.get("model", ""),
+                "ExplorationTrace": [], "RelevantLocations": [],
+            }})]
+        elif asked == "delegate read parallel":
+            calls = [{"index": index, "id": "child_" + side, "type": "function", "function": {
+                "name": "invoke_agent", "arguments": json.dumps({"agent_name": "codebase_investigator", "prompt": "SUBAGENT_READ_TEST " + side}),
+            }} for index, side in enumerate(["left", "right"])]
+            chunks = [chunk({"role": "assistant", "tool_calls": calls}, "tool_calls")]
+        elif last.get("role") == "tool" and any(text_of(m).strip().endswith("delegate read parallel") for m in users):
+            results = [m for m in messages if m.get("role") == "tool"]
+            chunks = [chunk({"content": "read agent reports=" + str(len(results))}, "stop")]
+        elif "complete_task" in tools and any("SUBAGENT_TEST" in text_of(m) for m in users):
+            results = [m for m in messages if m.get("role") == "tool"]
+            if not results:
+                chunks = [tool_call("run_shell_command", {"command": "printf 'subagent-output\\n' > subagent-marker; cat subagent-marker", "description": "subagent writes a marker"})]
+            else:
+                chunks = [tool_call("complete_task", {"result": {"response": "child successful model=" + body.get("model", "")}})]
+        elif asked == "delegate test":
+            chunks = [tool_call("invoke_agent", {"agent_name": "generalist", "prompt": "SUBAGENT_TEST: write the requested marker and return a concise result."})]
         elif any(text_of(m).strip().endswith("task board") for m in users):
             results = [m for m in messages if m.get("role") == "tool"]
             if len(results) < 2:

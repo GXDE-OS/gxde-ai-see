@@ -1,4 +1,4 @@
-import type { ChatMessage, ReplyPart, StopReason, ToolCallStatus, ToolOutput } from '../ipc/bridge'
+import type { ChatMessage, ReplyPart, StopReason, ToolCallStatus, ToolOutput, SubagentProgress, SubagentState, SubagentActivity } from '../ipc/bridge'
 import { unifiedDiff } from './diff'
 import { t } from './strings'
 
@@ -32,6 +32,7 @@ export function appendReasoning(reply: ChatMessage, text: string, time: number):
 }
 
 interface AcpToolContent {
+  _meta?: Record<string, unknown>
   type?: string
   content?: { type?: string; text?: string }
   path?: string
@@ -53,6 +54,29 @@ function toolOutput(content: unknown[]): ToolOutput[] {
   })
 }
 
+const subagentStates: SubagentState[] = ['running', 'completed', 'error', 'cancelled']
+function readSubagent(value: unknown): SubagentProgress | undefined {
+  if (!value || typeof value !== 'object' || !('agentName' in value) || typeof value.agentName !== 'string' || !('recentActivity' in value) || !Array.isArray(value.recentActivity)) return undefined
+  const source = value as Record<string, unknown>
+  const activities: unknown[] = value.recentActivity
+  const recentActivity: SubagentActivity[] = activities.flatMap(item => {
+    if (!item || typeof item !== 'object' || !('content' in item) || typeof item.content !== 'string' || !('id' in item) || typeof item.id !== 'string' || !('type' in item) || (item.type !== 'thought' && item.type !== 'tool_call')) return []
+    const activity = item as Record<string, unknown>
+    return [{ id: item.id, type: item.type, content: item.content,
+      status: subagentStates.includes(activity.status as SubagentState) ? activity.status as SubagentState : 'running',
+      ...(typeof activity.args === 'string' ? { args: activity.args } : {}),
+      ...(typeof activity.output === 'string' ? { output: activity.output } : {}),
+      ...(typeof activity.description === 'string' ? { description: activity.description } : {}),
+      ...(typeof activity.displayName === 'string' ? { displayName: activity.displayName } : {}),
+    }]
+  })
+  return { agentName: value.agentName, recentActivity,
+    state: subagentStates.includes(source.state as SubagentState) ? source.state as SubagentState : 'running',
+    ...(typeof source.result === 'string' ? { result: source.result } : {}),
+    ...(typeof source.terminateReason === 'string' ? { terminateReason: source.terminateReason } : {}),
+  }
+}
+
 export function updateTool(
   reply: ChatMessage, id: string, title: string, kind: string, status: ToolCallStatus, content: unknown[] | null, time: number, rawInput?: unknown,
 ): ChatMessage {
@@ -62,7 +86,8 @@ export function updateTool(
   const input = typeof rawInput === 'object' && rawInput !== null ? rawInput as Record<string, unknown> : undefined
   const command = typeof input?.command === 'string' ? input.command : undefined
   const directory = typeof input?.dir_path === 'string' ? input.dir_path : undefined
-  const details = { ...(command !== undefined ? { command } : {}), ...(directory !== undefined ? { directory } : {}) }
+  const progress = content?.map(item => readSubagent((item as AcpToolContent)?._meta?.['gxde-ai-core/subagent'])).find(Boolean)
+  const details = { ...(command !== undefined ? { command } : {}), ...(directory !== undefined ? { directory } : {}), ...(progress ? { subagent: progress } : {}) }
   // A tool_call_update carries only the fields that changed.
   if (index === -1) {
     return { ...reply, parts: [...parts, { type: 'tool', id, title, kind, status: status || 'pending', ...details, ...(output && { output }) }] }

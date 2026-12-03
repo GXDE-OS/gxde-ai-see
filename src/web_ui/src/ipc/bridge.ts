@@ -8,10 +8,29 @@
 
 export type Role = 'system' | 'user' | 'assistant'
 
+export type SubagentState = 'running' | 'completed' | 'error' | 'cancelled'
+export interface SubagentActivity {
+  id: string
+  type: 'thought' | 'tool_call'
+  content: string
+  displayName?: string
+  description?: string
+  args?: string
+  output?: string
+  status: SubagentState
+}
+export interface SubagentProgress {
+  agentName: string
+  state?: SubagentState
+  recentActivity: SubagentActivity[]
+  result?: string
+  terminateReason?: string
+}
+
 export type ReplyPart =
   | { type: 'text'; text: string }
   | { type: 'reasoning'; text: string; startedAt: number; endedAt?: number }
-  | { type: 'tool'; id: string; title: string; kind: string; status: ToolCallStatus; command?: string; directory?: string; output?: ToolOutput[] }
+  | { type: 'tool'; id: string; title: string; kind: string; status: ToolCallStatus; command?: string; directory?: string; subagent?: SubagentProgress; output?: ToolOutput[] }
 
 /** What a tool call showed: its text, or an edit as unified diff lines. */
 export type ToolOutput =

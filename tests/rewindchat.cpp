@@ -39,7 +39,7 @@ int main(int argc, char **argv)
     if (!port) return 1;
     const QString workspace = home.path() + "/workspace";
     QDir().mkpath(workspace);
-    const QString marker = workspace + "/touched_by_aicoretest";
+    const QString marker = workspace + "/subagent-marker";
     ChatBridge bridge;
     bridge.setMode("yolo");
     QString account;
@@ -50,7 +50,7 @@ int main(int argc, char **argv)
         if (!ok) ++failures;
     };
     auto send = [&]() {
-        bridge.send("code-history", {QJsonObject{{"role", "user"}, {"content", "shell"}}},
+        bridge.send("code-history", {QJsonObject{{"role", "user"}, {"content", "delegate test"}}},
                     account, "fake-model", {}, workspace, true);
     };
     QObject::connect(&bridge, &ChatBridge::failed, [&](const QString &, const QString &error) {
@@ -58,7 +58,7 @@ int main(int argc, char **argv)
         app.exit(1);
     });
     QObject::connect(&bridge, &ChatBridge::finished, [&](const QString &, const QString &) {
-        check(QFile::exists(marker), "shell tool created its workspace file");
+        check(QFile::exists(marker), "child shell tool created its workspace file");
         if (phase == 0) {
             // The file journal must survive a real Core process restart.
             AiCore::instance()->stop();
