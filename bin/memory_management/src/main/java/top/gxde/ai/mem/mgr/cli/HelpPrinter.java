@@ -30,6 +30,7 @@ public class HelpPrinter {
    */
   public static void printHelp() {
     System.out.println("Commands: ");
+    System.out.println("\texit: Quits the CLI interface.");
     System.out.println("\thelp: Print this screen.");
   }
 }

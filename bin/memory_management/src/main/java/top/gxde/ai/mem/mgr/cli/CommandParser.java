@@ -43,7 +43,10 @@ public class CommandParser {
       if (helpPrinter != null) {
         helpPrinter.printHelp();
       }
-    } else {
+    } else if (commandList.get(0).equalsIgnoreCase("exit")) {
+      System.out.println("GXDE AI memory management CLI interface shutting down... Bye!");
+      System.exit(0);
+    }else {
       System.out.println("Unknown command: " + command + ".");
     }
   }

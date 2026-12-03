@@ -16,14 +16,22 @@
 
 package top.gxde.ai.mem.mgr.cli;
 
+import java.util.Scanner;
+
 /**
  * Handler for REPL mode.
  */
 public class ReplHandler {
+  private CommandParser commandParser;
+  private Scanner scanner;
+
   /**
-   * The default constructor of REPL handler..
+   * The default constructor of REPL handler.
    */
-  public ReplHandler() {}
+  public ReplHandler() {
+    commandParser = new CommandParser();
+    scanner = new Scanner(System.in);
+  }
 
   /**
    * Kick-starts REPL mode.
@@ -31,5 +39,10 @@ public class ReplHandler {
   public void startREPL() {
     System.out.println("GXDE AI Memory Management REL 1.0.0");
     System.out.println("Enter \"help\" for help.");
+    while (true) {
+      System.out.print("$ ");
+      String commandIn = scanner.nextLine();
+      commandParser.parseCommand(commandIn);
+    }
   }
 }
