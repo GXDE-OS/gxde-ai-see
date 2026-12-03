@@ -43,8 +43,8 @@ function CodeBlock({ lang, children }: { lang: string; children: ReactNode }) {
     })
   }, [])
   return (
-    <div className={css.codeBlock}>
-      <div className={css.codeBar}>
+    <div className={css.codeBlock} data-md-code-block="" data-md-lang={lang}>
+      <div className={css.codeBar} data-md-skip="">
         <span className={css.codeLang}>{lang}</span>
         <span className={css.codeTools}>
           <button

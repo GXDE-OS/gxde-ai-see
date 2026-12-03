@@ -1,3 +1,9 @@
+gxde-ai-see (1.0.5~beta5) unstable; urgency=medium
+
+  * 复制：选区复制改为输出 Markdown，不再粘贴出 HTML 原文
+
+ -- CharOfString <root@charofstring.cc>  Fri, 04 Dec 2026 00:26:59 +0800
+
 gxde-ai-see (1.0.5~beta4) unstable; urgency=medium
 
   * 账号对话框：模型列表改为勾选式，「获取模型」无需先保存账号

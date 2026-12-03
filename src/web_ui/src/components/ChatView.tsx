@@ -4,13 +4,14 @@
  * (MIT, see src/vendor/dsh/README.md).
  */
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { ClipboardEvent as ReactClipboardEvent, ReactNode } from 'react'
 import clsx from 'clsx'
 import copyIcon from '../assets/icons/copy.svg'
 import editIcon from '../assets/icons/edit.svg'
 import forkIcon from '../assets/icons/fork.svg'
 import redoIcon from '../assets/icons/redo.svg'
 import { formatClock, useCalendarDay } from '../chat/clock'
+import { copySelectionAsMarkdown } from '../chat/markdownClipboard'
 import { replyParts } from '../chat/reply'
 import { t } from '../chat/strings'
 import type { ChatMessage } from '../ipc/bridge'
@@ -275,6 +276,11 @@ export function ChatView({ messages, running, activityAt, waiting, scroller, onR
   const [column, setColumn] = useState<HTMLDivElement | null>(null)
   const [following, returnToBottom] = useFollowTail(scroller, column)
 
+  // Copying rendered replies must paste as Markdown, not the host's HTML flavor.
+  const onCopy = useCallback((event: ReactClipboardEvent<HTMLDivElement>) => {
+    copySelectionAsMarkdown(event.nativeEvent, event.currentTarget)
+  }, [])
+
   // Sending brings the reader back to the end, wherever they had scrolled.
   const sent = messages.filter(message => message.role === 'user').length
   useLayoutEffect(() => {
@@ -285,7 +291,7 @@ export function ChatView({ messages, running, activityAt, waiting, scroller, onR
     <div className={cv.frame}>
       <div className={cv.root} data-chat-following-tail={following ? '' : undefined}>
         <div className={cv.scroll}>
-          <div ref={setColumn} className={cv.column} data-chat-flow="">
+          <div ref={setColumn} className={cv.column} data-chat-flow="" onCopy={onCopy}>
             {messages.map((message, index) => {
               if (message.role === 'user') {
                 return (
