@@ -42,3 +42,7 @@ debian/*.debhelper.log
 # Archlinux build
 arch/*
 !arch/PKGBUILD
+
+# Memory management
+bin/memory_management/.idea/*
+bin/memory_management/build/*
