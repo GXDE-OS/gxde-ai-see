@@ -254,6 +254,11 @@ export function installDevBridge() {
     fetchAccountModels: (callId: number, _accountId: string, _baseUrl: string, _protocol: string, _apiKey: string) => {
       reply(callId, () => ({ models: PRESETS[0]!.models.map(item => item.id) }))
     },
+    openHistoryDialog: (id: number, code: boolean, count: number) => reply(id, () => {
+      const confirmed = window.confirm(`Remove ${count} messages from this point?`)
+      return { confirmed, files: confirmed && code && window.confirm('Also revert workspace file changes?') }
+    }),
+    rewindHistory: (id: number) => reply(id, () => ({ files: [] })),
     openWorkspaceDialog: (id: number, deleting: boolean, path: string, name: string, count: number) => {
       reply(id, () => deleting
         ? (window.confirm(`永久删除「${name}」内的全部 ${count} 个会话？\n${path}`) ? name : '')

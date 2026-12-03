@@ -7,6 +7,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { ClipboardEvent as ReactClipboardEvent, ReactNode } from 'react'
 import clsx from 'clsx'
 import copyIcon from '../assets/icons/copy.svg'
+import { tr } from '../chat/i18n'
 import editIcon from '../assets/icons/edit.svg'
 import forkIcon from '../assets/icons/fork.svg'
 import redoIcon from '../assets/icons/redo.svg'
@@ -120,10 +121,11 @@ function MessageEditor({ text, onCancel, onSave }: { text: string; onCancel: () 
   )
 }
 
-function UserMessage({ text, time, onEdit, onFork }: {
+function UserMessage({ text, time, onEdit, onRewind, onFork }: {
   text: string
   time: number | undefined
-  onEdit: ((text: string) => void) | undefined
+  onRewind: (() => void) | undefined
+  onEdit: ((text: string) => Promise<boolean>) | undefined
   onFork: () => void
 }) {
   const [editing, setEditing] = useState(false)
@@ -135,15 +137,15 @@ function UserMessage({ text, time, onEdit, onFork }: {
           onCancel={() => {
             setEditing(false)
           }}
-          onSave={(next) => {
-            setEditing(false)
-            onEdit(next)
+          onSave={async (next) => {
+            if (await onEdit(next)) setEditing(false)
           }}
         />
       </div>
     )
   }
   const actions: Action[] = [
+    ...(onRewind === undefined ? [] : [{ label: tr('回退到这里'), icon: <MaskIcon src={redoIcon} size={16} />, run: onRewind }]),
     ...(onEdit === undefined ? [] : [{ label: t.edit, icon: <MaskIcon src={editIcon} size={16} />, run: () => {
       setEditing(true)
     } }]),
@@ -268,11 +270,12 @@ export interface ChatViewProps {
   scroller: HTMLElement | null
   /** Undefined while any turn runs. */
   onRetry: ((index: number) => void) | undefined
-  onEdit: ((index: number, text: string) => void) | undefined
+  onRewind: ((index: number) => void) | undefined
+  onEdit: ((index: number, text: string) => Promise<boolean>) | undefined
   onFork: (index: number) => void
 }
 
-export function ChatView({ messages, running, activityAt, waiting, scroller, onRetry, onEdit, onFork }: ChatViewProps) {
+export function ChatView({ messages, running, activityAt, waiting, scroller, onRetry, onEdit, onRewind, onFork }: ChatViewProps) {
   const [column, setColumn] = useState<HTMLDivElement | null>(null)
   const [following, returnToBottom] = useFollowTail(scroller, column)
 
@@ -299,9 +302,8 @@ export function ChatView({ messages, running, activityAt, waiting, scroller, onR
                     <UserMessage
                       text={message.content}
                       time={message.time}
-                      onEdit={onEdit && ((text: string) => {
-                        onEdit(index, text)
-                      })}
+                      onRewind={onRewind && (() => onRewind(index))}
+                      onEdit={onEdit && ((text: string) => onEdit(index, text))}
                       onFork={() => {
                         onFork(index)
                       }}

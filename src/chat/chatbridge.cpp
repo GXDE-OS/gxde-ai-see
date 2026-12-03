@@ -203,7 +203,7 @@ QJsonArray ChatBridge::modes() const
 }
 
 void ChatBridge::send(const QString &conversationId, const QJsonArray &history,
-                      const QString &providerAccountId, const QString &model, const QString &effort, const QString &workspace)
+                      const QString &providerAccountId, const QString &model, const QString &effort, const QString &workspace, bool code)
 {
     if (conversationId.isEmpty() || m_running.contains(conversationId)) return;
 
@@ -218,7 +218,25 @@ void ChatBridge::send(const QString &conversationId, const QJsonArray &history,
     m_running.insert(conversationId);
     m_revealConversation = conversationId;
     Q_EMIT busyChanged();
-    clientFor(conversationId)->send(conversationId, messages, { providerAccountId, model, effort }, workspace);
+    clientFor(conversationId)->send(conversationId, messages, { providerAccountId, model, effort }, workspace, code);
+}
+
+void ChatBridge::rewindHistory(int callId, const QString &conversationId, const QString &workspace, int messageIndex, bool files)
+{
+    auto done = replyTo(callId);
+    if (m_running.contains(conversationId)) {
+        done({}, tr("请先停止当前会话。"));
+        return;
+    }
+    AiCore::instance()->call(QStringLiteral("gxde-ai-core/history/rewind"), {
+        { QStringLiteral("cwd"), workspace.isEmpty() ? AiCore::workspace() : workspace },
+        { QStringLiteral("conversationId"), conversationId },
+        { QStringLiteral("messageIndex"), messageIndex },
+        { QStringLiteral("files"), files }
+    }, [this, conversationId, done](const QJsonValue &result, const QString &error) {
+        if (error.isEmpty()) forget(conversationId);
+        done(result, error);
+    });
 }
 
 void ChatBridge::retry(const QString &conversationId, int messageCount)

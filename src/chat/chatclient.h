@@ -57,7 +57,7 @@ public:
      * \a conversationId ties the turn to its AI Core session.
      */
     void send(const QString &conversationId, const QVector<ChatMessage> &history,
-              const ChatProvider &provider, const QString &workspace = {});
+              const ChatProvider &provider, const QString &workspace = {}, bool code = false);
     void retry(const QString &conversationId, int messageCount);
     void cancel();
 
@@ -105,6 +105,7 @@ private:
         QString id;
         /* conversation messages the session has seen */
         int synced = 0;
+        bool code = false;
         ChatProvider provider;
         QString appliedEffort;
         QString desiredEffort;
@@ -134,5 +135,6 @@ private:
     QString m_turnSession;
     QString m_turnEffort;
     int m_turnToken = 0;
+    bool m_turnCode = false;
     QHash<QString, AiCorePermission> m_permissions; // by key
 };

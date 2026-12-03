@@ -260,6 +260,7 @@ export function App() {
           workspaceName={chat.workspace === null ? null : chat.workspaces.find(folder => folder.path === chat.workspace)?.name ?? tr('无工作区')}
           conversation={chat.current}
           running={chat.running}
+          historyBusy={chat.historyBusy}
           activityAt={chat.activityAt}
           approval={approval}
           draft={draft}
@@ -275,7 +276,7 @@ export function App() {
               />
             </>
           )}
-          notice={notice}
+          notice={chat.historyError ?? notice}
           focusRequest={focusRequest}
           sendOnEnter={sendOnEnter}
           onAttach={bridge === null ? undefined : pickAttachments}
@@ -284,6 +285,9 @@ export function App() {
           onSend={send}
           onStop={chat.stop}
           onAnswer={chat.answer}
+          onRewind={index => { void chat.rewind(index).then(text => {
+            if (text !== undefined) insert(text)
+          }) }}
           onRetry={chat.retry}
           onEdit={chat.edit}
           onFork={chat.fork}

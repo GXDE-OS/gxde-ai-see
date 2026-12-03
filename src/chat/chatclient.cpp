@@ -131,9 +131,10 @@ ChatClient::~ChatClient()
 }
 
 void ChatClient::send(const QString &conversationId, const QVector<ChatMessage> &history,
-                      const ChatProvider &provider, const QString &workspace)
+                      const ChatProvider &provider, const QString &workspace, bool code)
 {
     cancel();
+    m_turnCode = code && !workspace.isEmpty();
     if (history.isEmpty() || history.constLast().role != QStringLiteral("user")) {
         Q_EMIT failed(tr("没有要发送的消息"));
         return;
@@ -156,6 +157,7 @@ void ChatClient::retry(const QString &conversationId, int messageCount)
     }
     m_turnConversation = conversationId;
     m_turnEffort = it->provider.effort;
+    m_turnCode = it->code;
     ++m_turnToken;
     prompt(conversationId, it->id, {}, messageCount, true);
 }
@@ -221,7 +223,7 @@ void ChatClient::startTurn(const QString &conversationId, const QVector<ChatMess
                         fail(error.isEmpty() ? tr("GXDE AI Core 没有创建会话") : error);
                         return;
                     }
-                    m_sessions.insert(conversationId, Session{ sessionId, 0 });
+                    m_sessions.insert(conversationId, Session{ sessionId, 0, m_turnCode });
                     const QString current = result.toObject()
                                                 .value(QStringLiteral("modes"))
                                                 .toObject()
@@ -365,7 +367,13 @@ void ChatClient::prompt(const QString &conversationId, const QString &sessionId,
     const int token = m_turnToken;
     m_turnSession = sessionId;
     QJsonObject params{ { QStringLiteral("sessionId"), sessionId }, { QStringLiteral("prompt"), blocks } };
-    if (retry) params.insert(QStringLiteral("_meta"), QJsonObject{ { QStringLiteral("gxde-ai-core/retry"), true } });
+    QJsonObject meta;
+    if (retry) meta.insert(QStringLiteral("gxde-ai-core/retry"), true);
+    if (m_turnCode) meta.insert(QStringLiteral("gxde-ai-core/history"), QJsonObject{
+        { QStringLiteral("conversationId"), conversationId },
+        { QStringLiteral("messageIndex"), syncedAfter - 2 }
+    });
+    if (!meta.isEmpty()) params.insert(QStringLiteral("_meta"), meta);
     AiCore::instance()->call(
         QStringLiteral("session/prompt"), params,
         [=, this](const QJsonValue &result, const QString &error) {

@@ -212,6 +212,8 @@ type QtMethod<A extends unknown[], R = void> = (...args: [...A, ((result: R) => 
 type RawSignals = { [K in keyof BridgeEvents]: QtSignal<BridgeEvents[K]> }
 
 interface RawBridge extends RawSignals {
+  openHistoryDialog: QtMethod<[number, boolean, number]>
+  rewindHistory: QtMethod<[number, string, string, number, boolean]>
   openWorkspaceDialog: QtMethod<[number, boolean, string, string, number]>
   openSettings?: QtMethod<[]>
   readonly busy: boolean
@@ -221,7 +223,7 @@ interface RawBridge extends RawSignals {
   ready: QtMethod<[]>
   modes: QtMethod<[], ChatMode[]>
   retry: QtMethod<[conversationId: string, messageCount: number]>
-  send: QtMethod<[conversationId: string, history: ChatMessage[], providerAccountId: string, model: string, effort: string, workspace: string]>
+  send: QtMethod<[conversationId: string, history: ChatMessage[], providerAccountId: string, model: string, effort: string, workspace: string, code: boolean]>
   summarizeTitle: QtMethod<[callId: number, question: string, answer: string, providerAccountId: string, model: string]>
   cancel: QtMethod<[conversationId: string]>
   forget: QtMethod<[conversationId: string]>
@@ -322,8 +324,8 @@ export class Bridge {
     this.raw.retry(conversationId, messageCount)
   }
 
-  send(conversationId: string, history: ChatMessage[], provider?: Provider, workspace = ''): void {
-    this.raw.send(conversationId, history, provider?.accountId ?? '', provider?.model ?? '', provider?.effort ?? '', workspace)
+  send(conversationId: string, history: ChatMessage[], provider?: Provider, workspace?: string): void {
+    this.raw.send(conversationId, history, provider?.accountId ?? '', provider?.model ?? '', provider?.effort ?? '', workspace ?? '', workspace !== undefined)
   }
 
   /** Rejects when the model gave no usable title. */
@@ -331,6 +333,14 @@ export class Bridge {
     return this.request((id) => {
       this.raw.summarizeTitle(id, question, answer, provider?.accountId ?? '', provider?.model ?? '')
     }) as Promise<string>
+  }
+
+  historyDialog(code: boolean, count: number): Promise<{ confirmed: boolean; files: boolean }> {
+    return this.request(id => this.raw.openHistoryDialog(id, code, count)) as Promise<{ confirmed: boolean; files: boolean }>
+  }
+
+  rewindHistory(conversationId: string, workspace: string, messageIndex: number, files: boolean): Promise<{ files: string[] }> {
+    return this.request(id => this.raw.rewindHistory(id, conversationId, workspace, messageIndex, files)) as Promise<{ files: string[] }>
   }
 
   workspaceDialog(deleting: boolean, path: string, name: string, count: number): Promise<string> {

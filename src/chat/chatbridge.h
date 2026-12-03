@@ -45,9 +45,12 @@ public:
     Q_INVOKABLE QJsonArray modes() const;
     /** Empty \a providerAccountId answers with the default account. */
     Q_INVOKABLE void send(const QString &conversationId, const QJsonArray &history,
-                          const QString &providerAccountId, const QString &model, const QString &effort, const QString &workspace);
+                          const QString &providerAccountId, const QString &model, const QString &effort, const QString &workspace, bool code = false);
     Q_INVOKABLE void summarizeTitle(int callId, const QString &question, const QString &answer,
                                     const QString &providerAccountId, const QString &model);
+    Q_INVOKABLE void rewindHistory(int callId, const QString &conversationId, const QString &workspace, int messageIndex, bool files);
+    Q_INVOKABLE void openHistoryDialog(int callId, bool code, int count)
+    { Q_EMIT historyDialogRequested(callId, code, count); }
     Q_INVOKABLE void retry(const QString &conversationId, int messageCount);
     Q_INVOKABLE void cancel(const QString &conversationId);
     Q_INVOKABLE void forget(const QString &conversationId);
@@ -88,6 +91,7 @@ public:
     Q_INVOKABLE void restartCore();
 
 signals:
+    void historyDialogRequested(int callId, bool code, int count);
     void settingsRequested();
     void workspaceDialogRequested(int callId, bool deleting, const QString &path, const QString &name, int count);
     void busyChanged();

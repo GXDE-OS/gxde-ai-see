@@ -87,6 +87,12 @@ GX.GXMainWindow {
             dialog.rejected.connect(() => window.bridge.replied(callId, "", ""))
             dialog.open()
         }
+        function onHistoryDialogRequested(callId, code, count) {
+            const dialog = historyDialog.createObject(window, { code, count, transientParent: window })
+            dialog.accepted.connect(() => window.bridge.replied(callId, { confirmed: true, files: dialog.rollbackFiles }, ""))
+            dialog.rejected.connect(() => window.bridge.replied(callId, { confirmed: false, files: false }, ""))
+            dialog.open()
+        }
         function onSettingsRequested() { window.showSettings() }
     }
 
@@ -137,6 +143,45 @@ GX.GXMainWindow {
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 text: prompt.path
+            }
+        }
+    }
+
+    Component {
+        id: historyDialog
+        GX.GXDialog {
+            id: historyPrompt
+            required property bool code
+            required property int count
+            readonly property bool rollbackFiles: code && revertFiles.checked
+            title: qsTr("回退会话历史？")
+            closeButtonVisible: true
+            frameWidth: Math.min(480, Screen.desktopAvailableWidth - 48)
+            standardButtons: GX.Dialog.Cancel | GX.Dialog.Ok
+            onOpened: {
+                standardButton(GX.Dialog.Cancel).text = qsTr("取消")
+                standardButton(GX.Dialog.Ok).text = qsTr("确认回退")
+                standardButton(GX.Dialog.Cancel).forceActiveFocus()
+            }
+            onClosed: destroy()
+            GX.Label {
+                width: parent.width
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                text: qsTr("将移除此处开始的 %1 条消息。回退后可以编辑并重新发送。").arg(historyPrompt.count)
+            }
+            GX.CheckBox {
+                id: revertFiles
+                visible: historyPrompt.code
+                checked: true
+                text: qsTr("同时回滚文件改动")
+            }
+            GX.Label {
+                width: parent.width
+                visible: historyPrompt.code
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                text: qsTr("仅撤销已记录的工作区文件改动；冲突时保留文件和历史。忽略文件、工作区外文件、后台进程及外部服务不在回滚范围内。")
             }
         }
     }

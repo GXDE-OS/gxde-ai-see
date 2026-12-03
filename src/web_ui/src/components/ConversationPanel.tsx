@@ -64,6 +64,7 @@ export interface ConversationPanelProps {
   workspaceName: string | null
   conversation: Conversation | undefined
   running: boolean
+  historyBusy: boolean
   activityAt: number
   /** The current conversation's pending confirmation. */
   approval: Approval | undefined
@@ -82,13 +83,14 @@ export interface ConversationPanelProps {
   onSend: ((text: string) => void) | undefined
   onStop: () => void
   onAnswer: (key: string, optionId: string, answers?: Record<string, string>) => void
+  onRewind: (index: number) => void
   onRetry: (index: number) => void
-  onEdit: (index: number, text: string) => void
+  onEdit: (index: number, text: string) => Promise<boolean>
   onFork: (index: number) => void
 }
 
 export function ConversationPanel({
-  accountBilling, workspaceName, conversation, running, activityAt, approval, draft, onDraftChange, tools, notice, focusRequest, sendOnEnter, onAttach, attachments, onRemoveAttachment, onSend, onStop, onAnswer, onRetry, onEdit, onFork,
+  accountBilling, workspaceName, conversation, running, historyBusy, activityAt, approval, draft, onDraftChange, tools, notice, focusRequest, sendOnEnter, onAttach, attachments, onRemoveAttachment, onSend, onStop, onAnswer, onRetry, onEdit, onRewind, onFork,
 }: ConversationPanelProps) {
   const hero = conversation === undefined
   const phase = hero ? 'hero' : 'active'
@@ -155,8 +157,9 @@ export function ConversationPanel({
                 activityAt={activityAt}
                 waiting={approval !== undefined}
                 scroller={scroller}
-                onRetry={running ? undefined : onRetry}
+                onRetry={running || historyBusy ? undefined : onRetry}
                 onEdit={running ? undefined : onEdit}
+                onRewind={running || historyBusy ? undefined : onRewind}
                 onFork={onFork}
               />
             </div>
@@ -184,7 +187,7 @@ export function ConversationPanel({
                       text={draft}
                       onTextChange={onDraftChange}
                       running={running}
-                      onSend={onSend}
+                      onSend={historyBusy ? undefined : onSend}
                       onStop={onStop}
                       tools={tools}
                       notice={notice}

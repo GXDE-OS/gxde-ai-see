@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import type {
   Answers, AskQuestion, BillingRequest, Bridge, ChatMessage, Conversation, ConversationStore, PermissionOption, Provider, StopReason, ToolCall, ToolCallStatus,
 } from '../ipc/bridge'
@@ -55,6 +55,7 @@ type Action =
   | { type: 'title'; id: string; title?: string }
   | { type: 'remove'; ids: string[] }
   | { type: 'add'; conversation: Conversation }
+  | { type: 'truncate'; id: string; index: number; time: number }
   | { type: 'resume'; id: string; time: number }
   | { type: 'start'; conversation: Conversation }
   | { type: 'stream'; id: string; time: number; update: (reply: ChatMessage, time: number) => ChatMessage }
@@ -75,6 +76,11 @@ function updateReply(state: State, id: string, update: (reply: ChatMessage) => C
 
 function reduce(state: State, action: Action): State {
   switch (action.type) {
+    case 'truncate':
+      return { ...state, revision: state.revision + 1,
+        conversations: state.conversations.map(item => item.id === action.id
+          ? { ...item, messages: item.messages.slice(0, action.index), updatedAt: action.time } : item),
+      }
     case 'resume': {
       if (state.running[action.id]) return state
       const conversations = updateReply(state, action.id, reply => {
@@ -235,6 +241,9 @@ export interface Chat {
   /** The current conversation's turn is streaming. */
   running: boolean
   activityAt: number
+  historyBusy: boolean
+  historyError: string | undefined
+  rewind: (index: number) => Promise<string | undefined>
   approvals: Approval[]
   /** The current conversation's pick, or the one a new conversation will take. */
   provider: Provider | undefined
@@ -247,7 +256,7 @@ export interface Chat {
   /** Answer the user message before index again. */
   retry: (index: number) => void
   /** Replace the user message at index and answer from there. */
-  edit: (index: number, text: string) => void
+  edit: (index: number, text: string) => Promise<boolean>
   /** Copy the conversation up to index into a new one. */
   fork: (index: number) => void
   answer: (key: string, optionId: string, answers?: Answers) => void
@@ -256,6 +265,8 @@ export interface Chat {
 
 export function useChat(bridge: Bridge | null): Chat {
   const [state, dispatch] = useReducer(reduce, INITIAL)
+  const historyPending = useRef(new Set<string>())
+  const [historyStatus, setHistoryStatus] = useState<Record<string, { pending: boolean; error?: string }>>({})
 
   useEffect(() => {
     if (bridge === null) return
@@ -348,7 +359,7 @@ export function useChat(bridge: Bridge | null): Chat {
 
   // Answers the last message of history, which must be the user's.
   const start = useCallback((base: Conversation, history: ChatMessage[]) => {
-    if (bridge === null || state.running[base.id]) return
+    if (bridge === null || state.running[base.id] || historyPending.current.has(base.id)) return
     const time = Date.now()
     dispatch({ type: 'start', conversation: { ...base, updatedAt: time, messages: [...history, { role: 'assistant', content: '' }] } })
     bridge.send(base.id, history.map(({ role, content }) => ({ role, content })), base.provider, base.workspace)
@@ -370,8 +381,30 @@ export function useChat(bridge: Bridge | null): Chat {
     start(base, [...base.messages, { role: 'user', content, time }])
   }, [current, start, state.draftProvider, state.loaded, state.workspace])
 
-  const retry = useCallback((index: number) => {
-    if (current === undefined || state.running[current.id] !== undefined) return
+  const prepareHistory = useCallback(async (conversation: Conversation, index: number): Promise<boolean> => {
+    const id = conversation.id
+    if (!bridge || state.running[id] || historyPending.current.has(id)) return false
+    historyPending.current.add(id)
+    setHistoryStatus(status => ({ ...status, [id]: { pending: true } }))
+    try {
+      const answer = await bridge.historyDialog(!!conversation.workspace, conversation.messages.length - index)
+      if (!answer.confirmed) return false
+      if (conversation.workspace) {
+        await bridge.rewindHistory(id, conversation.workspace, index, answer.files)
+      }
+      bridge.forget(id)
+      return true
+    } catch (error) {
+      setHistoryStatus(status => ({ ...status, [id]: { pending: false, error: String(error) } }))
+      return false
+    } finally {
+      historyPending.current.delete(id)
+      setHistoryStatus(status => ({ ...status, [id]: { ...status[id], pending: false } }))
+    }
+  }, [bridge, state.running])
+
+  const retry = useCallback(async (index: number) => {
+    if (current === undefined || state.running[current.id] || historyPending.current.has(current.id)) return
     if (index === current.messages.length - 1 && current.messages[index]?.error !== undefined) {
       if (!bridge) return
       dispatch({ type: 'resume', id: current.id, time: Date.now() })
@@ -379,14 +412,25 @@ export function useChat(bridge: Bridge | null): Chat {
       return
     }
     const history = current.messages.slice(0, index)
-    if (history.at(-1)?.role === 'user') start(current, history)
-  }, [bridge, current, start, state.running])
+    if (history.at(-1)?.role !== 'user') return
+    if (current.workspace !== undefined && !await prepareHistory(current, index - 1)) return
+    start(current, history)
+  }, [bridge, current, start, state.running, prepareHistory])
 
-  const edit = useCallback((index: number, text: string) => {
+  const edit = useCallback(async (index: number, text: string) => {
     const content = text.trim()
-    if (current === undefined || state.running[current.id] !== undefined || content === '') return
+    if (current === undefined || state.running[current.id] || historyPending.current.has(current.id) || content === '') return false
+    if (current.workspace !== undefined && !await prepareHistory(current, index)) return false
     start(current, [...current.messages.slice(0, index), { role: 'user', content, time: Date.now() }])
-  }, [current, start, state.running])
+    return true
+  }, [current, start, state.running, prepareHistory])
+
+  const rewind = useCallback(async (index: number) => {
+    if (!current || current.messages[index]?.role !== 'user' || !await prepareHistory(current, index)) return undefined
+    const text = current.messages[index]!.content
+    dispatch({ type: 'truncate', id: current.id, index, time: Date.now() })
+    return text
+  }, [current, prepareHistory])
 
   const fork = useCallback((index: number) => {
     if (current === undefined) return
@@ -448,6 +492,9 @@ export function useChat(bridge: Bridge | null): Chat {
     current,
     runningIds: Object.keys(state.running),
     running: current !== undefined && state.running[current.id] !== undefined,
+    historyBusy: !!current && historyStatus[current.id]?.pending === true,
+    historyError: current ? historyStatus[current.id]?.error : undefined,
+    rewind,
     activityAt: current ? state.running[current.id]?.activityAt ?? 0 : 0,
     approvals: state.approvals,
     provider: current === undefined ? state.draftProvider : current.provider,
