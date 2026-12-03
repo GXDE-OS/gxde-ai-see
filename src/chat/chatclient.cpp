@@ -513,7 +513,9 @@ void ChatClient::handleUpdate(const QString &sessionId, const QJsonObject &updat
     if (!streamId.isEmpty() && (phase == QStringLiteral("start") || phase == QStringLiteral("retry"))) {
         Q_EMIT streamState(streamId, phase);
     }
-    if (kind == QStringLiteral("usage_update")) {
+    if (kind == QStringLiteral("plan")) {
+        Q_EMIT plan(update.value(QStringLiteral("entries")).toArray());
+    } else if (kind == QStringLiteral("usage_update")) {
         const qint64 used = update.value(QStringLiteral("used")).toInteger(-1);
         const qint64 size = update.value(QStringLiteral("size")).toInteger(-1);
         QJsonObject cost = update.value(QStringLiteral("cost")).toObject();

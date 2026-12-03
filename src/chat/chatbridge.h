@@ -97,6 +97,7 @@ signals:
     void busyChanged();
     void modeChanged();
 
+    void plan(const QString &conversationId, const QJsonArray &entries);
     void delta(const QString &conversationId, const QString &text);
     void settingFailed(const QString &error);
     void contextUsage(const QString &conversationId, qint64 used, qint64 size, const QJsonObject &cost);

@@ -81,6 +81,9 @@ ChatClient *ChatBridge::clientFor(const QString &conversationId)
     auto *client = new ChatClient(this);
     m_clients.insert(conversationId, client);
     client->setMode(m_mode);
+    connect(client, &ChatClient::plan, this, [this, conversationId](const QJsonArray &entries) {
+        Q_EMIT plan(conversationId, entries);
+    });
     connect(client, &ChatClient::delta, this, [this, conversationId](const QString &text) {
         Q_EMIT delta(conversationId, text);
     });

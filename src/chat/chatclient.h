@@ -75,6 +75,7 @@ public:
     void answerPermission(const QString &key, const QString &optionId, const QJsonObject &answers = {});
 
 signals:
+    void plan(const QJsonArray &entries);
     void delta(const QString &text);
     void settingFailed(const QString &error);
     void contextUsage(qint64 used, qint64 size, const QJsonObject &cost);

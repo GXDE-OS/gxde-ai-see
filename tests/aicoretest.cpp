@@ -169,6 +169,7 @@ int main(int argc, char *argv[])
     QString alongsideTitle;
     /* reasoning of the running step, see ChatClient::thought */
     QString thoughts;
+    QVector<QJsonArray> taskPlans;
     QString shellCommand, shellOutput;
     QVector<Step> steps;
     int stepsUsers = -1;
@@ -207,6 +208,31 @@ int main(int argc, char *argv[])
             return text == QStringLiteral("retained tools=1") ? QString() : text;
         } });
 
+    steps.append(Step{
+        QStringLiteral("task planning works for custom models and emits ACP plan updates"), QStringLiteral("tasks"),
+        { user(QStringLiteral("task board")) }, QStringLiteral("yolo"), false,
+        [&](const QString &text, int count) -> QString {
+            return count == 0 && text == "task board complete" && taskPlans.size() == 2 &&
+                taskPlans[0].size() == 3 && taskPlans[0][2].toObject()["_meta"].toObject()["gxde-ai-core/taskStatus"] == "blocked" &&
+                taskPlans[1][2].toObject()["status"] == "completed"
+                ? QString() : QStringLiteral("missing live task plan updates: ") + text;
+        } });
+    for (const QString &taskMode : { QStringLiteral("default"), QStringLiteral("plan") }) {
+        steps.append(Step{
+            QStringLiteral("task board works without approval in ") + taskMode, QStringLiteral("tasks-") + taskMode,
+            { user(QStringLiteral("task board")) }, taskMode, false,
+            [&](const QString &text, int count) -> QString {
+                return count == 0 && text == "task board complete" && taskPlans.size() == 2
+                    ? QString() : QStringLiteral("task planning denied or required approval: ") + text;
+            } });
+    }
+    steps.append(Step{
+        QStringLiteral("ask_user still asks for requirements in yolo mode"), QStringLiteral("yolo-questions"),
+        { user(QStringLiteral("ask a question")) }, QStringLiteral("yolo"), false,
+        [](const QString &text, int count) -> QString {
+            return count == 1 && text.contains(QStringLiteral("小埃")) && text.contains("Yes")
+                ? QString() : QStringLiteral("yolo skipped user questions: ") + text;
+        } });
     steps.append(Step{
         QStringLiteral("ask_user receives indexed answers"), QStringLiteral("questions"),
         { user(QStringLiteral("ask a question")) }, QStringLiteral("default"), false,
@@ -452,6 +478,7 @@ int main(int argc, char *argv[])
             text = checkpointText;
         }
     });
+    QObject::connect(&client, &ChatClient::plan, [&](const QJsonArray &entries) { taskPlans.append(entries); });
     QObject::connect(&client, &ChatClient::delta, [&](const QString &chunk) { text += chunk; });
     QObject::connect(&client, &ChatClient::thought,
                      [&](const QString &chunk) { thoughts += chunk; });
@@ -540,6 +567,7 @@ int main(int argc, char *argv[])
         shellCommand.clear();
         shellOutput.clear();
         thoughts.clear();
+        taskPlans.clear();
         permissions = 0;
         out << "step " << step.name << "\n";
         out.flush();

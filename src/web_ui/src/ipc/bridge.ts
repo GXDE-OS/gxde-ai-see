@@ -55,6 +55,10 @@ export interface UsageCost {
   scope: 'session' | 'request'
 }
 
+export type TaskStatus = 'pending' | 'in_progress' | 'completed' | 'blocked' | 'cancelled'
+export interface TaskEntry { content: string; status: TaskStatus }
+export interface AcpPlanEntry { content: string; status: string; _meta?: Record<string, unknown> }
+
 export interface ChatMessage {
   role: Role
   /** For a reply, its text alone: this is what the backend replays as history. */
@@ -64,6 +68,7 @@ export interface ChatMessage {
   /** A reply's text, reasoning and tool calls in the order they streamed. */
   contextUsage?: { used: number; size: number; cost?: UsageCost }
   parts?: ReplyPart[]
+  taskPlan?: TaskEntry[]
   /** Why a reply ended other than end_turn. */
   stopReason?: StopReason
   error?: string
@@ -152,6 +157,7 @@ export type StopReason =
 
 /** Native → page notifications, keyed by signal name. */
 export interface BridgeEvents {
+  plan: [conversationId: string, entries: AcpPlanEntry[]]
   busyChanged: []
   modeChanged: []
   settingFailed: [error: string]

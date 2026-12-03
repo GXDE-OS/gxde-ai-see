@@ -128,6 +128,17 @@ class Handler(BaseHTTPRequestHandler):
                                                           "description": "verify live approval mode"})]
             else:
                 chunks = [chunk({"content": body.get("reasoning_effort", "unset")}, "stop")]
+        elif any(text_of(m).strip().endswith("task board") for m in users):
+            results = [m for m in messages if m.get("role") == "tool"]
+            if len(results) < 2:
+                todos = [
+                    {"description": "Read requirements", "status": "completed" if results else "in_progress"},
+                    {"description": "Implement changes", "status": "completed" if results else "pending"},
+                    {"description": "Verify tests", "status": "completed" if results else "blocked"},
+                ]
+                chunks = [tool_call("write_todos", {"todos": todos})]
+            else:
+                chunks = [chunk({"content": "task board complete"}, "stop")]
         elif asked.startswith("parallel permission "):
             chunks = [tool_call("ask_user", {"questions": [
                 {"type": "text", "header": "Name", "question": "Which answer?"}

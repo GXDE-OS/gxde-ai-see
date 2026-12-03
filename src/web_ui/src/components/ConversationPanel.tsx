@@ -12,6 +12,7 @@ import type { Conversation, AccountBilling } from '../ipc/bridge'
 import cr from '../vendor/dsh/conversation/ConversationRoot.module.css'
 import { ApprovalCard } from './ApprovalCard'
 import { ChatView } from './ChatView'
+import { TaskBoard } from './TaskBoard'
 import { Composer, HeroShell } from './Composer'
 import type { ComposerAttachment } from './Composer'
 import local from './ConversationPanel.module.css'
@@ -117,6 +118,8 @@ export function ConversationPanel({
     ? tr("上下文已用 %1（%2 / %3 tokens）", percentText, usage.used.toLocaleString(), usage.size.toLocaleString())
     : tr("上下文用量尚未上报")) + [balanceText, accountCostText, ...quotaTexts].filter(Boolean).map(text => ` · ${text}`).join('')
 
+  const tasks = conversation?.messages.findLast(message => message.taskPlan !== undefined)?.taskPlan ?? []
+
   return (
     <div className={cr.root} data-phase={phase}>
       <header
@@ -167,6 +170,7 @@ export function ConversationPanel({
           <div ref={setSeat} className={cr.composerSeat} data-composer-seat="">
             <div className={clsx(cr.composerStack, hero && cr.composerHero, approval !== undefined && local.approvalStack)}>
               {hero && <div className={local.pageEnter}>{workspaceName !== null ? <h2 className={local.codeTitle}>Code · {workspaceName}</h2> : <HeroShell />}</div>}
+              {tasks.length > 0 && <TaskBoard key={conversation?.id} entries={tasks} running={running} />}
               {approval !== undefined
                 ? (
                     <>

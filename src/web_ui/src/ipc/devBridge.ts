@@ -272,7 +272,7 @@ export function installDevBridge() {
     },
   }
   const signals = [
-    'streamState', 'busyChanged', 'modeChanged', 'settingFailed', 'delta', 'thought', 'contextUsage', 'toolCall', 'permissionRequested', 'permissionDropped', 'finished',
+    'plan', 'streamState', 'busyChanged', 'modeChanged', 'settingFailed', 'delta', 'thought', 'contextUsage', 'toolCall', 'permissionRequested', 'permissionDropped', 'finished',
     'failed', 'activity', 'accountsChanged', 'askRequested', 'turnRevealRequested', 'coreRestarted', 'urlsDropped', 'replied',
   ] satisfies (keyof BridgeEvents | 'replied')[]
   for (const name of signals) Object.defineProperty(raw, name, { value: signal(name) })

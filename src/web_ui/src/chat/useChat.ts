@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import type {
-  Answers, AskQuestion, BillingRequest, Bridge, ChatMessage, Conversation, ConversationStore, PermissionOption, Provider, StopReason, ToolCall, ToolCallStatus,
+  Answers, AskQuestion, BillingRequest, Bridge, ChatMessage, Conversation, ConversationStore, PermissionOption, Provider, StopReason, ToolCall, ToolCallStatus, TaskEntry, TaskStatus,
 } from '../ipc/bridge'
 import { appendReasoning, appendText, closeReply, updateTool } from './reply'
 import { t } from './strings'
@@ -275,6 +275,15 @@ export function useChat(bridge: Bridge | null): Chat {
     const unsubscribe = [
       bridge.on('streamState', (id, streamId, phase) => {
         dispatch({ type: 'streamState', id, streamId, phase, time: now() })
+      }),
+      bridge.on('plan', (id, entries) => {
+        const statuses: TaskStatus[] = ['pending', 'in_progress', 'completed', 'blocked', 'cancelled']
+        const taskPlan: TaskEntry[] = entries.filter(entry => entry && typeof entry.content === 'string').map(entry => {
+          const value = entry._meta?.['gxde-ai-core/taskStatus'] ?? entry.status
+          const status = statuses.includes(value as TaskStatus) ? value as TaskStatus : 'pending'
+          return { content: entry.content, status }
+        })
+        dispatch({ type: 'stream', id, time: now(), update: reply => ({ ...reply, taskPlan }) })
       }),
       bridge.on('delta', (id, text) => {
         dispatch({ type: 'stream', id, time: now(), update: (reply, time) => appendText(reply, text, time) })
