@@ -1,5 +1,7 @@
 plugins {
     id 'java'
+    id 'checkstyle'
+    id 'com.diffplug.spotless' version '8.12.0'
 }
 
 group = 'top.gxde.ai.mem.mgr'
@@ -17,4 +19,43 @@ dependencies {
 
 test {
     useJUnitPlatform()
+}
+
+// ---------------------------------------------------------------------------
+// Checkstyle — 使用官方 google_checks.xml 检查 Google Java Style。
+// 官方配置默认 severity 为 warning（不会导致构建失败），这里通过属性覆盖为
+// error，使任何违规都会让 `./gradlew check` 失败。
+// ---------------------------------------------------------------------------
+checkstyle {
+    toolVersion = '14.5.0' // Checkstyle 13+ 需要 JDK 21 及以上
+    // Gradle 默认即读取 config/checkstyle/checkstyle.xml，此处显式声明
+    configFile = layout.projectDirectory.file('config/checkstyle/checkstyle.xml').asFile
+    configProperties = [
+        'org.checkstyle.google.severity': 'error',
+        'org.checkstyle.google.suppressionfilter.config': layout.projectDirectory
+            .file('config/checkstyle/checkstyle-suppressions.xml')
+            .asFile.absolutePath,
+    ]
+    maxWarnings = 0
+    showViolations = true
+}
+
+// ---------------------------------------------------------------------------
+// Spotless — 用 google-java-format 自动格式化为 Google Java Style。
+// ./gradlew spotlessApply  自动修复格式
+// ./gradlew spotlessCheck  校验格式（已接入 check 任务）
+// ---------------------------------------------------------------------------
+spotless {
+    java {
+        target 'src/**/*.java'
+        googleJavaFormat()
+        removeUnusedImports()
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
+    format 'misc', {
+        target '*.gradle', 'gradle/**/*.gradle', '.editorconfig'
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
 }
