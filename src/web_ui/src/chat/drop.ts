@@ -63,9 +63,9 @@ const accepts = (data: DataTransfer | null) =>
  */
 export function useDrop(
   bridge: Bridge | null,
-  open: (id: string | null) => void,
-  insertText: (text: string) => void,
-  addAttachments: (files: Attachment[]) => void,
+  open: (id: string | null) => string,
+  insertText: (text: string, target?: string) => void,
+  addAttachments: (files: Attachment[], target?: string) => void,
 ) {
   useEffect(() => {
     if (bridge === null) return
@@ -94,8 +94,8 @@ export function useDrop(
     const target = (x: number, y: number) => {
       const element = document.elementFromPoint(x, y)
       const row = element?.closest<HTMLElement>('[data-session-id]')
-      if (row) open(row.dataset.sessionId ?? null)
-      else if (element?.closest('[data-drop-new]')) open(null)
+      if (row) return open(row.dataset.sessionId ?? null)
+      if (element?.closest('[data-drop-new]')) return open(null)
     }
     const over = (event: DragEvent) => {
       if (!accepts(event.dataTransfer)) return
@@ -109,10 +109,10 @@ export function useDrop(
       if (!accepts(data)) return
       // Also keeps a textarea from taking the text and the page from navigating.
       event.preventDefault()
-      target(event.clientX, event.clientY)
+      const draft = target(event.clientX, event.clientY)
       void dropContent(bridge, data!).then(({ text, files }) => {
-        if (text.trim() !== '') insertText(text)
-        addAttachments(files)
+        if (text.trim() !== '') insertText(text, draft)
+        addAttachments(files, draft)
       })
     }
     window.addEventListener('dragenter', enter, true)
@@ -123,7 +123,7 @@ export function useDrop(
     window.addEventListener('drop', drop, true)
     const off = bridge.on('urlsDropped', (urls, x, y) => {
       clearDrag()
-      target(x, y)
+      const draft = target(x, y)
       const files: Attachment[] = []
       const texts: string[] = []
       for (const url of urls) {
@@ -139,8 +139,8 @@ export function useDrop(
           texts.push(url)
         }
       }
-      if (texts.length > 0) insertText(texts.join('\n'))
-      addAttachments(files)
+      if (texts.length > 0) insertText(texts.join('\n'), draft)
+      addAttachments(files, draft)
     })
     return () => {
       clearDrag()

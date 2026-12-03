@@ -237,6 +237,7 @@ export interface SidebarProps {
   workspaces: Workspace[]
   onWorkspaceAction: (deleting: boolean, path: string, name: string, count: number) => void
   onChat: () => void
+  onCode: () => void
   onWorkspace: (path: string) => void
   onPickWorkspace: () => void
   sessions: Conversation[]
@@ -384,11 +385,11 @@ function WorkspaceGroup({ path, name, active, onNew, onWorkspaceAction, ...list 
   )
 }
 
-export function Sidebar({ workspace, workspaces, onWorkspace, onChat, onPickWorkspace, onWorkspaceAction, sessions, onNew, onSettings, ...list }: SidebarProps) {
+export function Sidebar({ workspace, workspaces, onWorkspace, onChat, onCode, onPickWorkspace, onWorkspaceAction, sessions, onNew, onSettings, ...list }: SidebarProps) {
   const code = workspace !== null
   return (
     <div className={clsx(sb.root, local.root)}>
-      {([[t.newSession, newDialogueIcon, onNew], [code ? tr("聊天") : 'Code', code ? chatIcon : codeIcon, code ? onChat : () => onWorkspace('')]] as const).map(([label, icon, action]) => (
+      {([[t.newSession, newDialogueIcon, onNew], [code ? tr("聊天") : 'Code', code ? chatIcon : codeIcon, code ? onChat : onCode]] as const).map(([label, icon, action]) => (
         <button key={label} type="button" className={clsx(sb.newSession, local.newSession)} onClick={action}>
           <span className={sb.newSessionLabelMask}>
             <span className={clsx(sb.newSessionContent, local.newSessionContent)}>

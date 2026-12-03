@@ -5,6 +5,7 @@ import { tr } from './chat/i18n'
 import { t } from './chat/strings'
 import { useAccounts, useModes } from './chat/useBackend'
 import { useChat } from './chat/useChat'
+import { composerDraftKey, useComposerDraft } from './chat/useComposerDraft'
 import { ModelSelect, ModeSelect } from './components/ComposerTools'
 import { ConversationPanel } from './components/ConversationPanel'
 import { SettingsDialog } from './components/SettingsDialog'
@@ -88,16 +89,17 @@ export function App() {
     }
   }, [bridge, accountId, billedRequests, automaticBilling])
   const modes = useModes(bridge)
-  /** 草稿按会话保存；还没发出去的「新对话」按工作区分开。 */
-  const draftKey = chat.current?.id ?? `new:${chat.workspace ?? ''}`
-  const [drafts, setDrafts] = useState<Record<string, string>>({})
-  const draft = drafts[draftKey] ?? ''
-  const setDraft = useCallback((text: string) => {
-    setDrafts(current => ({ ...current, [draftKey]: text }))
-  }, [draftKey])
-  const setDraftFor = useCallback((key: string, text: string) => {
-    setDrafts(current => ({ ...current, [key]: text }))
-  }, [])
+  const draftKey = composerDraftKey(chat.current?.id, chat.workspace)
+  const composer = useComposerDraft(draftKey)
+  const { text: draft, attachments, title: askTitle, setText: setDraft,
+    insert: insertDraft, addAttachments: addDraftAttachments, removeAttachment,
+    replace: replaceDraft, clear: clearDraft } = composer
+  const lastChat = useRef<string | null>(null)
+  const lastCode = useRef<{ id: string | null; workspace: string }>({ id: null, workspace: '' })
+  useEffect(() => {
+    if (chat.workspace === null) lastChat.current = chat.current?.id ?? null
+    else lastCode.current = { id: chat.current?.id ?? null, workspace: chat.workspace }
+  }, [chat.current?.id, chat.workspace])
   const [sendOnEnter, setSendOnEnter] = useState(true)
   useEffect(() => {
     if (bridge === null) return
@@ -115,10 +117,7 @@ export function App() {
       window.removeEventListener('focus', load)
     }
   }, [bridge])
-  const [attachments, setAttachments] = useState<Attachment[]>([])
   const [thumbnails, setThumbnails] = useState<Record<string, { thumbnail: string; size: number }>>({})
-  // Title for the conversation an ask from the panel starts.
-  const [askTitle, setAskTitle] = useState<string | undefined>(undefined)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const openSettings = () => {
     if (bridge && !bridge.openNativeSettings()) setSettingsOpen(true)
@@ -128,15 +127,16 @@ export function App() {
 
   const { open: openChat, send: sendChat } = chat
   const open = useCallback((id: string | null) => {
-    setAskTitle(undefined)
-    setAttachments([])
     openChat(id)
+    return composerDraftKey(id, null)
   }, [openChat])
 
-  const openWorkspace = (path: string) => {
-    setAskTitle(undefined)
-    setAttachments([])
-    chat.openWorkspace(path)
+  const openWorkspace = (path: string) => chat.openWorkspace(path)
+  const switchToChat = () => open(chat.conversations.some(item => item.id === lastChat.current) ? lastChat.current : null)
+  const switchToCode = () => {
+    const previous = lastCode.current
+    if (previous.id && chat.conversations.some(item => item.id === previous.id)) open(previous.id)
+    else openWorkspace(previous.workspace === '' || chat.workspaces.some(item => item.path === previous.workspace) ? previous.workspace : '')
   }
 
   const pickWorkspace = async () => {
@@ -149,27 +149,15 @@ export function App() {
     }
   }
 
-  const insert = useCallback((text: string) => {
-    setDrafts(current => {
-      const value = current[draftKey] ?? ''
-      return { ...current, [draftKey]: value === '' || value.endsWith('\n') ? value + text : `${value}\n${text}` }
-    })
+  const insert = useCallback((text: string, target?: string) => {
+    insertDraft(text, target)
     setFocusRequest(n => n + 1)
-  }, [draftKey])
+  }, [insertDraft])
 
-  const addAttachments = useCallback((files: Attachment[]) => {
-    if (files.length === 0) return
-    setAttachments(current => {
-      const known = new Set(current.map(item => item.path))
-      const added = files.filter(item => !known.has(item.path))
-      return added.length === 0 ? current : [...current, ...added]
-    })
-    setFocusRequest(n => n + 1)
-  }, [])
-
-  const removeAttachment = useCallback((path: string) => {
-    setAttachments(current => current.filter(item => item.path !== path))
-  }, [])
+  const addAttachments = useCallback((files: Attachment[], target?: string) => {
+    addDraftAttachments(files, target)
+    if (files.length) setFocusRequest(n => n + 1)
+  }, [addDraftAttachments])
 
   useDrop(bridge, open, insert, addAttachments)
 
@@ -203,24 +191,17 @@ export function App() {
     if (bridge === null) return
     const off = bridge.on('askRequested', (text, files) => {
       openChat(null)
-      setDraftFor(`new:${chat.workspace ?? ''}`, text)
-      setAttachments(files.map(file => ({ path: file, name: fileName(file), image: false })))
       const title = text === '' ? fileName(files[0] ?? '') : text.replace(/\s+/g, ' ').trim().slice(0, 24)
-      setAskTitle(title === '' ? undefined : title)
+      replaceDraft(composerDraftKey(null, null), { text,
+        attachments: files.map(file => ({ path: file, name: fileName(file), image: false })),
+        title: title === '' ? undefined : title,
+      })
       setFocusRequest(n => n + 1)
     })
     // Asks queued before the page listened arrive now.
     bridge.ready()
     return off
-  }, [bridge, openChat, addAttachments, setDraftFor, chat.workspace])
-
-  useEffect(() => bridge?.on('turnRevealRequested', (id) => {
-    const running = chat.conversations.find(item => item.id === (id ?? chat.runningIds[0]))
-    if (running && (running.workspace ?? null) !== chat.workspace) {
-      setAttachments([])
-      setAskTitle(undefined)
-    }
-  }), [bridge, chat.conversations, chat.runningIds, chat.workspace])
+  }, [bridge, openChat, replaceDraft])
 
   useEffect(() => bridge?.on('settingFailed', setNotice), [bridge])
 
@@ -238,8 +219,7 @@ export function App() {
       .filter(part => part !== '')
       .join('\n')
     sendChat(content, chat.current === undefined ? askTitle : undefined)
-    setAskTitle(undefined)
-    setAttachments([])
+    clearDraft()
   })
 
   const approval = chat.approvals.find(item => item.conversationId === chat.current?.id)
@@ -258,17 +238,14 @@ export function App() {
               chat.renameWorkspace(path, answer)
               return
             }
-            if (path === chat.workspace) {
-              setAttachments([])
-              setAskTitle(undefined)
-            }
             chat.deleteWorkspace(path)
           }}
           onPickWorkspace={() => void pickWorkspace()}
           sessions={chat.conversations}
           currentId={chat.current?.id ?? null}
           onNew={() => chat.workspace === null ? open(null) : openWorkspace(chat.workspace)}
-          onChat={() => open(null)}
+          onChat={switchToChat}
+          onCode={switchToCode}
           onOpen={open}
           onRename={chat.rename}
           onDelete={chat.remove}
