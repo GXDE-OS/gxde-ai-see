@@ -4,10 +4,6 @@ Priority: optional
 Maintainer: shenmo <shenmo@spark-app.store>
 Build-Depends: debhelper-compat (= 13),
                cmake,
-               python3,
-               libsqlite3-dev,
-               libprotobuf-dev,
-               protobuf-compiler,
                ninja-build,
                pkg-config,
                qt6-base-dev,
@@ -47,7 +43,7 @@ Depends: ${shlibs:Depends}, ${misc:Depends},
          qml6-module-qtquick,
          qml6-module-qtquick-layouts,
          qml6-module-qtquick-window,
-         gxde-ai-core (>= 1.0.2-beta1),
+         gxde-ai-core (>= 1.0.0-beta4),
          gxde-k9 (>= 2.0.0)
 Recommends: fcitx5-frontend-qt6
 Description: GXDE AI See - 小埃同学

@@ -17,8 +17,6 @@ depends=(
     'icu'
     'layer-shell-qt'
     'libxcb'
-    'protobuf'
-    'sqlite'
     'qt6-base'
     'qt6-declarative'
     'qt6-svg'
@@ -30,7 +28,6 @@ makedepends=(
     'nodejs'
     'npm'
     'pkgconf'
-    'python'
     'qt6-tools'
 )
 optdepends=('gxde-k9: startup and background keep-alive support'
@@ -50,10 +47,6 @@ build() {
         -DCMAKE_INSTALL_LIBDIR=lib \
         -DCMAKE_SKIP_RPATH=ON
     cmake --build "$srcdir/build"
-}
-
-check() {
-    ctest --test-dir "$srcdir/build" --output-on-failure
 }
 
 package() {

@@ -35,26 +35,25 @@ License: Expat
  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  SOFTWARE.
 
-Files: bin/memory_management/* bin/memory_native/*
+Files: bin/memory_management/*
 Copyright: 2026 CharOfString <root@charofstring.cc>
            2026 GXDE OS Team
 License: GPL-3.0-or-later
-Comment: The native memory port shares the Java reference's database formats and
- protobuf schema. It links the distribution's Qt, SQLite and Protobuf libraries.
- Source and installed native notices are in bin/memory_native/NOTICE.md and
- /usr/share/doc/gxde-ai-see/memory/NOTICE.md.
+Comment: Native packages include dependency and GraalVM runtime notices in
+ /usr/share/doc/gxde-ai-see/memory/. Dependency source references and licenses
+ are recorded in bin/memory_management/THIRD_PARTY.md and licenses/.
 
 Files: bin/memory_management/licenses/protobuf-LICENSE
-Copyright: 2008 Google Inc.
+Copyright: Google Inc.
 License: BSD-3-Clause
-Comment: The original notice is preserved here and installed under
- /usr/share/doc/gxde-ai-see/memory/protobuf-LICENSE.
+Comment: The complete upstream notice is preserved verbatim in this file and is
+ installed at /usr/share/doc/gxde-ai-see/memory/protobuf-LICENSE.
 
 Files: bin/memory_management/licenses/sqlite-jdbc-LICENSE.zentus
 Copyright: 2006 David Crawshaw
 License: BSD-2-Clause
-Comment: This notice belongs to the reference Java implementation and is preserved
- in the named file. The release executable uses system SQLite directly.
+Comment: The complete upstream notice is preserved verbatim in this file and is
+ installed at /usr/share/doc/gxde-ai-see/memory/sqlite-jdbc-LICENSE.zentus.
 
 Files: bin/memory_management/licenses/gson-LICENSE
        bin/memory_management/licenses/error-prone-LICENSE
@@ -64,11 +63,12 @@ Copyright: Google LLC
 License: Apache-2.0
  On Debian systems, the complete text of the Apache License version 2.0
  can be found in "/usr/share/common-licenses/Apache-2.0".
-Comment: Reference Java dependency notices; these libraries are not included in
- the C++ release executable.
+Comment: Original component notices are preserved in the named files and in the
+ native package's /usr/share/doc/gxde-ai-see/memory/ directory.
 
 Files: bin/memory_management/licenses/directories-LICENSE
 Copyright: Simon Ochsenreither
 License: MPL-2.0
-Comment: The reference Java dependency's original license text is preserved in the
- named file. The C++ release uses Qt's standard paths and does not include it.
+Comment: The complete license is preserved verbatim in this file and is installed
+ at /usr/share/doc/gxde-ai-see/memory/directories-LICENSE. The unmodified library's
+ corresponding source JAR is installed in that directory's sources/ subdirectory.
