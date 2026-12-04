@@ -19,6 +19,7 @@ package top.gxde.ai.mem.mgr.backend;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.SQLException;
+import java.util.List;
 import top.gxde.ai.mem.mgr.utils.PathHandler;
 
 /** The factory of the global memory database that stores global memories. */
@@ -55,6 +56,19 @@ public class GlobalMemoryDatabaseFactory implements MemoryDatabaseFactory {
   @Override
   public DataBaseHandler create() throws IOException, SQLException {
     return new DataBaseHandler(dataDir, DATABASE_FILE_NAME, TABLE_NAME);
+  }
+
+  /**
+   * Dumps all records of the global memory table.
+   *
+   * @return All records of the table.
+   * @throws IOException If the database file cannot be created.
+   * @throws SQLException If the records cannot be read.
+   */
+  public List<MemoryRecord> dump() throws IOException, SQLException {
+    try (DataBaseHandler handler = create()) {
+      return handler.dump();
+    }
   }
 
   /**

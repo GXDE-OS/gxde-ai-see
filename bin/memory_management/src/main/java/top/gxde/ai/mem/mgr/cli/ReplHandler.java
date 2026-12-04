@@ -16,6 +16,8 @@
 
 package top.gxde.ai.mem.mgr.cli;
 
+import java.io.IOException;
+import java.sql.SQLException;
 import java.util.Scanner;
 
 /** Handler for REPL mode. */
@@ -35,8 +37,19 @@ public class ReplHandler {
     System.out.println("Enter \"help\" for help.");
     while (true) {
       System.out.print("$ ");
-      String commandIn = scanner.nextLine();
-      commandParser.parseCommand(commandIn);
+      String commandIn;
+      try {
+        commandIn = scanner.nextLine();
+      } catch (NoSuchElementException e) {
+        System.out.println();
+        System.out.println("GXDE AI memory management CLI interface shutting down... Bye!");
+        return;
+      }
+      try {
+        commandParser.parseCommand(commandIn);
+      } catch (SQLException | IOException e) {
+        System.err.println("Failed to handle command \"" + commandIn + "\": " + e.getMessage());
+      }
     }
   }
 }

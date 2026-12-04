@@ -22,20 +22,33 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
 import top.gxde.ai.mem.mgr.utils.PathHandler;
+import top.gxde.ai.mem.mgr.utils.UuidHandler;
 
 /**
  * The factory of the project memory database. Every workspace has its own table named by the UUID
  * of the workspace, and the mapping of workspace directories to UUIDs is stored in a mapping file.
+ * The factory can also be created without a workspace, for the methods that only need a workspace
+ * directory or UUID.
  */
 public class ProjectMemoryDatabaseFactory implements MemoryDatabaseFactory {
   private static final String DATABASE_FILE_NAME = "project_memory.db";
   private static final String MAPPING_FILE_NAME = "workspace_map.properties";
   private final Path dataDir;
   private final Path workspacePath;
+
+  /**
+   * The default constructor that uses DATA_DIR, without a bound workspace.
+   *
+   * @throws IOException If the data directory cannot be resolved or created.
+   */
+  public ProjectMemoryDatabaseFactory() throws IOException {
+    this(resolveDefaultDataDir(), null);
+  }
 
   /**
    * The default constructor that uses DATA_DIR.
@@ -51,7 +64,7 @@ public class ProjectMemoryDatabaseFactory implements MemoryDatabaseFactory {
    * The constructor with the given data directory.
    *
    * @param dataDir The directory that holds the database file and the mapping file.
-   * @param workspacePath The path of the workspace.
+   * @param workspacePath The path of the workspace, or null for no bound workspace.
    */
   public ProjectMemoryDatabaseFactory(Path dataDir, Path workspacePath) {
     this.dataDir = dataDir;
@@ -64,9 +77,13 @@ public class ProjectMemoryDatabaseFactory implements MemoryDatabaseFactory {
    * @return The handler of the database.
    * @throws IOException If the mapping file or the database file cannot be created.
    * @throws SQLException If the database cannot be opened or the table structure mismatches.
+   * @throws IllegalStateException If no workspace is bound to this factory.
    */
   @Override
   public DataBaseHandler create() throws IOException, SQLException {
+    if (workspacePath == null) {
+      throw new IllegalStateException("No workspace is bound to this factory.");
+    }
     return createWorkspaceMemory(workspacePath.toString());
   }
 
@@ -82,6 +99,23 @@ public class ProjectMemoryDatabaseFactory implements MemoryDatabaseFactory {
   public DataBaseHandler createWorkspaceMemory(String directory) throws IOException, SQLException {
     String workspaceId = resolveWorkspaceId(Path.of(directory));
     return new DataBaseHandler(dataDir, DATABASE_FILE_NAME, workspaceId);
+  }
+
+  /**
+   * Dumps all records of the workspace table with the given UUID.
+   *
+   * @param uuid The UUID of the workspace.
+   * @return All records of the table.
+   * @throws IOException If the UUID is not in the mapping file.
+   * @throws SQLException If the records cannot be read.
+   */
+  public List<MemoryRecord> dump(String uuid) throws IOException, SQLException {
+    if (getDirFromUuid(uuid) == null) {
+      throw new IOException("The workspace UUID \"" + uuid + "\" is not in the mapping file.");
+    }
+    try (DataBaseHandler handler = new DataBaseHandler(dataDir, DATABASE_FILE_NAME, uuid)) {
+      return handler.dump();
+    }
   }
 
   /**
@@ -126,7 +160,7 @@ public class ProjectMemoryDatabaseFactory implements MemoryDatabaseFactory {
       workspaceId = UUID.randomUUID().toString();
       mapping.setProperty(key, workspaceId);
       saveMapping(mapping);
-    } else if (!isUuid(workspaceId)) {
+    } else if (!UuidHandler.isUuid(workspaceId)) {
       throw new IOException("The workspace id \"" + workspaceId + "\" is not a UUID.");
     }
     return workspaceId;
@@ -158,21 +192,6 @@ public class ProjectMemoryDatabaseFactory implements MemoryDatabaseFactory {
   private void saveMapping(Properties mapping) throws IOException {
     try (OutputStream stream = Files.newOutputStream(dataDir.resolve(MAPPING_FILE_NAME))) {
       mapping.store(stream, "Workspace path to UUID mapping.");
-    }
-  }
-
-  /**
-   * Checks whether the value is a UUID.
-   *
-   * @param value The value to check.
-   * @return True if the value is a UUID.
-   */
-  private static boolean isUuid(String value) {
-    try {
-      UUID.fromString(value);
-      return true;
-    } catch (IllegalArgumentException e) {
-      return false;
     }
   }
 

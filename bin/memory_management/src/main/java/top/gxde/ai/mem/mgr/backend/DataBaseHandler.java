@@ -115,6 +115,30 @@ public class DataBaseHandler implements AutoCloseable {
   }
 
   /**
+   * Dumps all records of the memory table.
+   *
+   * @return All records of the table, ordered by ID.
+   * @throws SQLException If the records cannot be read.
+   */
+  public List<MemoryRecord> dump() throws SQLException {
+    List<MemoryRecord> records = new ArrayList<>();
+    final String querySql =
+        "SELECT id, content, creation_time, created_by FROM " + quotedTableName() + " ORDER BY id";
+    try (Statement statement = connection.createStatement();
+        ResultSet resultSet = statement.executeQuery(querySql)) {
+      while (resultSet.next()) {
+        records.add(
+            new MemoryRecord(
+                resultSet.getLong("id"),
+                resultSet.getString("content"),
+                resultSet.getString("creation_time"),
+                resultSet.getString("created_by")));
+      }
+    }
+    return records;
+  }
+
+  /**
    * Closes the connection to the database.
    *
    * @throws SQLException If the connection cannot be closed.

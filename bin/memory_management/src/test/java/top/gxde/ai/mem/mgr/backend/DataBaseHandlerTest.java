@@ -116,6 +116,33 @@ public class DataBaseHandlerTest {
         "The error should mention AUTOINCREMENT: " + exception.getMessage());
   }
 
+  /** Ensures dump exports all records of the memory table. */
+  @Test
+  public void dumpExportsAllRecords(@TempDir Path tempDir) throws Exception {
+    try (DataBaseHandler handler = new GlobalMemoryDatabaseFactory(tempDir).create();
+        Statement statement = handler.getConnection().createStatement()) {
+      statement.execute(
+          "INSERT INTO memory (content, creation_time, created_by) "
+              + "VALUES ('first memory', '2026-12-03 20:00:00', 'tester')");
+      statement.execute(
+          "INSERT INTO memory (content, creation_time, created_by) "
+              + "VALUES ('second memory', '2026-12-03 20:01:00', 'tester')");
+      assertEquals(
+          List.of(
+              new MemoryRecord(1, "first memory", "2026-12-03 20:00:00", "tester"),
+              new MemoryRecord(2, "second memory", "2026-12-03 20:01:00", "tester")),
+          handler.dump());
+    }
+  }
+
+  /** Ensures dump of an empty table is an empty list. */
+  @Test
+  public void dumpOfEmptyTableIsEmptyList(@TempDir Path tempDir) throws Exception {
+    try (DataBaseHandler handler = new GlobalMemoryDatabaseFactory(tempDir).create()) {
+      assertEquals(List.of(), handler.dump());
+    }
+  }
+
   /**
    * Creates the memory table with the given SQL.
    *

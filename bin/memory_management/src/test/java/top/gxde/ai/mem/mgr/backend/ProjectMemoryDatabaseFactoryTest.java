@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -31,6 +32,7 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Properties;
 import java.util.Set;
 import java.util.UUID;
@@ -123,6 +125,38 @@ public class ProjectMemoryDatabaseFactoryTest {
     ProjectMemoryDatabaseFactory factory = new ProjectMemoryDatabaseFactory(tempDir, workspace);
     assertNull(factory.getUuidFromDir(tempDir.resolve("unknown").toString()));
     assertNull(factory.getDirFromUuid(UUID.randomUUID().toString()));
+  }
+
+  /** Ensures dump exports the records of the workspace with the given UUID. */
+  @Test
+  public void dumpExportsWorkspaceRecords(@TempDir Path tempDir) throws Exception {
+    Path workspace = tempDir.resolve("workspace");
+    ProjectMemoryDatabaseFactory factory = new ProjectMemoryDatabaseFactory(tempDir, workspace);
+    try (DataBaseHandler handler = factory.create()) {
+      handler.addMemory("first memory", "tester");
+    }
+    String workspaceId = factory.getUuidFromDir(workspace.toString());
+    List<MemoryRecord> records = factory.dump(workspaceId);
+    assertEquals(1, records.size(), "The dump should contain one record.");
+    assertEquals(1, records.get(0).id());
+    assertEquals("first memory", records.get(0).content());
+    assertEquals("tester", records.get(0).createdBy());
+    assertTrue(records.get(0).creationTime() != null && !records.get(0).creationTime().isEmpty());
+  }
+
+  /** Ensures dump rejects a UUID that is not in the mapping file. */
+  @Test
+  public void dumpRejectsUnknownUuid(@TempDir Path tempDir) throws Exception {
+    Path workspace = tempDir.resolve("workspace");
+    ProjectMemoryDatabaseFactory factory = new ProjectMemoryDatabaseFactory(tempDir, workspace);
+    assertThrows(IOException.class, () -> factory.dump(UUID.randomUUID().toString()));
+  }
+
+  /** Ensures create fails when no workspace is bound to the factory. */
+  @Test
+  public void createFailsWithoutBoundWorkspace(@TempDir Path tempDir) throws Exception {
+    ProjectMemoryDatabaseFactory factory = new ProjectMemoryDatabaseFactory(tempDir, null);
+    assertThrows(IllegalStateException.class, factory::create);
   }
 
   /**
