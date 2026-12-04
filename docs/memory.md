@@ -106,6 +106,15 @@ path override; scripts/JARs do not pass its ELF check.
 
 ## Validation
 
+Linux builds require procfs at `/proc`. Some CI builders enter a plain directory
+as a chroot without making its root a mount point. Gradle 9.6 then fails during
+startup because Java's `Files.getFileStore` cannot find `/` in `/proc/self/mounts`.
+AI See's memory build script detects this and recursively self-binds the chroot
+root, preserving its existing submounts. This setup requires root and mount
+privileges only in such broken chroots; normal developer builds do not mount
+anything. Both Java packaging modes use the same setup, with no shared workflow
+changes or skipped checks.
+
 Both packaging methods run the Java tests/style/coverage checks and the same
 `tests/memory/native.py` conformance test without system Java in `PATH`. The suite
 checks Unicode, FTS, concurrent clients, namespace isolation and protobuf TCP.

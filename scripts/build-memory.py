@@ -37,6 +37,34 @@ def run(args, **kwargs):
     return subprocess.run(list(map(str, args)), check=True, **kwargs)
 
 
+def prepare_chroot_mount():
+    """Register directory-based CI chroots for Java's Files.getFileStore."""
+    if not os.sys.platform.startswith("linux"):
+        return
+    mounts = Path("/proc/self/mounts")
+    if not mounts.is_file():
+        raise RuntimeError("Java memory builds require procfs mounted at /proc")
+
+    def has_root_mount():
+        return any(len(fields := line.split()) > 1 and fields[1] == "/"
+                   for line in mounts.read_text().splitlines())
+
+    if has_root_mount():
+        return
+    if os.geteuid() != 0 or not shutil.which("mount"):
+        raise RuntimeError(
+            "Java cannot identify this directory-based chroot's root filesystem. "
+            "Bind-mount the chroot root before building, or run its setup as root "
+            "with the mount utility available.")
+    # / here is the chroot directory, not the host root. Recursive binding keeps
+    # its existing /proc, /dev, source and cache submounts visible. Ordinary Linux
+    # builds already have a root mount and never require mount privileges.
+    print("Registering chroot root mount for Java FileStore", flush=True)
+    run(["mount", "--rbind", "/", "/"])
+    if not has_root_mount():
+        raise RuntimeError("Chroot root mount is still missing after recursive bind")
+
+
 def digest_file(path):
     digest = hashlib.sha256()
     with path.open('rb') as stream:
@@ -206,6 +234,7 @@ def main():
     mode = ("native" if arch in GRAAL_SHA256 else "runtime") if args.mode == "auto" else args.mode
     if mode == "native" and arch not in GRAAL_SHA256:
         raise RuntimeError("No pinned Native Image toolchain for " + arch)
+    prepare_chroot_mount()
     output = args.output.resolve()
     cache = output.parent / "memory-build-cache"
     cache.mkdir(parents=True, exist_ok=True)
