@@ -1,4 +1,4 @@
-# Native memory distribution notices
+# Java memory distribution notices
 
 The memory program remains GPL-3.0-or-later. Its source, Gradle build and Native
 Image build script are in this repository. The MCP adapter reuses the existing
@@ -33,3 +33,34 @@ When changing the toolchain or dependency versions, update this table and ship t
 new toolchain's matching notices and source references. Debian installation puts
 these files under `/usr/share/doc/gxde-ai-see/memory/`. A release containing only
 the ELF without its accompanying notices is incomplete.
+
+
+## Private OpenJDK runtime images
+
+On i386, RISC-V and LoongArch the package uses the original Java program with a
+`jlink`-trimmed OpenJDK 21 runtime. The ELF launcher only calls that private Java
+executable; it contains no memory backend implementation. The runtime's complete
+legal tree is shipped in the image and copied to `notices/openjdk-legal/`.
+`notices/openjdk-release` records the exact selected distribution/version, and
+`notices/package.json` records architecture and packaging method.
+
+Matching OpenJDK sources and distribution packaging are available from:
+
+- https://github.com/openjdk/jdk21u (upstream OpenJDK 21 updates)
+- https://github.com/loongson/jdk21u (LoongArch port)
+- https://sources.debian.org/src/openjdk-21/ (Debian source and patches)
+- https://gitlab.archlinux.org/archlinux/packaging/packages/java21-openjdk (Arch packaging)
+
+Use sources matching `openjdk-release` when redistributing a particular runtime;
+a reference to a different version is not corresponding source. Keep the runtime
+legal information and distribution source/patch provenance with release artifacts.
+
+For architectures missing from the SQLite JDBC JAR, the same upstream JNI driver
+and SQLite 3.50.3 are built from SHA-256-pinned archives. The complete source
+archives and their original notices are shipped under `notices/sources/`.
+`sqlite-jni-ISC` preserves NativeDB.c's David Crawshaw ISC notice, and
+`sqlite-extension-functions-notice` preserves the SQLite extension notice.
+Dependency versions and the original Java program remain the same.
+
+The entire image and these notices install with AI See under
+`/usr/lib/gxde-ai-see/memory/` and `/usr/share/doc/gxde-ai-see/memory/`.

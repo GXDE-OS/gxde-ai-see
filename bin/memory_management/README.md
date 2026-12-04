@@ -119,21 +119,27 @@ You  may also use `Mockito` for test doubles if you want.
 ## Copying
 The project is licensed under GPL v3+, please go to the project root for a license file.
 
-## Native ELF and AI See integration
+## AI See package integration
 
-For the no-JVM build, scoped MCP server, turn-context injection and installation,
-see [AI See memory integration](../../docs/memory.md). Native distributions must
-include their accompanying license notices; see [THIRD_PARTY.md](THIRD_PARTY.md).
+AI See's regular CMake/package build uses this Java implementation on every CPU.
+x86-64/ARM64 use Native Image; i386, RISC-V and LoongArch carry a private trimmed
+Java 21 runtime. The ELF launcher for runtime mode only starts this Java program;
+it does not implement memory operations. No user JVM installation is required.
+
+See [AI See memory integration](../../docs/memory.md) for the unified build,
+architecture-specific JNI handling and installed layout, and
+[THIRD_PARTY.md](THIRD_PARTY.md) for notices. The Java bytecode targets release 21.
 
 ```sh
-# Run from the AI See repository root with a patched GraalVM Community JDK:
-GRAALVM_HOME=/path/to/graalvm scripts/build-memory-native.sh
-# Native interfaces:
+# From the AI See repository root:
+cmake -S . -B build
+cmake --build build
+# Both packaging methods provide the same interfaces:
 gxde-ai-mem-mgr --context [--workspace DIR]
 gxde-ai-mem-mgr --mcp [--workspace DIR]
 ```
 
 `--context` returns all global records and, when bound, project records as JSON.
-`--mcp` exposes one `memory` tool over newline-delimited JSON-RPC on stdio. The
-model cannot change its bound workspace. Legacy CLI and TCP modes keep their
-existing lifetime process lock; these new modes lock per operation.
+`--mcp` exposes the `memory` tool over newline-delimited JSON-RPC on stdio. The
+model cannot change its bound workspace. Legacy CLI and TCP modes retain their
+existing lifetime lock; context/MCP modes lock each database operation.

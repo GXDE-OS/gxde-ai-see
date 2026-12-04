@@ -21,9 +21,16 @@ depends=(
     'qt6-declarative'
     'qt6-svg'
     'qt6-webengine'
+    'zlib'
 )
 makedepends=(
     'cmake'
+    'python'
+    'jdk21-openjdk'
+    'ca-certificates'
+    'zlib'
+    'unzip'
+    'perl'
     'ninja'
     'nodejs'
     'npm'
@@ -47,6 +54,10 @@ build() {
         -DCMAKE_INSTALL_LIBDIR=lib \
         -DCMAKE_SKIP_RPATH=ON
     cmake --build "$srcdir/build"
+}
+
+check() {
+    ctest --test-dir "$srcdir/build" --output-on-failure
 }
 
 package() {

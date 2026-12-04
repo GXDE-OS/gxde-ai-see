@@ -9,6 +9,9 @@ plugins {
 group = 'top.gxde.ai.mem.mgr'
 version = '1.0-SNAPSHOT'
 
+// One Java implementation, including private Java 21 runtimes on other CPUs.
+tasks.withType(JavaCompile).configureEach { options.release = 21 }
+
 // ---------------------------------------------------------------------------
 // 安全基线：CVE-2026-114938（“Java4Shell”，披露于 2026-11-17）
 //
@@ -194,7 +197,7 @@ spotless {
 }
 
 // Native Image contains the Java runtime; end users do not need a JVM.
-// This task is opt-in so unsupported architectures can still build AI See.
+// The package builder selects Native Image or a bundled private Java runtime.
 configurations { nativeLicenseSources }
 dependencies { nativeLicenseSources 'dev.dirs:directories:26:sources' }
 
@@ -203,11 +206,15 @@ def nativeOutput = layout.buildDirectory.dir('native/nativeCompile')
 
 tasks.register('nativeNotices', Sync) {
     into nativeOutput.map { it.dir('notices') }
+    filePermissions { unix('rw-r--r--') }
+    dirPermissions { unix('rwxr-xr-x') }
     from('licenses')
     from('THIRD_PARTY.md')
     from('../../LICENSE')
     from(configurations.nativeLicenseSources) { into 'sources' }
     doFirst {
+        // Toolchain legal files may be read-only; Sync must also work on rebuild.
+        delete nativeOutput.get().dir('notices')
         if (!graalHome.isPresent() || !file("${graalHome.get()}/bin/native-image").canExecute()) {
             throw new GradleException('Set GRAALVM_HOME to a patched GraalVM Community JDK with native-image.')
         }
@@ -233,4 +240,20 @@ tasks.register('nativeCompile', Exec) {
             '-o', nativeOutput.get().file('gxde-ai-mem-mgr').asFile.absolutePath,
             'top.gxde.ai.mem.mgr.Main'
     }
+}
+
+// The executable launcher uses these exact, unmodified application/dependency JARs.
+tasks.register('runtimeInput', Sync) {
+    dependsOn tasks.named('jar')
+    into layout.buildDirectory.dir('runtime/input')
+    from(tasks.named('jar').flatMap { it.archiveFile }) { rename { 'memory.jar' } }
+    from configurations.runtimeClasspath
+}
+
+tasks.register('runtimeNotices', Sync) {
+    into layout.buildDirectory.dir('runtime/notices')
+    from('licenses')
+    from('THIRD_PARTY.md')
+    from('../../LICENSE')
+    from(configurations.nativeLicenseSources) { into 'sources' }
 }

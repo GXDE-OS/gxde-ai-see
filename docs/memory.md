@@ -1,79 +1,128 @@
-# Persistent memory
+# Java memory integration
 
-AI See uses the memory management program in `bin/memory_management/`. Its Java
-code is compiled into a native ELF with GraalVM Native Image. Users do not need a
-JVM, Java installation, or Java libraries. This is a native runtime image rather
-than a JAR launcher; the Linux build still links system libc, libm and zlib, and
-SQLite JDBC extracts its bundled native library at runtime.
+AI See uses the original Java program in `bin/memory_management/`. Its Java
+business code, SQLite schema, workspace mapping and protobuf protocol are shared
+by every architecture. There is no rewritten C++ memory backend.
 
-## Injection and tools
+## One required package build
 
-- A newly created or rebuilt chat session receives **all global records**.
-- Coding sessions also receive **all records from their current workspace**.
-  Code without a workspace receives only global records.
-- Each prompt, including manual retries, receives a fresh reminder to proactively
-  add, remove and fuzzy-search memory with the `gxde_memory` MCP server's `memory`
-  tool. Later turns omit the initial full snapshot. `dump` can refresh it.
-- Text is appended through Core's turn-scoped `context_injector` metadata, outside
-  the visible user message and stored transcript. It is not a persistent system
-  prompt setting. Responses quoting memory remain ordinary history.
-- The model chooses `action: add|remove|search|dump` and `scope: global|project`.
-  `content` is required for add, `keyword` for search and a string `id` for remove.
-  Existing Core tool permission policy applies.
-- Project access is bound in the native server's startup arguments. Chat cannot
-  request project scope, and a coding model cannot supply another workspace path
-  or UUID. Moving to another folder creates a server with the appropriate scope.
+The existing Debian/Arch package workflow invokes normal CMake. CMake builds,
+tests and installs Java memory together with AI See. Memory compilation or test
+failure fails the complete package. There is no separate memory workflow,
+artifact-transfer step, or option to release a package without memory.
 
-Memory uses the original XDG data directory (`gxde-ai-mem-mgr`), global/project
-SQLite databases and path-to-UUID mapping. No data is written to the project
-folder. CLI REPL and protobuf TCP `--external` remain available. They keep their
-exclusive lifetime lock; MCP and context readers acquire the same lock per
-operation so multiple chat sessions can coexist. If a legacy instance holds the
-lock, memory requests time out rather than bypassing it.
+Packaging depends on the target CPU:
 
-## Availability
+| Target | Packaging |
+| --- | --- |
+| x86-64 / amd64 | GraalVM Native Image of the Java program |
+| AArch64 / arm64 | GraalVM Native Image of the Java program |
+| i386 | The Java program plus a private, trimmed Java 21 runtime |
+| RISC-V 64 | The Java program plus a private, trimmed Java 21 runtime |
+| LoongArch 64 | The Java program plus a private, trimmed Java 21 runtime and matching SQLite JNI library |
 
-AI See looks for executable `gxde-ai-mem-mgr` next to its own binary and then in
-`PATH`. `GXDE_AI_MEMORY_PROGRAM` can explicitly select an absolute ELF path; an
-empty or nonexistent override disables memory. Executable scripts and JARs do not
-qualify. There is no JVM fallback or automatic toolchain download.
+The private-runtime mode is **not pure AOT or a single-file static executable**.
+Its ELF is a small launcher that only executes the bundled Java command with the
+original program's classpath and arguments. It contains no memory logic and never
+searches `PATH` for Java. Users do not install a JVM or register Java alternatives.
 
-Before sending a turn, AI See validates the ELF and reads its snapshot with a
-seven-second timeout. Missing ELF, failed execution, malformed output and database
-errors disable memory injection and built-in server registration for that turn;
-normal conversation continues. For an existing interrupted session, retry keeps
-its completed work and omits unavailable memory context.
+Java classes target release 21, avoiding Java 25 bytecode on the i386 JDK 21 port.
+Native Image builders use a pinned GraalVM Community release. The CMake target
+checks the actual ELF machine/class for the target CPU, so it cannot silently
+ship an x86-64 executable in another architecture's package.
 
-## Build and install
+## SQLite JNI on LoongArch
 
-Install a patched **GraalVM Community** JDK matching the security baseline in
-`build.gradle`, plus a C compiler and zlib development files. The verified
-x86-64 toolchain is GraalVM Community 25.6.5.1 / JDK 25.0.5.1.
+The pinned `sqlite-jdbc:3.50.3.0` JAR contains Linux x86, x86-64, AArch64 and
+RISC-V libraries, but no LoongArch library. For missing targets the builder
+compiles **that same upstream JDBC driver's JNI library** using its Makefile and
+SQLite 3.50.3 amalgamation, with pinned SHA-256 checksums. It does not replace the
+Java backend or JDBC driver.
+
+The matching JNI library is installed privately and selected with
+`org.sqlite.lib.path`. Its complete pinned source archives, licenses and notices
+are included with the image. A forward declaration for an upstream extension is
+supplied at build time for modern C compilers; dependency Java/SQLite sources are
+not edited. Builds and conformance tests fail if JNI cannot load or FTS5 is absent.
+
+## Build and installation
 
 ```sh
-export GRAALVM_HOME=/path/to/graalvm
-scripts/build-memory-native.sh
-python3 tests/memory/native.py bin/memory_management/build/native/nativeCompile/gxde-ai-mem-mgr
 cmake -S . -B build
 cmake --build build
+ctest --test-dir build --output-on-failure
 cmake --install build
 ```
 
-The ELF is produced at
-`bin/memory_management/build/native/nativeCompile/gxde-ai-mem-mgr`. CMake copies
-it alongside the development app and installs it to `bin`, with its notices under
-`share/doc/gxde-ai-see/memory/`. Keep the accompanying `notices/` directory with
-standalone distributions; see [third-party details](../bin/memory_management/THIRD_PARTY.md).
+Build dependencies include Python 3.12+, a patched OpenJDK 21 JDK for private
+runtime targets, and normal C build tools, zlib development files, Make, Perl and
+Unzip. Native targets use `GRAALVM_HOME` when explicitly configured, otherwise the
+builder downloads the pinned, checksum-verified target-architecture toolchain
+into the build cache. No downloads occur when the installed application runs.
 
-Alternatively configure `-DGXDE_BUILD_MEMORY=ON` to run the native build from
-CMake. `-DGXDE_MEMORY_EXECUTABLE=/path/to/gxde-ai-mem-mgr` selects an existing
-prebuilt artifact (with adjacent `notices/`). The normal Qt build does not require
-Java/GraalVM and succeeds without memory. In particular, architectures without a
-usable Native Image toolchain, including current RISC-V builds, ship without that
-ELF and therefore keep memory disabled. Never ship another architecture's ELF as
-a fallback.
+Debugging controls select a packaging method, never disable memory:
 
-The native GitHub Actions workflow builds x86-64 and AArch64 artifacts with pinned
-toolchain checksums and tests storage, concurrency and protobuf without Java in
-`PATH`. The Qt integration test is `build/gxde-ai-see-memorytest`; it exercises the
-real Core against the fake provider and uses only temporary databases.
+- `-DGXDE_MEMORY_BUILD_MODE=auto` is the normal default.
+- `native` forces Native Image on a supported CPU.
+- `runtime` allows testing the private runtime on x86-64/ARM64 too.
+- `GXDE_MEMORY_JAVA_HOME` selects the patched JDK 21 used by runtime packaging.
+
+The installed layout is:
+
+```text
+/usr/bin/gxde-ai-see
+/usr/bin/gxde-ai-mem-mgr -> ../lib/gxde-ai-see/memory/bin/gxde-ai-mem-mgr
+/usr/lib/gxde-ai-see/memory/bin/gxde-ai-mem-mgr
+/usr/lib/gxde-ai-see/memory/lib/runtime/   # private-runtime mode
+/usr/lib/gxde-ai-see/memory/lib/app/       # original Java/dependency JARs
+/usr/lib/gxde-ai-see/memory/lib/jni/       # rebuilt JNI when required
+/usr/share/doc/gxde-ai-see/memory/         # notices and package metadata
+```
+
+The private runtime is installed as part of the same AI See package. Debian's
+`${shlibs:Depends}` collects its native library requirements; no runtime JRE
+package dependency is added. All files are normalized for ordinary-user access.
+The OpenJDK/GraalVM legal notices and exact runtime release information accompany
+the image; see [third-party notices](../bin/memory_management/THIRD_PARTY.md).
+
+## Turn context
+
+- A new or rebuilt chat session receives all global memory records.
+- Coding sessions additionally receive all memory from the caller-selected
+  current workspace. Code without a workspace receives only global memory.
+- Every prompt, including manual retries, receives a fresh reminder to proactively
+  add, remove and fuzzy-search memory using `gxde_memory`'s `memory` MCP tool.
+  Later turns omit the initial full snapshot; `dump` refreshes records.
+- Core's turn-scoped `context_injector` appends the text outside visible user
+  messages and stored transcripts. Responses quoting it remain normal history.
+- Project tool scope is bound by the caller, so the model cannot supply another
+  workspace path or UUID. Existing tool permission policy applies.
+
+Production packages always include memory. If the ELF or its private runtime is
+manually removed or damaged, AI See retains its runtime integrity fallback:
+unavailable memory is omitted and ordinary chat continues. This is not a supported
+memory-free package variant. `GXDE_AI_MEMORY_PROGRAM` remains an explicit debug
+path override; scripts/JARs do not pass its ELF check.
+
+## Validation
+
+Both packaging methods run the Java tests/style/coverage checks and the same
+`tests/memory/native.py` conformance test without system Java in `PATH`. The suite
+checks Unicode, FTS, concurrent clients, namespace isolation and protobuf TCP.
+`tests/memory/package.py` checks ordinary-user permissions, relocation and symlink
+execution. CTest also runs these against the complete produced image.
+
+The Qt integration test `build/gxde-ai-see-memorytest` exercises real Core and a
+fake provider, checking initial/follow-up injection, coding workspaces, model
+writes and unavailable-backend fallback. Tests use temporary databases only.
+
+For a developer check of the JNI build on a host whose JAR already includes JNI:
+
+```sh
+python3 scripts/build-memory.py --output /tmp/memory-test/memory-image \
+  --arch x86_64 --mode runtime --force-jni
+```
+
+Local validation covers x86-64 Native Image, private runtime and forced JNI
+rebuild. Other CPU executions are checked by their existing per-architecture
+package jobs; they have not been claimed as locally tested.

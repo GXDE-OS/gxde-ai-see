@@ -72,3 +72,17 @@ License: MPL-2.0
 Comment: The complete license is preserved verbatim in this file and is installed
  at /usr/share/doc/gxde-ai-see/memory/directories-LICENSE. The unmodified library's
  corresponding source JAR is installed in that directory's sources/ subdirectory.
+
+Files: bin/memory_management/launcher/* scripts/build-memory.py
+Copyright: 2026 GXDE OS Team
+License: GPL-3.0-or-later
+Comment: The native launcher only executes the private Java runtime. All memory
+ logic remains in the Java program. Runtime legal notices and exact release
+ metadata are installed under /usr/share/doc/gxde-ai-see/memory/.
+
+Files: debian/gxde-ai-see/usr/lib/gxde-ai-see/memory/lib/runtime/*
+Copyright: Oracle and OpenJDK contributors
+License: GPL-2.0-with-classpath-exception
+Comment: The selected OpenJDK distribution's legal tree, third-party notices and
+ exact release file accompany the image. Source references and distribution
+ provenance are documented in bin/memory_management/THIRD_PARTY.md.

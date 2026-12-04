@@ -276,37 +276,47 @@ target_include_directories(gxde-ai-see-rewindtest PRIVATE src src/chat)
 target_link_libraries(gxde-ai-see-rewindtest PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::WebEngineQuick)
 target_compile_definitions(gxde-ai-see-rewindtest PRIVATE TESTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
 
-# Optional Native Image backend. A missing artifact disables memory at runtime.
-set(GXDE_MEMORY_EXECUTABLE "${CMAKE_CURRENT_SOURCE_DIR}/bin/memory_management/build/native/nativeCompile/gxde-ai-mem-mgr"
-    CACHE FILEPATH "Prebuilt native memory backend (no JVM required)")
-option(GXDE_BUILD_MEMORY "Build the optional Native Image memory backend" OFF)
-if(GXDE_BUILD_MEMORY)
-    file(GLOB_RECURSE MEMORY_INPUTS CONFIGURE_DEPENDS
-        "${CMAKE_CURRENT_SOURCE_DIR}/bin/memory_management/src/*"
-        "${CMAKE_CURRENT_SOURCE_DIR}/bin/memory_management/licenses/*")
-    add_custom_command(OUTPUT "${GXDE_MEMORY_EXECUTABLE}"
-        COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/scripts/build-memory-native.sh"
-        DEPENDS ${MEMORY_INPUTS}
-            bin/memory_management/build.gradle bin/memory_management/THIRD_PARTY.md
-            scripts/build-memory-native.sh
-        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-        VERBATIM)
-    add_custom_target(gxde-memory-native DEPENDS "${GXDE_MEMORY_EXECUTABLE}")
+# Memory always builds from the original Java implementation in the same package.
+find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter)
+unset(GXDE_BUILD_MEMORY CACHE)
+unset(GXDE_MEMORY_EXECUTABLE CACHE)
+set(GXDE_MEMORY_BUILD_MODE "auto" CACHE STRING "Java packaging mode: auto, native, runtime")
+set_property(CACHE GXDE_MEMORY_BUILD_MODE PROPERTY STRINGS auto native runtime)
+set(MEMORY_ARCH "${CMAKE_SYSTEM_PROCESSOR}")
+if(CMAKE_SIZEOF_VOID_P EQUAL 4 AND MEMORY_ARCH MATCHES "x86_64|amd64|i.86")
+    set(MEMORY_ARCH "i386")
 endif()
-if(GXDE_BUILD_MEMORY OR EXISTS "${GXDE_MEMORY_EXECUTABLE}")
-    install(PROGRAMS "${GXDE_MEMORY_EXECUTABLE}" DESTINATION bin)
-    get_filename_component(MEMORY_OUTPUT_DIR "${GXDE_MEMORY_EXECUTABLE}" DIRECTORY)
-    install(DIRECTORY "${MEMORY_OUTPUT_DIR}/notices/" DESTINATION share/doc/gxde-ai-see/memory)
-
-    add_custom_target(gxde-memory-copy ALL
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${GXDE_MEMORY_EXECUTABLE}" "${CMAKE_CURRENT_BINARY_DIR}/gxde-ai-mem-mgr"
-        DEPENDS "${GXDE_MEMORY_EXECUTABLE}"
-        VERBATIM)
-    if(TARGET gxde-memory-native)
-        add_dependencies(gxde-memory-copy gxde-memory-native)
-    endif()
-endif()
+set(MEMORY_IMAGE "${CMAKE_CURRENT_BINARY_DIR}/memory-image")
+set(MEMORY_STAMP "${CMAKE_CURRENT_BINARY_DIR}/memory-package.stamp")
+file(GLOB_RECURSE MEMORY_INPUTS CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/bin/memory_management/src/*"
+    "${CMAKE_CURRENT_SOURCE_DIR}/bin/memory_management/launcher/*"
+    "${CMAKE_CURRENT_SOURCE_DIR}/bin/memory_management/licenses/*")
+add_custom_command(OUTPUT "${MEMORY_STAMP}"
+    BYPRODUCTS "${MEMORY_IMAGE}/bin/gxde-ai-mem-mgr" "${CMAKE_CURRENT_BINARY_DIR}/gxde-ai-mem-mgr"
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/build-memory.py"
+        --output "${MEMORY_IMAGE}" --arch "${MEMORY_ARCH}" --mode "${GXDE_MEMORY_BUILD_MODE}"
+        --cc "${CMAKE_C_COMPILER}" "--cc-flags=${CMAKE_C_FLAGS}"
+    DEPENDS ${MEMORY_INPUTS} bin/memory_management/build.gradle
+        bin/memory_management/THIRD_PARTY.md scripts/build-memory.py tests/memory/native.py tests/memory/package.py
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    COMMENT "Building and testing the required Java memory package"
+    VERBATIM)
+add_custom_target(gxde-memory ALL DEPENDS "${MEMORY_STAMP}")
+add_dependencies(gxde-ai-see gxde-memory)
+enable_testing()
+add_test(NAME memory-native COMMAND ${Python3_EXECUTABLE}
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/memory/native.py" "${MEMORY_IMAGE}/bin/gxde-ai-mem-mgr")
+add_test(NAME memory-package COMMAND ${Python3_EXECUTABLE}
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/memory/package.py" "${MEMORY_IMAGE}")
+install(DIRECTORY "${MEMORY_IMAGE}/" DESTINATION lib/gxde-ai-see/memory USE_SOURCE_PERMISSIONS)
+install(DIRECTORY "${MEMORY_IMAGE}/notices/" DESTINATION share/doc/gxde-ai-see/memory)
+install(CODE [[
+    file(MAKE_DIRECTORY "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/bin")
+    file(REMOVE "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/bin/gxde-ai-mem-mgr")
+    file(CREATE_LINK "../lib/gxde-ai-see/memory/bin/gxde-ai-mem-mgr"
+        "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/bin/gxde-ai-mem-mgr" SYMBOLIC)
+]])
 
 add_executable(gxde-ai-see-memorytest
     tests/memorychat.cpp
@@ -318,3 +328,5 @@ add_executable(gxde-ai-see-memorytest
 target_include_directories(gxde-ai-see-memorytest PRIVATE src src/chat)
 target_link_libraries(gxde-ai-see-memorytest PRIVATE Qt6::Core)
 target_compile_definitions(gxde-ai-see-memorytest PRIVATE TESTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
+
+add_dependencies(gxde-ai-see-memorytest gxde-memory)

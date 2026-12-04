@@ -189,7 +189,8 @@ GPL-3.0-or-later。见 [LICENSE](LICENSE)。
 
 ## Persistent memory
 
-An optional native memory backend supplies global memories to new chats and
-workspace memories to Code sessions. Every turn reminds the model to proactively
-add, remove and search memory. It requires the `gxde-ai-mem-mgr` ELF; without it,
-memory stays disabled and no JVM is needed. See [memory setup](docs/memory.md).
+AI See builds and installs the original Java memory program in the same required
+package. x86-64/ARM64 use Native Image; i386, RISC-V and LoongArch bundle a private
+Java runtime. Users do not install a JVM. New chats receive global memories and
+Code sessions additionally receive workspace memories, with proactive memory-tool
+reminders every turn. See [memory setup](docs/memory.md).

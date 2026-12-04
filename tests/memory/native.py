@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 GXDE OS Team
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Verify the actual Native Image with no Java in PATH and isolated databases."""
+"""Verify the packaged Java program with no system Java in PATH and isolated databases."""
 import concurrent.futures
 import json
 import os
@@ -58,6 +58,7 @@ with tempfile.TemporaryDirectory(prefix="gxde-memory-native-") as directory:
     try:
         record = chat.tool("add", "global", content='中文 GXDE\n"quoted" 🐈')
         assert len(chat.tool("search", "global", keyword="中文")["records"]) == 1
+        assert len(chat.tool("search", "global", keyword="GXDE")["records"]) == 1
         assert len(left.tool("dump", "global")["records"]) == 1
         left.tool("add", "project", content="left-only")
         assert not right.tool("dump", "project")["records"]
@@ -117,4 +118,4 @@ with tempfile.TemporaryDirectory(prefix="gxde-memory-native-") as directory:
         server.wait(timeout=10)
         server.stdout.close()
         server.stderr.close()
-print("PASS native ELF: no JVM, Unicode, global/project isolation, concurrent clients, protobuf TCP")
+print("PASS Java ELF: no system JVM, Unicode, FTS, global/project isolation, concurrent clients, protobuf TCP")

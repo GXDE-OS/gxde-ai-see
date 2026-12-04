@@ -5,3 +5,9 @@
 
 override_dh_auto_configure:
 	dh_auto_configure -- -DCMAKE_BUILD_TYPE=RelWithDebInfo
+
+# Resolve the bundled JVM's internal libraries without adding a system-JRE dependency.
+MEMORY_RUNTIME_LIB := $(CURDIR)/debian/gxde-ai-see/usr/lib/gxde-ai-see/memory/lib/runtime/lib
+
+override_dh_shlibdeps:
+	dh_shlibdeps -l"$(MEMORY_RUNTIME_LIB):$(MEMORY_RUNTIME_LIB)/server:$(MEMORY_RUNTIME_LIB)/client:$(MEMORY_RUNTIME_LIB)/zero:$(MEMORY_RUNTIME_LIB)/minimal"
