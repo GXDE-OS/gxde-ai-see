@@ -18,6 +18,7 @@ package top.gxde.ai.mem.mgr.backend;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
@@ -99,6 +100,29 @@ public class ProjectMemoryDatabaseFactoryTest {
     }
     ProjectMemoryDatabaseFactory factory = new ProjectMemoryDatabaseFactory(tempDir, workspace);
     assertThrows(IOException.class, factory::create);
+  }
+
+  /** Ensures createWorkspaceMemory registers the directory and creates its table. */
+  @Test
+  public void createWorkspaceMemoryRegistersDirectory(@TempDir Path tempDir) throws Exception {
+    Path workspace = tempDir.resolve("workspace");
+    ProjectMemoryDatabaseFactory factory = new ProjectMemoryDatabaseFactory(tempDir, workspace);
+    try (DataBaseHandler handler = factory.createWorkspaceMemory(workspace.toString())) {
+      assertEquals(1, handler.addMemory("first memory", "tester"));
+    }
+    String workspaceId = factory.getUuidFromDir(workspace.toString());
+    assertNotNull(workspaceId, "The workspace should be registered.");
+    UUID.fromString(workspaceId);
+    assertEquals(workspaceKey(workspace), factory.getDirFromUuid(workspaceId));
+  }
+
+  /** Ensures lookups return null for unknown workspaces. */
+  @Test
+  public void returnsNullForUnknownWorkspace(@TempDir Path tempDir) throws Exception {
+    Path workspace = tempDir.resolve("workspace");
+    ProjectMemoryDatabaseFactory factory = new ProjectMemoryDatabaseFactory(tempDir, workspace);
+    assertNull(factory.getUuidFromDir(tempDir.resolve("unknown").toString()));
+    assertNull(factory.getDirFromUuid(UUID.randomUUID().toString()));
   }
 
   /**

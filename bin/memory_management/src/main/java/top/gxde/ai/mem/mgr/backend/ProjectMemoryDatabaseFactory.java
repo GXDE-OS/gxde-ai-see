@@ -22,13 +22,14 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
+import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
 import top.gxde.ai.mem.mgr.utils.PathHandler;
 
 /**
  * The factory of the project memory database. Every workspace has its own table named by the UUID
- * of the workspace, and the mapping of workspace paths to UUIDs is stored in a mapping file.
+ * of the workspace, and the mapping of workspace directories to UUIDs is stored in a mapping file.
  */
 public class ProjectMemoryDatabaseFactory implements MemoryDatabaseFactory {
   private static final String DATABASE_FILE_NAME = "project_memory.db";
@@ -58,8 +59,7 @@ public class ProjectMemoryDatabaseFactory implements MemoryDatabaseFactory {
   }
 
   /**
-   * Creates the handler of the project memory database. A UUID is generated for the workspace if it
-   * is missing in the mapping file.
+   * Creates the handler of the project memory database of the workspace.
    *
    * @return The handler of the database.
    * @throws IOException If the mapping file or the database file cannot be created.
@@ -67,17 +67,78 @@ public class ProjectMemoryDatabaseFactory implements MemoryDatabaseFactory {
    */
   @Override
   public DataBaseHandler create() throws IOException, SQLException {
-    String workspaceId = resolveWorkspaceId();
+    return createWorkspaceMemory(workspacePath.toString());
+  }
+
+  /**
+   * Creates the memory of the workspace in the given directory, generating a UUID for the directory
+   * if it is missing in the mapping file.
+   *
+   * @param directory The directory of the workspace.
+   * @return The handler of the workspace memory.
+   * @throws IOException If the mapping file or the database file cannot be created.
+   * @throws SQLException If the database cannot be opened or the table structure mismatches.
+   */
+  public DataBaseHandler createWorkspaceMemory(String directory) throws IOException, SQLException {
+    String workspaceId = resolveWorkspaceId(Path.of(directory));
     return new DataBaseHandler(dataDir, DATABASE_FILE_NAME, workspaceId);
   }
 
   /**
-   * Resolves the UUID of the workspace from the mapping file, generating one if missing.
+   * Gets the UUID of the workspace in the given directory.
    *
+   * @param workspaceDir The directory of the workspace.
+   * @return The UUID of the workspace, or null if the directory is not in the mapping file.
+   * @throws IOException If the mapping file cannot be read.
+   */
+  public String getUuidFromDir(String workspaceDir) throws IOException {
+    return loadMapping().getProperty(workspaceKey(Path.of(workspaceDir)));
+  }
+
+  /**
+   * Gets the directory of the workspace with the given UUID.
+   *
+   * @param uuid The UUID of the workspace.
+   * @return The directory of the workspace, or null if the UUID is not in the mapping file.
+   * @throws IOException If the mapping file cannot be read.
+   */
+  public String getDirFromUuid(String uuid) throws IOException {
+    for (Map.Entry<Object, Object> entry : loadMapping().entrySet()) {
+      if (entry.getValue().equals(uuid)) {
+        return (String) entry.getKey();
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Resolves the UUID of the workspace, generating one if it is missing in the mapping file.
+   *
+   * @param workspace The path of the workspace.
    * @return The UUID of the workspace.
    * @throws IOException If the mapping file cannot be read or written.
    */
-  private String resolveWorkspaceId() throws IOException {
+  private String resolveWorkspaceId(Path workspace) throws IOException {
+    Properties mapping = loadMapping();
+    String key = workspaceKey(workspace);
+    String workspaceId = mapping.getProperty(key);
+    if (workspaceId == null) {
+      workspaceId = UUID.randomUUID().toString();
+      mapping.setProperty(key, workspaceId);
+      saveMapping(mapping);
+    } else if (!isUuid(workspaceId)) {
+      throw new IOException("The workspace id \"" + workspaceId + "\" is not a UUID.");
+    }
+    return workspaceId;
+  }
+
+  /**
+   * Loads the mapping of workspace directories to UUIDs.
+   *
+   * @return The mapping of workspace directories to UUIDs.
+   * @throws IOException If the mapping file cannot be read.
+   */
+  private Properties loadMapping() throws IOException {
     Properties mapping = new Properties();
     Path mappingFile = dataDir.resolve(MAPPING_FILE_NAME);
     if (Files.exists(mappingFile)) {
@@ -85,18 +146,19 @@ public class ProjectMemoryDatabaseFactory implements MemoryDatabaseFactory {
         mapping.load(stream);
       }
     }
-    String key = workspacePath.toAbsolutePath().normalize().toString();
-    String workspaceId = mapping.getProperty(key);
-    if (workspaceId == null) {
-      workspaceId = UUID.randomUUID().toString();
-      mapping.setProperty(key, workspaceId);
-      try (OutputStream stream = Files.newOutputStream(mappingFile)) {
-        mapping.store(stream, "Workspace path to UUID mapping.");
-      }
-    } else if (!isUuid(workspaceId)) {
-      throw new IOException("The workspace id \"" + workspaceId + "\" is not a UUID.");
+    return mapping;
+  }
+
+  /**
+   * Saves the mapping of workspace directories to UUIDs.
+   *
+   * @param mapping The mapping of workspace directories to UUIDs.
+   * @throws IOException If the mapping file cannot be written.
+   */
+  private void saveMapping(Properties mapping) throws IOException {
+    try (OutputStream stream = Files.newOutputStream(dataDir.resolve(MAPPING_FILE_NAME))) {
+      mapping.store(stream, "Workspace path to UUID mapping.");
     }
-    return workspaceId;
   }
 
   /**
@@ -112,6 +174,16 @@ public class ProjectMemoryDatabaseFactory implements MemoryDatabaseFactory {
     } catch (IllegalArgumentException e) {
       return false;
     }
+  }
+
+  /**
+   * Gets the mapping key of the workspace path.
+   *
+   * @param workspace The path of the workspace.
+   * @return The key of the workspace in the mapping file.
+   */
+  private static String workspaceKey(Path workspace) {
+    return workspace.toAbsolutePath().normalize().toString();
   }
 
   /**
