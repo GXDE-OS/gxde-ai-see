@@ -11,7 +11,7 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  * ------------------------------------------------------------------------------------------------
- * Handler for the global memory SQLite database.
+ * Handler for a memory SQLite database.
  */
 
 package top.gxde.ai.mem.mgr.backend;
@@ -28,27 +28,9 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import top.gxde.ai.mem.mgr.utils.PathHandler;
 
-/**
- * Handler for the SQLite database that stores global memories. On construction it makes sure that
- * DATA_DIR/global_memory.db exists (creating the file and the memory table if needed) and keeps an
- * open connection to it. If the database already exists, the structure of the memory table is
- * strictly validated against the expected schema, and construction fails with an {@link
- * SQLException} when the actual structure does not match.
- */
+/** Handler for a memory SQLite database created by a {@link MemoryDatabaseFactory}. */
 public class DataBaseHandler implements AutoCloseable {
-  private static final String DATABASE_FILE_NAME = "global_memory.db";
-  private static final String MEMORY_TABLE_NAME = "memory";
-  private static final String CREATE_MEMORY_TABLE_SQL =
-      "CREATE TABLE IF NOT EXISTS "
-          + MEMORY_TABLE_NAME
-          + " ("
-          + "id INTEGER PRIMARY KEY AUTOINCREMENT, "
-          + "content TEXT NOT NULL, "
-          + "creation_time TEXT NOT NULL DEFAULT (datetime('now')), "
-          + "created_by TEXT NOT NULL)";
-
   /** The expected structure of one column of the memory table. */
   private record ExpectedColumn(String name, String type, boolean notNull, int primaryKey) {}
 
@@ -61,30 +43,21 @@ public class DataBaseHandler implements AutoCloseable {
 
   private final Path databasePath;
   private final Connection connection;
+  private final String tableName;
 
   /**
-   * Constructs the handler with the default data directory (DATA_DIR). The database file
-   * DATA_DIR/global_memory.db is created if it does not exist yet, and the memory table is created
-   * if it is missing. If the memory table already exists, its structure is strictly validated.
-   *
-   * @throws IOException If the data directory or the database file cannot be created.
-   * @throws SQLException If the database cannot be opened or initialized.
-   */
-  public DataBaseHandler() throws IOException, SQLException {
-    this(resolveDefaultDataDir());
-  }
-
-  /**
-   * Constructs the handler with the given data directory. The file dataDir/global_memory.db is
-   * created if it does not exist yet, and the memory table is created if it is missing. If the
-   * memory table already exists, its structure is strictly validated.
+   * The constructor with the given database file and table name.
    *
    * @param dataDir The directory that holds the database file.
+   * @param databaseFileName The name of the database file.
+   * @param tableName The name of the memory table.
    * @throws IOException If the data directory or the database file cannot be created.
-   * @throws SQLException If the database cannot be opened or initialized.
+   * @throws SQLException If the database cannot be opened or the table structure mismatches.
    */
-  public DataBaseHandler(Path dataDir) throws IOException, SQLException {
-    databasePath = dataDir.resolve(DATABASE_FILE_NAME);
+  DataBaseHandler(Path dataDir, String databaseFileName, String tableName)
+      throws IOException, SQLException {
+    databasePath = dataDir.resolve(databaseFileName);
+    this.tableName = tableName;
     Files.createDirectories(dataDir);
     if (!Files.exists(databasePath)) {
       Files.createFile(databasePath);
@@ -101,17 +74,16 @@ public class DataBaseHandler implements AutoCloseable {
   /**
    * Gets the path of the database file.
    *
-   * @return The path of DATA_DIR/global_memory.db.
+   * @return The path of the database file.
    */
   public Path getDatabasePath() {
     return databasePath;
   }
 
   /**
-   * Gets the open connection to the database. The connection is owned by this handler and is closed
-   * by {@link #close()}.
+   * Gets the connection to the database.
    *
-   * @return The open JDBC connection.
+   * @return The JDBC connection.
    */
   public Connection getConnection() {
     return connection;
@@ -121,13 +93,13 @@ public class DataBaseHandler implements AutoCloseable {
    * Inserts a memory record into the memory table.
    *
    * @param content The content of the memory.
-   * @param createdBy The name of the creator of the memory.
+   * @param createdBy The creator of the memory.
    * @return The auto-generated ID of the new record.
    * @throws SQLException If the record cannot be inserted.
    */
   public long addMemory(String content, String createdBy) throws SQLException {
     final String insertSql =
-        "INSERT INTO " + MEMORY_TABLE_NAME + " (content, created_by) VALUES (?, ?)";
+        "INSERT INTO " + quotedTableName() + " (content, created_by) VALUES (?, ?)";
     try (PreparedStatement statement =
         connection.prepareStatement(insertSql, Statement.RETURN_GENERATED_KEYS)) {
       statement.setString(1, content);
@@ -142,40 +114,80 @@ public class DataBaseHandler implements AutoCloseable {
     }
   }
 
+  /**
+   * Closes the connection to the database.
+   *
+   * @throws SQLException If the connection cannot be closed.
+   */
   @Override
   public void close() throws SQLException {
     connection.close();
   }
 
   /**
-   * Makes sure that the memory table exists with the expected structure. If the table is missing it
-   * is created; if it already exists its structure is strictly validated and any mismatch results
-   * in an {@link SQLException}.
+   * Ensures the memory table exists with the expected structure.
    *
-   * @throws SQLException If the table cannot be created or its structure does not match.
+   * @throws SQLException If the table cannot be created or the structure mismatches.
    */
   private void ensureTableStructure() throws SQLException {
     if (!isTablePresent()) {
       try (Statement statement = connection.createStatement()) {
-        statement.execute(CREATE_MEMORY_TABLE_SQL);
+        statement.execute(createTableSql());
       }
       return;
     }
     validateTableStructure();
   }
 
+  /**
+   * Creates the SQL that creates the memory table.
+   *
+   * @return The SQL to create the table.
+   */
+  private String createTableSql() {
+    return "CREATE TABLE IF NOT EXISTS "
+        + quotedTableName()
+        + " ("
+        + "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        + "content TEXT NOT NULL, "
+        + "creation_time TEXT NOT NULL DEFAULT (datetime('now')), "
+        + "created_by TEXT NOT NULL)";
+  }
+
+  /**
+   * Quotes the table name for SQL statements.
+   *
+   * @return The quoted name of the table.
+   */
+  private String quotedTableName() {
+    return "\"" + tableName + "\"";
+  }
+
+  /**
+   * Checks whether the memory table exists.
+   *
+   * @return True if the table exists.
+   * @throws SQLException If the check failed.
+   */
   private boolean isTablePresent() throws SQLException {
-    final String sql =
-        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '" + MEMORY_TABLE_NAME + "'";
-    try (Statement statement = connection.createStatement();
-        ResultSet resultSet = statement.executeQuery(sql)) {
-      return resultSet.next();
+    try (PreparedStatement statement =
+        connection.prepareStatement(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?")) {
+      statement.setString(1, tableName);
+      try (ResultSet resultSet = statement.executeQuery()) {
+        return resultSet.next();
+      }
     }
   }
 
+  /**
+   * Validates the structure of the existing memory table.
+   *
+   * @throws SQLException If the actual structure mismatches the expected one.
+   */
   private void validateTableStructure() throws SQLException {
     List<ExpectedColumn> actualColumns = new ArrayList<>();
-    final String pragmaSql = "PRAGMA table_info(" + MEMORY_TABLE_NAME + ")";
+    final String pragmaSql = "PRAGMA table_info(" + quotedTableName() + ")";
     try (Statement statement = connection.createStatement();
         ResultSet resultSet = statement.executeQuery(pragmaSql)) {
       while (resultSet.next()) {
@@ -217,7 +229,7 @@ public class DataBaseHandler implements AutoCloseable {
     if (!problems.isEmpty()) {
       throw new SQLException(
           "The existing table '"
-              + MEMORY_TABLE_NAME
+              + tableName
               + "' in '"
               + databasePath
               + "' does not match the expected structure: "
@@ -229,17 +241,31 @@ public class DataBaseHandler implements AutoCloseable {
     }
   }
 
+  /**
+   * Checks whether the id column is declared as AUTOINCREMENT.
+   *
+   * @return True if AUTOINCREMENT is declared.
+   * @throws SQLException If the check failed.
+   */
   private boolean isAutoIncrementDeclared() throws SQLException {
-    final String sql =
-        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = '" + MEMORY_TABLE_NAME + "'";
-    try (Statement statement = connection.createStatement();
-        ResultSet resultSet = statement.executeQuery(sql)) {
-      return resultSet.next()
-          && resultSet.getString(1) != null
-          && resultSet.getString(1).toUpperCase(Locale.ROOT).contains("AUTOINCREMENT");
+    try (PreparedStatement statement =
+        connection.prepareStatement(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?")) {
+      statement.setString(1, tableName);
+      try (ResultSet resultSet = statement.executeQuery()) {
+        return resultSet.next()
+            && resultSet.getString(1) != null
+            && resultSet.getString(1).toUpperCase(Locale.ROOT).contains("AUTOINCREMENT");
+      }
     }
   }
 
+  /**
+   * Describes a column for error messages.
+   *
+   * @param column The column to describe.
+   * @return The description of the column.
+   */
   private static String describeColumn(ExpectedColumn column) {
     return column.name()
         + " "
@@ -248,19 +274,17 @@ public class DataBaseHandler implements AutoCloseable {
         + (column.primaryKey() > 0 ? " PRIMARY KEY" : "");
   }
 
+  /**
+   * Describes columns for error messages.
+   *
+   * @param columns The columns to describe.
+   * @return The description of the columns.
+   */
   private static String describeColumns(List<ExpectedColumn> columns) {
     List<String> descriptions = new ArrayList<>();
     for (ExpectedColumn column : columns) {
       descriptions.add(describeColumn(column));
     }
     return String.join(", ", descriptions);
-  }
-
-  private static Path resolveDefaultDataDir() throws IOException {
-    String dataDir = new PathHandler().getDataDir();
-    if (dataDir == null) {
-      throw new IOException("Failed to resolve or create the data directory.");
-    }
-    return Path.of(dataDir);
   }
 }

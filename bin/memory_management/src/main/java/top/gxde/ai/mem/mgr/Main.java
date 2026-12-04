@@ -16,6 +16,10 @@
 
 package top.gxde.ai.mem.mgr;
 
+import java.io.IOException;
+import java.sql.SQLException;
+import top.gxde.ai.mem.mgr.backend.DataBaseHandler;
+import top.gxde.ai.mem.mgr.backend.GlobalMemoryDatabaseFactory;
 import top.gxde.ai.mem.mgr.cli.ReplHandler;
 
 /** Entry point of GXDE AI memory management program. */
@@ -53,8 +57,13 @@ public class Main {
    * calls.
    *
    * @param args The arguments passed in to the program.
+   * @throws SQLException When database handler halted.
+   * @throws IOException When database handler is experiencing I/O error.
    */
-  public static void main(String[] args) {
+  public static void main(String[] args) throws SQLException, IOException {
+    // Initialize global memory database handler and ensure the structure.
+    DataBaseHandler dataBaseHandler = new GlobalMemoryDatabaseFactory().create();
+
     if (args.length > 0) {
       for (String curArg : args) {
         handleArg(curArg);

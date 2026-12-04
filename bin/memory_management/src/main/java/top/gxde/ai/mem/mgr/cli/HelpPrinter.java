@@ -24,7 +24,18 @@ public class HelpPrinter {
   /** Prints help for CLI mode. */
   public static void printHelp() {
     System.out.println("Commands: ");
+    System.out.println("\tdump <namespace>: Prints every memory in the namespace.");
     System.out.println("\texit: Quits the CLI interface.");
+    System.out.println("\tlist <set>: List down variables.");
+    System.out.println("\t  Variables: ");
+    System.out.println("\t\tnamespace: List down all memory namespaces.");
     System.out.println("\thelp: Print this screen.");
+  }
+
+  /** Prints namespace available. */
+  public static void printNamespaces() {
+    System.out.println("NAMESPACES: ");
+    System.out.println("\tglobal: Global memory.");
+    System.out.println("\tproject: Project-specific memory.");
   }
 }

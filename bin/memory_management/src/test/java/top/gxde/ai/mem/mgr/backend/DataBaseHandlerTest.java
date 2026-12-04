@@ -32,13 +32,13 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** Tests for {@link DataBaseHandler}. */
+/** Tests for {@link DataBaseHandler} created by the global memory database factory. */
 public class DataBaseHandlerTest {
-  /** Ensures the constructor creates the database file and the memory table. */
+  /** Ensures the factory creates the database file and the memory table. */
   @Test
-  public void constructorCreatesDatabaseFileAndTable(@TempDir Path tempDir) throws Exception {
+  public void createCreatesDatabaseFileAndTable(@TempDir Path tempDir) throws Exception {
     Path databaseFile = tempDir.resolve("global_memory.db");
-    try (DataBaseHandler handler = new DataBaseHandler(tempDir)) {
+    try (DataBaseHandler handler = new GlobalMemoryDatabaseFactory(tempDir).create()) {
       assertTrue(Files.exists(databaseFile), "The database file should exist.");
       List<String> columns = new ArrayList<>();
       try (Statement statement = handler.getConnection().createStatement();
@@ -54,7 +54,7 @@ public class DataBaseHandlerTest {
   /** Ensures the ID column auto-increments and creation_time gets a default value. */
   @Test
   public void addMemoryAutoIncrementsId(@TempDir Path tempDir) throws Exception {
-    try (DataBaseHandler handler = new DataBaseHandler(tempDir)) {
+    try (DataBaseHandler handler = new GlobalMemoryDatabaseFactory(tempDir).create()) {
       assertEquals(1, handler.addMemory("first memory", "tester"));
       assertEquals(2, handler.addMemory("second memory", "tester"));
       try (Statement statement = handler.getConnection().createStatement();
@@ -75,10 +75,10 @@ public class DataBaseHandlerTest {
   @Test
   public void reopensExistingDatabaseWithConsistentStructure(@TempDir Path tempDir)
       throws Exception {
-    try (DataBaseHandler handler = new DataBaseHandler(tempDir)) {
+    try (DataBaseHandler handler = new GlobalMemoryDatabaseFactory(tempDir).create()) {
       assertEquals(1, handler.addMemory("first memory", "tester"));
     }
-    try (DataBaseHandler handler = new DataBaseHandler(tempDir)) {
+    try (DataBaseHandler handler = new GlobalMemoryDatabaseFactory(tempDir).create()) {
       assertEquals(2, handler.addMemory("second memory", "tester"));
       try (Statement statement = handler.getConnection().createStatement();
           ResultSet resultSet = statement.executeQuery("SELECT COUNT(*) FROM memory")) {
@@ -95,7 +95,8 @@ public class DataBaseHandlerTest {
         tempDir,
         "CREATE TABLE memory (id INTEGER PRIMARY KEY AUTOINCREMENT, "
             + "content TEXT NOT NULL, owner TEXT NOT NULL)");
-    SQLException exception = assertThrows(SQLException.class, () -> new DataBaseHandler(tempDir));
+    GlobalMemoryDatabaseFactory factory = new GlobalMemoryDatabaseFactory(tempDir);
+    SQLException exception = assertThrows(SQLException.class, factory::create);
     assertTrue(
         exception.getMessage().contains("does not match the expected structure"),
         "The error should describe the mismatch: " + exception.getMessage());
@@ -108,12 +109,20 @@ public class DataBaseHandlerTest {
         tempDir,
         "CREATE TABLE memory (id INTEGER PRIMARY KEY, content TEXT NOT NULL, "
             + "creation_time TEXT NOT NULL, created_by TEXT NOT NULL)");
-    SQLException exception = assertThrows(SQLException.class, () -> new DataBaseHandler(tempDir));
+    GlobalMemoryDatabaseFactory factory = new GlobalMemoryDatabaseFactory(tempDir);
+    SQLException exception = assertThrows(SQLException.class, factory::create);
     assertTrue(
         exception.getMessage().contains("AUTOINCREMENT"),
         "The error should mention AUTOINCREMENT: " + exception.getMessage());
   }
 
+  /**
+   * Creates the memory table with the given SQL.
+   *
+   * @param tempDir The temporary directory holding the database file.
+   * @param createTableSql The SQL to create the table.
+   * @throws SQLException If the table cannot be created.
+   */
   private static void createTable(Path tempDir, String createTableSql) throws SQLException {
     try (Connection connection =
         DriverManager.getConnection("jdbc:sqlite:" + tempDir.resolve("global_memory.db"))) {

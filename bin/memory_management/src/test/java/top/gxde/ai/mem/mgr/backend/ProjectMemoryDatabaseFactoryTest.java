@@ -1,0 +1,128 @@
+/* Copyright (C) 2026 CharOfString <root@charofstring.cc>
+ *
+ * This program is free software: you can redistribute it and/or modify it under the terms of the
+ * GNU General Public License as published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See
+ * the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ * ------------------------------------------------------------------------------------------------
+ * Tests for {@link ProjectMemoryDatabaseFactory}.
+ */
+
+package top.gxde.ai.mem.mgr.backend;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.Statement;
+import java.util.HashSet;
+import java.util.Properties;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** Tests for {@link ProjectMemoryDatabaseFactory}. */
+public class ProjectMemoryDatabaseFactoryTest {
+  /** Ensures each workspace gets its own UUID-named table in the project database. */
+  @Test
+  public void createGeneratesOneUuidTablePerWorkspace(@TempDir Path tempDir) throws Exception {
+    Path workspaceA = tempDir.resolve("workspaceA");
+    Path workspaceB = tempDir.resolve("workspaceB");
+    try (DataBaseHandler handler = new ProjectMemoryDatabaseFactory(tempDir, workspaceA).create()) {
+      assertEquals(1, handler.addMemory("memory of workspace A", "tester"));
+    }
+    try (DataBaseHandler handler = new ProjectMemoryDatabaseFactory(tempDir, workspaceB).create()) {
+      assertEquals(1, handler.addMemory("memory of workspace B", "tester"));
+    }
+
+    Properties mapping = loadMapping(tempDir);
+    assertEquals(2, mapping.size(), "Both workspaces should be in the mapping file.");
+    String idA = mapping.getProperty(workspaceKey(workspaceA));
+    String idB = mapping.getProperty(workspaceKey(workspaceB));
+    assertNotNull(idA, "Workspace A should have an id.");
+    assertNotNull(idB, "Workspace B should have an id.");
+    UUID.fromString(idA);
+    UUID.fromString(idB);
+
+    Set<String> tables = new HashSet<>();
+    try (Connection connection =
+            DriverManager.getConnection("jdbc:sqlite:" + tempDir.resolve("project_memory.db"));
+        Statement statement = connection.createStatement();
+        ResultSet resultSet =
+            statement.executeQuery("SELECT name FROM sqlite_master WHERE type = 'table'")) {
+      while (resultSet.next()) {
+        String table = resultSet.getString(1);
+        if (!table.startsWith("sqlite_")) {
+          tables.add(table);
+        }
+      }
+    }
+    assertEquals(Set.of(idA, idB), tables);
+  }
+
+  /** Ensures the UUID of an existing workspace is reused. */
+  @Test
+  public void reusesUuidOfExistingWorkspace(@TempDir Path tempDir) throws Exception {
+    Path workspace = tempDir.resolve("workspace");
+    try (DataBaseHandler handler = new ProjectMemoryDatabaseFactory(tempDir, workspace).create()) {
+      assertEquals(1, handler.addMemory("first memory", "tester"));
+    }
+    try (DataBaseHandler handler = new ProjectMemoryDatabaseFactory(tempDir, workspace).create()) {
+      assertEquals(2, handler.addMemory("second memory", "tester"));
+    }
+    assertEquals(1, loadMapping(tempDir).size(), "No new workspace id should be generated.");
+  }
+
+  /** Ensures a workspace id that is not a UUID is rejected. */
+  @Test
+  public void rejectsCorruptedWorkspaceId(@TempDir Path tempDir) throws Exception {
+    Path workspace = tempDir.resolve("workspace");
+    Properties mapping = new Properties();
+    mapping.setProperty(workspaceKey(workspace), "not-a-uuid");
+    try (OutputStream stream = Files.newOutputStream(tempDir.resolve("workspace_map.properties"))) {
+      mapping.store(stream, null);
+    }
+    ProjectMemoryDatabaseFactory factory = new ProjectMemoryDatabaseFactory(tempDir, workspace);
+    assertThrows(IOException.class, factory::create);
+  }
+
+  /**
+   * Loads the workspace mapping file.
+   *
+   * @param tempDir The temporary directory holding the mapping file.
+   * @return The mapping of workspace paths to UUIDs.
+   * @throws IOException If the mapping file cannot be read.
+   */
+  private static Properties loadMapping(Path tempDir) throws IOException {
+    Properties mapping = new Properties();
+    try (InputStream stream = Files.newInputStream(tempDir.resolve("workspace_map.properties"))) {
+      mapping.load(stream);
+    }
+    return mapping;
+  }
+
+  /**
+   * Gets the mapping key of the workspace path.
+   *
+   * @param workspace The path of the workspace.
+   * @return The key of the workspace in the mapping file.
+   */
+  private static String workspaceKey(Path workspace) {
+    return workspace.toAbsolutePath().normalize().toString();
+  }
+}

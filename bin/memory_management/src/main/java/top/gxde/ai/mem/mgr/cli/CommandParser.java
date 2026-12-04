@@ -43,6 +43,14 @@ public class CommandParser {
     } else if (commandList.get(0).equalsIgnoreCase("exit")) {
       System.out.println("GXDE AI memory management CLI interface shutting down... Bye!");
       System.exit(0);
+    } else if (commandList.get(0).equalsIgnoreCase("list")) {
+      if (commandList.size() < 2) {
+        System.err.println("Please specify the variables to list down.");
+      } else if (commandList.get(1).equalsIgnoreCase("namespace")) {
+        helpPrinter.printNamespaces();
+      } else {
+        System.err.println("Unknown variable.");
+      }
     } else {
       System.out.println("Unknown command: " + command + ".");
     }
