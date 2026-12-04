@@ -18,6 +18,11 @@ LoongArch/RISC-V source generation uses the distribution's `protobuf-compiler`
 distribution: https://sources.debian.org/src/protobuf/ . Its supported version is
 checked before generation; the shipped Java runtime dependency remains 4.29.3.
 
+The build uses the unmodified official Gradle 9.6.0 Wrapper (Apache-2.0). Its
+license is embedded in `gradle-wrapper.jar` and retained in the generated scripts;
+matching source is https://github.com/gradle/gradle/tree/v9.6.0 . The Wrapper and
+Gradle distribution are build tools and are not installed with the memory image.
+
 `licenses/` contains the dependency license texts, including the original SQLite
 JDBC notice. The unmodified MPL directories-jvm source JAR is included in the
 native distribution's `notices/sources/` directory. No changes to that library

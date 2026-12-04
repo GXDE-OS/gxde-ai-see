@@ -106,6 +106,15 @@ path override; scripts/JARs do not pass its ELF check.
 
 ## Validation
 
+The project ships the official Gradle 9.6.0 Wrapper, with a pinned distribution
+SHA-256, a 60-second network timeout and five download retries with exponential
+backoff starting at two seconds. This also covers fresh chroots where the Gradle
+distribution is not yet cached. Updating the distribution URL alone does not
+update the Wrapper JAR; keep the generated JAR and scripts in sync when upgrading.
+`tests/memory/wrapper.py /path/to/gradle-9.6.0-bin.zip` verifies fresh-cache
+recovery after repeated dropped connections and rejection of a corrupt ZIP,
+using a local HTTP server and temporary Gradle homes only.
+
 LoongArch and RISC-V builds use the distribution's `protobuf-compiler` because
 upstream does not publish protoc 4.29.3 executables for those CPUs. The builder
 passes its absolute path as `GXDE_MEMORY_PROTOC`; other CPUs keep the pinned
