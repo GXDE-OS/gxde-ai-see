@@ -88,6 +88,17 @@ public class DataBaseHandlerTest {
     }
   }
 
+  /** Ensures the factory adds a memory record to the global memory table. */
+  @Test
+  public void addMemoryInsertsRecord(@TempDir Path tempDir) throws Exception {
+    GlobalMemoryDatabaseFactory factory = new GlobalMemoryDatabaseFactory(tempDir);
+    assertEquals(1, factory.addMemory("first memory", "tester"));
+    assertEquals(2, factory.addMemory("second memory", "tester"));
+    List<MemoryRecord> records = factory.dump();
+    assertEquals(2, records.size());
+    assertEquals("first memory", records.get(0).content());
+  }
+
   /** Ensures a memory table with incompatible columns is rejected. */
   @Test
   public void rejectsTableWithIncompatibleColumns(@TempDir Path tempDir) throws Exception {

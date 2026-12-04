@@ -72,6 +72,21 @@ public class GlobalMemoryDatabaseFactory implements MemoryDatabaseFactory {
   }
 
   /**
+   * Adds a memory record to the global memory table.
+   *
+   * @param content The content of the memory.
+   * @param createdBy The creator of the memory.
+   * @return The auto-generated ID of the new record.
+   * @throws IOException If the database file cannot be created.
+   * @throws SQLException If the record cannot be inserted.
+   */
+  public long addMemory(String content, String createdBy) throws IOException, SQLException {
+    try (DataBaseHandler handler = create()) {
+      return handler.addMemory(content, createdBy);
+    }
+  }
+
+  /**
    * Resolves the default data directory (DATA_DIR).
    *
    * @return The default data directory.

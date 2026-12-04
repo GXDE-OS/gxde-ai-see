@@ -16,12 +16,13 @@
 
 package top.gxde.ai.mem.mgr.cli;
 
-import top.gxde.ai.mem.mgr.utils.UuidHandler;
-
 import java.io.IOException;
 import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
+import top.gxde.ai.mem.mgr.backend.GlobalMemoryDatabaseFactory;
+import top.gxde.ai.mem.mgr.backend.ProjectMemoryDatabaseFactory;
+import top.gxde.ai.mem.mgr.utils.UuidHandler;
 
 /** The parser to parse commands. */
 public class CommandParser {
@@ -58,24 +59,84 @@ public class CommandParser {
         System.err.println("Unknown variable.");
       }
     } else if (commandList.get(0).equalsIgnoreCase("dump")) {
-      if (commandList.size() < 2) {
-        System.err.println("Please specify the namespace to dump.");
-      } else if (commandList.get(1).equalsIgnoreCase("global")) {
-        DumpDatabase.dumpGlobalDatabase();
-      } else if (commandList.get(1).equalsIgnoreCase("project")) {
-        if (commandList.size() < 3) {
-          System.err.println("Please specify the project to dump by either giving UUID or DIR.");
-        }
-        if (UuidHandler.isUuid(commandList.get(2))) {
-          DumpDatabase.dumpProjectDatabaseFromUuid(commandList.get(2));
-        } else {
-          DumpDatabase.dumpProjectDatabaseFromDir(commandList.get(2));
-        }
-      } else {
-        System.err.println("Unknown variable.");
-      }
+      handleDumpCommand(commandList);
+    } else if (commandList.get(0).equalsIgnoreCase("add")) {
+      handleAddCommand(command);
     } else {
       System.out.println("Unknown command: " + command + ".");
     }
+  }
+
+  /**
+   * Handles the dump command.
+   *
+   * @param commandList The split command input.
+   * @throws IOException If the database file cannot be created.
+   * @throws SQLException If the records cannot be read.
+   */
+  private void handleDumpCommand(List<String> commandList) throws SQLException, IOException {
+    if (commandList.size() < 2) {
+      System.err.println("Please specify the namespace to dump.");
+    } else if (commandList.get(1).equalsIgnoreCase("global")) {
+      DumpDatabase.dumpGlobalDatabase();
+    } else if (commandList.get(1).equalsIgnoreCase("project")) {
+      if (commandList.size() < 3) {
+        System.err.println("Please specify the project to dump by either giving UUID or DIR.");
+      } else if (UuidHandler.isUuid(commandList.get(2))) {
+        DumpDatabase.dumpProjectDatabaseFromUuid(commandList.get(2));
+      } else {
+        DumpDatabase.dumpProjectDatabaseFromDir(commandList.get(2));
+      }
+    } else {
+      System.err.println("Unknown namespace.");
+    }
+  }
+
+  /**
+   * Handles the add command.
+   *
+   * @param command The command input.
+   * @throws IOException If the database file cannot be created.
+   * @throws SQLException If the record cannot be inserted.
+   */
+  private void handleAddCommand(String command) throws SQLException, IOException {
+    String[] arguments = command.trim().split("\\s+", 3);
+    if (arguments.length < 2) {
+      System.err.println("Please specify the namespace that you would like to add memory to.");
+    } else if (arguments[1].equalsIgnoreCase("global")) {
+      if (arguments.length < 3 || arguments[2].isBlank()) {
+        System.err.println("Please include the message that you wish to add.");
+      } else {
+        GlobalMemoryDatabaseFactory globalMemoryFactory = new GlobalMemoryDatabaseFactory();
+        long id = globalMemoryFactory.addMemory(arguments[2], getCreator());
+        System.out.println("Added memory #" + id + " to the global namespace.");
+      }
+    } else if (arguments[1].equalsIgnoreCase("project")) {
+      String[] projectArguments = command.trim().split("\\s+", 4);
+      if (projectArguments.length < 3) {
+        System.err.println(
+            "Please specify the project to add memory to by either giving UUID or DIR.");
+      } else if (projectArguments.length < 4 || projectArguments[3].isBlank()) {
+        System.err.println("Please include the message that you wish to add.");
+      } else {
+        ProjectMemoryDatabaseFactory projectMemoryDatabaseFactory =
+            new ProjectMemoryDatabaseFactory();
+        long id =
+            projectMemoryDatabaseFactory.addMemory(
+                projectArguments[2], projectArguments[3], getCreator());
+        System.out.println("Added memory #" + id + " to the project namespace.");
+      }
+    } else {
+      System.err.println("Unknown namespace.");
+    }
+  }
+
+  /**
+   * Gets the creator of memories added from the CLI.
+   *
+   * @return The name of the current user.
+   */
+  private static String getCreator() {
+    return System.getProperty("user.name", "unknown");
   }
 }

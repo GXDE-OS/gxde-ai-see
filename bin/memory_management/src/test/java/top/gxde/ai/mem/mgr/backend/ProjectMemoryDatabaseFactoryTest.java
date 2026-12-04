@@ -152,6 +152,39 @@ public class ProjectMemoryDatabaseFactoryTest {
     assertThrows(IOException.class, () -> factory.dump(UUID.randomUUID().toString()));
   }
 
+  /** Ensures addMemory registers the workspace and inserts the record. */
+  @Test
+  public void addMemoryRegistersWorkspaceAndInsertsRecord(@TempDir Path tempDir) throws Exception {
+    Path workspace = tempDir.resolve("workspace");
+    ProjectMemoryDatabaseFactory factory = new ProjectMemoryDatabaseFactory(tempDir, null);
+    assertEquals(1, factory.addMemory(workspace.toString(), "first memory", "tester"));
+    String workspaceId = factory.getUuidFromDir(workspace.toString());
+    assertNotNull(workspaceId, "The workspace should be registered.");
+    List<MemoryRecord> records = factory.dump(workspaceId);
+    assertEquals(1, records.size());
+    assertEquals("first memory", records.get(0).content());
+  }
+
+  /** Ensures addMemory accepts both the directory and the UUID of a workspace. */
+  @Test
+  public void addMemoryAcceptsDirectoryAndUuid(@TempDir Path tempDir) throws Exception {
+    Path workspace = tempDir.resolve("workspace");
+    ProjectMemoryDatabaseFactory factory = new ProjectMemoryDatabaseFactory(tempDir, null);
+    assertEquals(1, factory.addMemory(workspace.toString(), "first memory", "tester"));
+    String workspaceId = factory.getUuidFromDir(workspace.toString());
+    assertEquals(2, factory.addMemory(workspaceId, "second memory", "tester"));
+    assertEquals(2, factory.dump(workspaceId).size());
+  }
+
+  /** Ensures addMemory rejects a UUID that is not in the mapping file. */
+  @Test
+  public void addMemoryRejectsUnknownUuid(@TempDir Path tempDir) throws Exception {
+    ProjectMemoryDatabaseFactory factory = new ProjectMemoryDatabaseFactory(tempDir, null);
+    assertThrows(
+        IOException.class,
+        () -> factory.addMemory(UUID.randomUUID().toString(), "memory", "tester"));
+  }
+
   /** Ensures create fails when no workspace is bound to the factory. */
   @Test
   public void createFailsWithoutBoundWorkspace(@TempDir Path tempDir) throws Exception {

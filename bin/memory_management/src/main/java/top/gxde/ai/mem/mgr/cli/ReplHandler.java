@@ -18,6 +18,7 @@ package top.gxde.ai.mem.mgr.cli;
 
 import java.io.IOException;
 import java.sql.SQLException;
+import java.util.NoSuchElementException;
 import java.util.Scanner;
 
 /** Handler for REPL mode. */

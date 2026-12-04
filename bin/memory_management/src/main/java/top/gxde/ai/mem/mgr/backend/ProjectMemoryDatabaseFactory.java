@@ -102,6 +102,26 @@ public class ProjectMemoryDatabaseFactory implements MemoryDatabaseFactory {
   }
 
   /**
+   * Adds a memory record to the workspace table, generating a UUID for the directory if it is
+   * missing in the mapping file.
+   *
+   * @param workspace The directory or UUID of the workspace.
+   * @param content The content of the memory.
+   * @param createdBy The creator of the memory.
+   * @return The auto-generated ID of the new record.
+   * @throws IOException If the workspace UUID is not in the mapping file, or the mapping file or
+   *     the database file cannot be created.
+   * @throws SQLException If the record cannot be inserted.
+   */
+  public long addMemory(String workspace, String content, String createdBy)
+      throws IOException, SQLException {
+    String workspaceId = resolveWorkspaceId(workspace);
+    try (DataBaseHandler handler = new DataBaseHandler(dataDir, DATABASE_FILE_NAME, workspaceId)) {
+      return handler.addMemory(content, createdBy);
+    }
+  }
+
+  /**
    * Dumps all records of the workspace table with the given UUID.
    *
    * @param uuid The UUID of the workspace.
@@ -143,6 +163,25 @@ public class ProjectMemoryDatabaseFactory implements MemoryDatabaseFactory {
       }
     }
     return null;
+  }
+
+  /**
+   * Resolves the UUID of the workspace from the given directory or UUID, generating one for the
+   * directory if it is missing in the mapping file.
+   *
+   * @param workspace The directory or UUID of the workspace.
+   * @return The UUID of the workspace.
+   * @throws IOException If the workspace UUID is not in the mapping file, or the mapping file
+   *     cannot be read or written.
+   */
+  private String resolveWorkspaceId(String workspace) throws IOException {
+    if (!UuidHandler.isUuid(workspace)) {
+      return resolveWorkspaceId(Path.of(workspace));
+    }
+    if (getDirFromUuid(workspace) == null) {
+      throw new IOException("The workspace UUID \"" + workspace + "\" is not in the mapping file.");
+    }
+    return workspace;
   }
 
   /**

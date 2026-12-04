@@ -24,7 +24,10 @@ public class HelpPrinter {
   /** Prints help for CLI mode. */
   public static void printHelp() {
     System.out.println("Commands: ");
+    System.out.println("\tadd global <message>: Adds a memory to the global namespace.");
+    System.out.println("\tadd project <UUID|DIR> <message>: Adds a memory to the workspace.");
     System.out.println("\tdump <namespace>: Prints every memory in the namespace.");
+    System.out.println("\t  For the project namespace, give the UUID or DIR of the workspace.");
     System.out.println("\texit: Quits the CLI interface.");
     System.out.println("\tlist <set>: List down variables.");
     System.out.println("\t  Variables: ");
