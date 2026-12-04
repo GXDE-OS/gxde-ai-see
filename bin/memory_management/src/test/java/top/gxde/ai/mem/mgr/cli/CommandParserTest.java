@@ -17,15 +17,34 @@
 package top.gxde.ai.mem.mgr.cli;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mockConstruction;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
+import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedConstruction;
+import org.mockito.MockedStatic;
+import top.gxde.ai.mem.mgr.OutputCapture;
+import top.gxde.ai.mem.mgr.backend.GlobalMemoryDatabaseFactory;
+import top.gxde.ai.mem.mgr.backend.MemoryRecord;
+import top.gxde.ai.mem.mgr.backend.ProjectMemoryDatabaseFactory;
 
 /** Tests for {@link CommandParser}. */
 public class CommandParserTest {
+  /** The parser under test. */
+  private final CommandParser commandParser = new CommandParser();
+
   /** Ensures incomplete or unknown commands only print errors instead of throwing. */
   @Test
   public void invalidCommandsOnlyPrintErrors() {
-    CommandParser commandParser = new CommandParser();
     assertDoesNotThrow(() -> commandParser.parseCommand(""));
     assertDoesNotThrow(() -> commandParser.parseCommand("bogus"));
     assertDoesNotThrow(() -> commandParser.parseCommand("dump"));
@@ -47,5 +66,120 @@ public class CommandParserTest {
     assertDoesNotThrow(() -> commandParser.parseCommand("search project"));
     assertDoesNotThrow(() -> commandParser.parseCommand("search project /tmp"));
     assertDoesNotThrow(() -> commandParser.parseCommand("search nonsense keyword"));
+  }
+
+  /** Ensures the list command prints the namespaces. */
+  @Test
+  public void listCommandPrintsNamespaces() throws Exception {
+    String output = OutputCapture.capture(() -> commandParser.parseCommand("list namespace"));
+    assertTrue(output.contains("global"), "The namespaces should be listed: " + output);
+  }
+
+  /** Ensures the add command inserts into the global namespace. */
+  @Test
+  public void addGlobalInsertsMemory() throws Exception {
+    try (MockedConstruction<GlobalMemoryDatabaseFactory> mocked =
+        mockConstruction(
+            GlobalMemoryDatabaseFactory.class,
+            (factory, context) ->
+                when(factory.addMemory(anyString(), anyString())).thenReturn(1L))) {
+      commandParser.parseCommand("add global hello world");
+      assertEquals(1, mocked.constructed().size(), "The factory should be used.");
+      verify(mocked.constructed().get(0)).addMemory(eq("hello world"), anyString());
+    }
+  }
+
+  /** Ensures the add command inserts into the workspace. */
+  @Test
+  public void addProjectInsertsMemory() throws Exception {
+    try (MockedConstruction<ProjectMemoryDatabaseFactory> mocked =
+        mockConstruction(
+            ProjectMemoryDatabaseFactory.class,
+            (factory, context) ->
+                when(factory.addMemory(anyString(), anyString(), anyString())).thenReturn(2L))) {
+      commandParser.parseCommand("add project /tmp/ws hello world");
+      assertEquals(1, mocked.constructed().size(), "The factory should be used.");
+      verify(mocked.constructed().get(0)).addMemory(eq("/tmp/ws"), eq("hello world"), anyString());
+    }
+  }
+
+  /** Ensures the remove command removes from the global namespace. */
+  @Test
+  public void removeGlobalRemovesMemory() throws Exception {
+    try (MockedConstruction<GlobalMemoryDatabaseFactory> mocked =
+        mockConstruction(
+            GlobalMemoryDatabaseFactory.class,
+            (factory, context) -> when(factory.removeMemory(anyLong())).thenReturn(true))) {
+      commandParser.parseCommand("remove global 1");
+      verify(mocked.constructed().get(0)).removeMemory(1L);
+    }
+  }
+
+  /** Ensures the remove command removes from the workspace. */
+  @Test
+  public void removeProjectRemovesMemory() throws Exception {
+    try (MockedConstruction<ProjectMemoryDatabaseFactory> mocked =
+        mockConstruction(
+            ProjectMemoryDatabaseFactory.class,
+            (factory, context) ->
+                when(factory.removeMemory(anyString(), anyLong())).thenReturn(false))) {
+      commandParser.parseCommand("remove project /tmp/ws 3");
+      verify(mocked.constructed().get(0)).removeMemory("/tmp/ws", 3L);
+    }
+  }
+
+  /** Ensures the search command searches the global namespace and prints the results. */
+  @Test
+  public void searchGlobalPrintsResults() throws Exception {
+    try (MockedConstruction<GlobalMemoryDatabaseFactory> mocked =
+        mockConstruction(
+            GlobalMemoryDatabaseFactory.class,
+            (factory, context) ->
+                when(factory.searchMemory(anyString()))
+                    .thenReturn(
+                        List.of(new MemoryRecord(1, "first memory", "2026-12-04", "tester"))))) {
+      String output =
+          OutputCapture.capture(() -> commandParser.parseCommand("search global memory"));
+      assertEquals(1, mocked.constructed().size(), "The factory should be used.");
+      assertTrue(output.contains("first memory"), "The result should be printed: " + output);
+    }
+  }
+
+  /** Ensures the search command searches the workspace. */
+  @Test
+  public void searchProjectPrintsResults() throws Exception {
+    try (MockedConstruction<ProjectMemoryDatabaseFactory> mocked =
+        mockConstruction(
+            ProjectMemoryDatabaseFactory.class,
+            (factory, context) ->
+                when(factory.searchMemory(anyString(), anyString()))
+                    .thenReturn(
+                        List.of(new MemoryRecord(1, "first memory", "2026-12-04", "tester"))))) {
+      String output =
+          OutputCapture.capture(() -> commandParser.parseCommand("search project /tmp/ws memory"));
+      assertEquals(1, mocked.constructed().size(), "The factory should be used.");
+      assertTrue(output.contains("first memory"), "The result should be printed: " + output);
+    }
+  }
+
+  /** Ensures the dump command dumps the global namespace through the dump helper. */
+  @Test
+  public void dumpGlobalUsesDumpHelper() throws Exception {
+    try (MockedStatic<DumpDatabase> mocked = mockStatic(DumpDatabase.class)) {
+      commandParser.parseCommand("dump global");
+      mocked.verify(DumpDatabase::dumpGlobalDatabase);
+    }
+  }
+
+  /** Ensures the dump command dumps a workspace by UUID or DIR through the dump helper. */
+  @Test
+  public void dumpProjectUsesDumpHelper() throws Exception {
+    String workspaceUuid = UUID.randomUUID().toString();
+    try (MockedStatic<DumpDatabase> mocked = mockStatic(DumpDatabase.class)) {
+      commandParser.parseCommand("dump project " + workspaceUuid);
+      mocked.verify(() -> DumpDatabase.dumpProjectDatabaseFromUuid(workspaceUuid));
+      commandParser.parseCommand("dump project /tmp/ws");
+      mocked.verify(() -> DumpDatabase.dumpProjectDatabaseFromDir("/tmp/ws"));
+    }
   }
 }

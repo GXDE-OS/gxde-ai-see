@@ -37,9 +37,23 @@ public class RequestDispatcher {
    * @throws IOException If the data directory cannot be resolved or created.
    */
   public RequestDispatcher(Runnable shutdownHook) throws IOException {
+    this(shutdownHook, new GlobalMemoryDatabaseFactory(), new ProjectMemoryDatabaseFactory());
+  }
+
+  /**
+   * The constructor with the given factories, for tests.
+   *
+   * @param shutdownHook The hook that stops the server.
+   * @param globalMemoryDatabaseFactory The factory of the global memory database.
+   * @param projectMemoryDatabaseFactory The factory of the project memory database.
+   */
+  RequestDispatcher(
+      Runnable shutdownHook,
+      GlobalMemoryDatabaseFactory globalMemoryDatabaseFactory,
+      ProjectMemoryDatabaseFactory projectMemoryDatabaseFactory) {
     this.shutdownHook = shutdownHook;
-    globalMemoryDatabaseFactory = new GlobalMemoryDatabaseFactory();
-    projectMemoryDatabaseFactory = new ProjectMemoryDatabaseFactory();
+    this.globalMemoryDatabaseFactory = globalMemoryDatabaseFactory;
+    this.projectMemoryDatabaseFactory = projectMemoryDatabaseFactory;
   }
 
   /**

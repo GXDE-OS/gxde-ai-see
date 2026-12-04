@@ -17,11 +17,14 @@
 package top.gxde.ai.mem.mgr;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.sql.SQLException;
 import top.gxde.ai.mem.mgr.backend.DataBaseHandler;
 import top.gxde.ai.mem.mgr.backend.GlobalMemoryDatabaseFactory;
 import top.gxde.ai.mem.mgr.cli.ReplHandler;
 import top.gxde.ai.mem.mgr.external.ExternalServer;
+import top.gxde.ai.mem.mgr.utils.PathHandler;
+import top.gxde.ai.mem.mgr.utils.ProcessLock;
 
 /** Entry point of GXDE AI memory management program. */
 public class Main {
@@ -54,28 +57,45 @@ public class Main {
 
   /**
    * The main entry point of program that prints help, runs the CLI REPL main loop, and handles SDK
-   * calls.
+   * calls. Only one instance runs at a time, guarded by a process lock.
    *
    * @param args The arguments passed in to the program.
-   * @throws SQLException When database handler halted.
-   * @throws IOException When database handler is experiencing I/O error.
    */
-  public static void main(String[] args) throws SQLException, IOException {
-    // Initialize global memory database handler and ensure the structure.
-    DataBaseHandler dataBaseHandler = new GlobalMemoryDatabaseFactory().create();
+  public static void main(String[] args) {
+    try (ProcessLock processLock = acquireProcessLock()) {
+      // Initialize global memory database handler and ensure the structure.
+      DataBaseHandler dataBaseHandler = new GlobalMemoryDatabaseFactory().create();
 
-    if (args.length > 0) {
-      for (String curArg : args) {
-        handleArg(curArg);
+      if (args.length > 0) {
+        for (String curArg : args) {
+          handleArg(curArg);
+        }
       }
-    }
 
-    if (isExternalModeSet) {
-      ExternalServer externalServer = new ExternalServer();
-      externalServer.start();
-    } else {
-      ReplHandler replHandler = new ReplHandler();
-      replHandler.startRepl();
+      if (isExternalModeSet) {
+        ExternalServer externalServer = new ExternalServer();
+        externalServer.start();
+      } else {
+        ReplHandler replHandler = new ReplHandler();
+        replHandler.startRepl();
+      }
+    } catch (IOException | SQLException e) {
+      System.err.println("Failed to start GXDE AI memory management: " + e.getMessage());
+      System.exit(1);
     }
+  }
+
+  /**
+   * Acquires the process lock in the data directory.
+   *
+   * @return The lock that is held while the program runs.
+   * @throws IOException If the data directory cannot be resolved or the lock is already held.
+   */
+  private static ProcessLock acquireProcessLock() throws IOException {
+    String dataDir = new PathHandler().getDataDir();
+    if (dataDir == null) {
+      throw new IOException("Failed to resolve or create the data directory.");
+    }
+    return new ProcessLock(Path.of(dataDir).resolve("process.lock"));
   }
 }

@@ -17,6 +17,7 @@
 package top.gxde.ai.mem.mgr.backend;
 
 import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -28,6 +29,7 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.locks.ReentrantLock;
 
 /** Handler for a memory SQLite database created by a {@link MemoryDatabaseFactory}. */
 public class DataBaseHandler implements AutoCloseable {
@@ -43,6 +45,12 @@ public class DataBaseHandler implements AutoCloseable {
 
   private static final String SELECT_COLUMNS_SQL =
       "SELECT id, content, creation_time, created_by FROM ";
+
+  /**
+   * The lock that serializes the write operations of all handlers in this process, so that threads
+   * never fight over the database file in between.
+   */
+  private static final ReentrantLock WRITE_LOCK = new ReentrantLock();
 
   private final Path databasePath;
   private final Connection connection;
@@ -63,11 +71,23 @@ public class DataBaseHandler implements AutoCloseable {
     this.tableName = tableName;
     Files.createDirectories(dataDir);
     if (!Files.exists(databasePath)) {
-      Files.createFile(databasePath);
+      try {
+        Files.createFile(databasePath);
+      } catch (FileAlreadyExistsException e) {
+        // Another thread or process created the file in between, which is fine.
+      }
     }
     connection = DriverManager.getConnection("jdbc:sqlite:" + databasePath);
     try {
-      ensureTableStructure();
+      // The initialization is serialized like the write operations, so that threads never race
+      // over the journal mode switch or the first time table and index creation.
+      WRITE_LOCK.lock();
+      try {
+        enableConcurrency();
+        ensureTableStructure();
+      } finally {
+        WRITE_LOCK.unlock();
+      }
     } catch (SQLException e) {
       connection.close();
       throw e;
@@ -93,6 +113,19 @@ public class DataBaseHandler implements AutoCloseable {
   }
 
   /**
+   * Enables safe concurrent access: WAL lets readers and one writer work at the same time, and the
+   * busy timeout makes a writer wait for another process instead of failing at once.
+   *
+   * @throws SQLException If the pragmas cannot be applied.
+   */
+  private void enableConcurrency() throws SQLException {
+    try (Statement statement = connection.createStatement()) {
+      statement.execute("PRAGMA journal_mode=WAL");
+      statement.execute("PRAGMA busy_timeout=5000");
+    }
+  }
+
+  /**
    * Inserts a memory record into the memory table.
    *
    * @param content The content of the memory.
@@ -101,19 +134,24 @@ public class DataBaseHandler implements AutoCloseable {
    * @throws SQLException If the record cannot be inserted.
    */
   public long addMemory(String content, String createdBy) throws SQLException {
-    final String insertSql =
-        "INSERT INTO " + quotedTableName() + " (content, created_by) VALUES (?, ?)";
-    try (PreparedStatement statement =
-        connection.prepareStatement(insertSql, Statement.RETURN_GENERATED_KEYS)) {
-      statement.setString(1, content);
-      statement.setString(2, createdBy);
-      statement.executeUpdate();
-      try (ResultSet generatedKeys = statement.getGeneratedKeys()) {
-        if (!generatedKeys.next()) {
-          throw new SQLException("Inserting the memory record generated no ID.");
+    WRITE_LOCK.lock();
+    try {
+      final String insertSql =
+          "INSERT INTO " + quotedTableName() + " (content, created_by) VALUES (?, ?)";
+      try (PreparedStatement statement =
+          connection.prepareStatement(insertSql, Statement.RETURN_GENERATED_KEYS)) {
+        statement.setString(1, content);
+        statement.setString(2, createdBy);
+        statement.executeUpdate();
+        try (ResultSet generatedKeys = statement.getGeneratedKeys()) {
+          if (!generatedKeys.next()) {
+            throw new SQLException("Inserting the memory record generated no ID.");
+          }
+          return generatedKeys.getLong(1);
         }
-        return generatedKeys.getLong(1);
       }
+    } finally {
+      WRITE_LOCK.unlock();
     }
   }
 
@@ -125,10 +163,15 @@ public class DataBaseHandler implements AutoCloseable {
    * @throws SQLException If the record cannot be removed.
    */
   public boolean removeMemory(long id) throws SQLException {
-    final String deleteSql = "DELETE FROM " + quotedTableName() + " WHERE id = ?";
-    try (PreparedStatement statement = connection.prepareStatement(deleteSql)) {
-      statement.setLong(1, id);
-      return statement.executeUpdate() > 0;
+    WRITE_LOCK.lock();
+    try {
+      final String deleteSql = "DELETE FROM " + quotedTableName() + " WHERE id = ?";
+      try (PreparedStatement statement = connection.prepareStatement(deleteSql)) {
+        statement.setLong(1, id);
+        return statement.executeUpdate() > 0;
+      }
+    } finally {
+      WRITE_LOCK.unlock();
     }
   }
 

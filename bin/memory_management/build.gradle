@@ -1,6 +1,7 @@
 plugins {
     id 'java'
     id 'checkstyle'
+    id 'jacoco'
     id 'com.google.protobuf' version '0.9.5'
     id 'com.diffplug.spotless' version '8.12.0'
 }
@@ -85,7 +86,52 @@ dependencies {
     implementation 'com.google.protobuf:protobuf-java:4.29.3'
     testImplementation platform('org.junit:junit-bom:6.0.0')
     testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'org.mockito:mockito-core:5.20.0'
+    testImplementation 'net.bytebuddy:byte-buddy:1.17.8'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// ---------------------------------------------------------------------------
+// JaCoCo — 覆盖率报告与下限校验（README 目标 75%~90%）。
+// ./gradlew test jacocoTestReport        生成报告
+// ./gradlew jacocoTestCoverageVerification  校验下限（已接入 check 任务）
+// ---------------------------------------------------------------------------
+jacoco {
+    toolVersion = '0.8.13'
+}
+
+// Protobuf 生成代码不算覆盖率
+def coverageExclusions = ['**/proto/**']
+
+jacocoTestReport {
+    dependsOn test
+    reports {
+        xml.required = true
+        csv.required = true
+    }
+    classDirectories.setFrom(files(sourceSets.main.output.collect {
+        fileTree(dir: it, exclude: coverageExclusions)
+    }))
+}
+
+jacocoTestCoverageVerification {
+    dependsOn jacocoTestReport
+    classDirectories.setFrom(files(sourceSets.main.output.collect {
+        fileTree(dir: it, exclude: coverageExclusions)
+    }))
+    violationRules {
+        rule {
+            limit {
+                counter = 'LINE'
+                value = 'COVEREDRATIO'
+                minimum = 0.75
+            }
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn 'jacocoTestCoverageVerification'
 }
 
 // ---------------------------------------------------------------------------

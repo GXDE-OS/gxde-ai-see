@@ -24,6 +24,7 @@ import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import top.gxde.ai.mem.mgr.OutputCapture;
 
 /** Tests for {@link MemoryRecord}. */
 public class MemoryRecordTest {
@@ -80,5 +81,28 @@ public class MemoryRecordTest {
     assertTrue(
         json.contains("\"content\": \"quote \\\" backslash \\\\ line\\nnext\""),
         "The content should be escaped: " + json);
+  }
+
+  /** Ensures print and batchPrint print the records. */
+  @Test
+  public void printPrintsRecords() throws Exception {
+    MemoryRecord record = new MemoryRecord(1, "first memory", "2026-12-04 00:00:00", "tester");
+    String single = OutputCapture.capture(() -> MemoryRecord.print(record));
+    assertTrue(single.contains("Memory #1"), "The ID should be printed: " + single);
+    assertTrue(
+        single.contains("Payload: first memory"), "The content should be printed: " + single);
+    String batch = OutputCapture.capture(() -> MemoryRecord.batchPrint(List.of(record)));
+    assertTrue(batch.contains("Batch dump size: 1"), "The size should be printed: " + batch);
+    assertTrue(batch.contains("Dump ends"), "The end mark should be printed: " + batch);
+  }
+
+  /** Ensures toJson escapes control characters. */
+  @Test
+  public void toJsonEscapesControlCharacters() {
+    String controlCharacter = String.valueOf((char) 1);
+    String json =
+        MemoryRecord.toJson(
+            List.of(new MemoryRecord(1, controlCharacter, "2026-12-04 00:00:00", "tester")));
+    assertTrue(json.contains("\\u0001"), "The control character should be escaped: " + json);
   }
 }

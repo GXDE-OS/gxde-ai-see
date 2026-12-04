@@ -30,6 +30,9 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -151,6 +154,37 @@ public class DataBaseHandlerTest {
     assertEquals(1, records.size());
     assertEquals("second memory", records.get(0).content());
     assertFalse(factory.removeMemory(1));
+  }
+
+  /** Ensures concurrent inserts from many threads all land with unique IDs. */
+  @Test
+  public void concurrentInsertsAreAllKept(@TempDir Path tempDir) throws Exception {
+    final int threadCount = 4;
+    final int insertCount = 5;
+    GlobalMemoryDatabaseFactory factory = new GlobalMemoryDatabaseFactory(tempDir);
+    Set<Long> ids = ConcurrentHashMap.newKeySet();
+    List<Throwable> failures = new CopyOnWriteArrayList<>();
+    List<Thread> workers = new ArrayList<>();
+    for (int i = 0; i < threadCount; i++) {
+      final int worker = i;
+      workers.add(
+          Thread.ofVirtual()
+              .start(() -> {
+                for (int j = 0; j < insertCount; j++) {
+                  try {
+                    ids.add(factory.addMemory("memory " + worker + " " + j, "tester"));
+                  } catch (Throwable t) {
+                    failures.add(t);
+                  }
+                }
+              }));
+    }
+    for (Thread worker : workers) {
+      worker.join(10000);
+    }
+    assertTrue(failures.isEmpty(), "No insert should fail: " + failures);
+    assertEquals(threadCount * insertCount, ids.size(), "Every insert should get a unique ID.");
+    assertEquals(threadCount * insertCount, factory.dump().size());
   }
 
   /** Ensures a memory table with incompatible columns is rejected. */
