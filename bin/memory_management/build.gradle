@@ -84,6 +84,7 @@ dependencies {
     implementation 'dev.dirs:directories:26'
     implementation 'org.xerial:sqlite-jdbc:3.50.3.0'
     implementation 'com.google.protobuf:protobuf-java:4.29.3'
+    implementation 'com.google.code.gson:gson:2.13.2'
     testImplementation platform('org.junit:junit-bom:6.0.0')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testImplementation 'org.mockito:mockito-core:5.20.0'
@@ -189,5 +190,47 @@ spotless {
         target '*.gradle', 'gradle/**/*.gradle', 'gradle.properties', '.editorconfig'
         trimTrailingWhitespace()
         endWithNewline()
+    }
+}
+
+// Native Image contains the Java runtime; end users do not need a JVM.
+// This task is opt-in so unsupported architectures can still build AI See.
+configurations { nativeLicenseSources }
+dependencies { nativeLicenseSources 'dev.dirs:directories:26:sources' }
+
+def graalHome = providers.environmentVariable('GRAALVM_HOME')
+def nativeOutput = layout.buildDirectory.dir('native/nativeCompile')
+
+tasks.register('nativeNotices', Sync) {
+    into nativeOutput.map { it.dir('notices') }
+    from('licenses')
+    from('THIRD_PARTY.md')
+    from('../../LICENSE')
+    from(configurations.nativeLicenseSources) { into 'sources' }
+    doFirst {
+        if (!graalHome.isPresent() || !file("${graalHome.get()}/bin/native-image").canExecute()) {
+            throw new GradleException('Set GRAALVM_HOME to a patched GraalVM Community JDK with native-image.')
+        }
+    }
+    from(graalHome.map { "${it}/legal" }) { into 'graalvm/legal' }
+    from(graalHome.map { it }) {
+        include 'LICENSE*.txt', 'THIRD_PARTY_LICENSE.txt', 'GRAALVM-README.md', 'release'
+        into 'graalvm'
+    }
+}
+
+tasks.register('nativeCompile', Exec) {
+    dependsOn classes, 'nativeNotices'
+    inputs.files(sourceSets.main.runtimeClasspath)
+    inputs.property('graalvmHome', graalHome.orElse(''))
+    outputs.file(nativeOutput.map { it.file('gxde-ai-mem-mgr') })
+    doFirst {
+        nativeOutput.get().asFile.mkdirs()
+        commandLine "${graalHome.get()}/bin/native-image",
+            '--no-fallback', '-march=compatibility', '--gc=serial',
+            '--enable-native-access=ALL-UNNAMED',
+            '-cp', sourceSets.main.runtimeClasspath.asPath,
+            '-o', nativeOutput.get().file('gxde-ai-mem-mgr').asFile.absolutePath,
+            'top.gxde.ai.mem.mgr.Main'
     }
 }

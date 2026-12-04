@@ -8,6 +8,8 @@
 #include <QJsonValue>
 #include <QList>
 #include <QObject>
+#include <QPointer>
+#include <QProcess>
 #include <QString>
 #include <QVector>
 
@@ -107,6 +109,8 @@ private:
         /* conversation messages the session has seen */
         int synced = 0;
         bool code = false;
+        QString workspace;
+        QString memoryProgram;
         ChatProvider provider;
         QString appliedEffort;
         QString desiredEffort;
@@ -116,6 +120,8 @@ private:
 
     void startTurn(const QString &conversationId, const QVector<ChatMessage> &history,
                    const ChatProvider &provider, const QString &workspace);
+    void startPreparedTurn(const QString &conversationId, const QVector<ChatMessage> &history,
+                           const ChatProvider &provider, const QString &workspace);
     /** Switch the session to \a provider if it is on another, then run \a then. */
     void useProvider(const QString &conversationId, const QString &sessionId,
                      const ChatProvider &provider, const std::function<void()> &then);
@@ -137,5 +143,9 @@ private:
     QString m_turnEffort;
     int m_turnToken = 0;
     bool m_turnCode = false;
+    QString m_turnMemoryProgram;
+    QString m_turnMemoryContext;
+    QString m_turnWorkspace;
+    QPointer<QProcess> m_memoryProcess;
     QHash<QString, AiCorePermission> m_permissions; // by key
 };

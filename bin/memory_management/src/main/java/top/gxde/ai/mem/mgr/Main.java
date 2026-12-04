@@ -23,6 +23,7 @@ import top.gxde.ai.mem.mgr.backend.DataBaseHandler;
 import top.gxde.ai.mem.mgr.backend.GlobalMemoryDatabaseFactory;
 import top.gxde.ai.mem.mgr.cli.ReplHandler;
 import top.gxde.ai.mem.mgr.external.ExternalServer;
+import top.gxde.ai.mem.mgr.external.MemoryMcpServer;
 import top.gxde.ai.mem.mgr.utils.PathHandler;
 import top.gxde.ai.mem.mgr.utils.ProcessLock;
 
@@ -38,6 +39,9 @@ public class Main {
     System.out.println("Options: ");
     System.out.println("\t-h, --help: Prints out this message.");
     System.out.println("\t-e, --external: Starts protobuf TCP server, port printed to stdout.");
+    System.out.println("\t--mcp [--workspace DIR]: Starts the scoped MCP stdio server.");
+    System.out.println(
+        "\t--context [--workspace DIR]: Prints the complete memory snapshot as JSON.");
   }
 
   /**
@@ -62,9 +66,39 @@ public class Main {
    * @param args The arguments passed in to the program.
    */
   public static void main(String[] args) {
-    try (ProcessLock processLock = acquireProcessLock()) {
-      // Initialize global memory database handler and ensure the structure.
-      DataBaseHandler dataBaseHandler = new GlobalMemoryDatabaseFactory().create();
+    try {
+      if (args.length > 0 && (args[0].equals("--mcp") || args[0].equals("--context"))) {
+        String workspace = null;
+        if (args.length == 3 && args[1].equals("--workspace")) {
+          workspace = args[2];
+        } else if (args.length != 1) {
+          throw new IOException("Expected --mcp|--context [--workspace DIR]");
+        }
+        MemoryMcpServer server = new MemoryMcpServer(workspace);
+        if (args[0].equals("--context")) {
+          System.out.println(server.snapshot());
+        } else {
+          server.run(System.in, System.out);
+        }
+        return;
+      }
+      runLegacy(args);
+    } catch (IOException | SQLException e) {
+      System.err.println("Failed to start GXDE AI memory management: " + e.getMessage());
+      System.exit(1);
+    }
+  }
+
+  /**
+   * Runs the existing CLI or TCP server with its lifetime lock.
+   *
+   * @param args The CLI arguments.
+   * @throws IOException If startup fails.
+   * @throws SQLException If the database cannot be opened.
+   */
+  private static void runLegacy(String[] args) throws IOException, SQLException {
+    try (ProcessLock processLock = acquireProcessLock();
+        DataBaseHandler dataBaseHandler = new GlobalMemoryDatabaseFactory().create()) {
 
       if (args.length > 0) {
         for (String curArg : args) {
@@ -79,9 +113,6 @@ public class Main {
         ReplHandler replHandler = new ReplHandler();
         replHandler.startRepl();
       }
-    } catch (IOException | SQLException e) {
-      System.err.println("Failed to start GXDE AI memory management: " + e.getMessage());
-      System.exit(1);
     }
   }
 

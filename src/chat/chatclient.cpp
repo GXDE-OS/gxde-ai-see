@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "chatattachments.h"
+#include "memorycontext.h"
 #include "config.h"
 
 namespace {
@@ -159,7 +160,17 @@ void ChatClient::retry(const QString &conversationId, int messageCount)
     m_turnEffort = it->provider.effort;
     m_turnCode = it->code;
     ++m_turnToken;
-    prompt(conversationId, it->id, {}, messageCount, true);
+    m_turnWorkspace = it->workspace;
+    m_turnMemoryProgram = it->memoryProgram;
+    const QString sessionId = it->id;
+    const int token = m_turnToken;
+    m_memoryProcess = MemoryContext::prepare(this, m_turnMemoryProgram, m_turnWorkspace, false,
+        [=, this](const QString &context) {
+            if (token != m_turnToken) return;
+            m_memoryProcess.clear();
+            m_turnMemoryContext = context;
+            prompt(conversationId, sessionId, {}, messageCount, true);
+        });
 }
 
 void ChatClient::startTurn(const QString &conversationId, const QVector<ChatMessage> &history,
@@ -169,7 +180,30 @@ void ChatClient::startTurn(const QString &conversationId, const QVector<ChatMess
     m_turnEffort = provider.effort;
     m_turnSession.clear();
     const int token = ++m_turnToken;
+    m_turnWorkspace = m_turnCode ? workspace : QString();
+    m_turnMemoryProgram = MemoryContext::program();
+    const auto current = m_sessions.constFind(conversationId);
+    const bool snapshot = current == m_sessions.constEnd() || current->synced != history.size() - 1 ||
+        current->workspace != m_turnWorkspace || current->memoryProgram != m_turnMemoryProgram;
+    m_memoryProcess = MemoryContext::prepare(this, m_turnMemoryProgram, m_turnWorkspace, snapshot,
+        [=, this](const QString &context) {
+            if (token != m_turnToken) return;
+            m_memoryProcess.clear();
+            m_turnMemoryContext = context;
+            if (context.isEmpty()) m_turnMemoryProgram.clear();
+            const auto current = m_sessions.constFind(conversationId);
+            if (current != m_sessions.constEnd() &&
+                (current->workspace != m_turnWorkspace || current->memoryProgram != m_turnMemoryProgram)) {
+                m_sessions.remove(conversationId);
+            }
+            startPreparedTurn(conversationId, history, provider, workspace);
+        });
+}
 
+void ChatClient::startPreparedTurn(const QString &conversationId, const QVector<ChatMessage> &history,
+                                   const ChatProvider &provider, const QString &workspace)
+{
+    const int token = m_turnToken;
     const int earlier = history.size() - 1;
     QStringList attachments;
     const QString text = ChatAttachments::takeLines(history.constLast().content, &attachments);
@@ -223,7 +257,10 @@ void ChatClient::startTurn(const QString &conversationId, const QVector<ChatMess
                         fail(error.isEmpty() ? tr("GXDE AI Core 没有创建会话") : error);
                         return;
                     }
-                    m_sessions.insert(conversationId, Session{ sessionId, 0, m_turnCode });
+                    Session session{ sessionId, 0, m_turnCode };
+                    session.workspace = m_turnWorkspace;
+                    session.memoryProgram = m_turnMemoryProgram;
+                    m_sessions.insert(conversationId, session);
                     const QString current = result.toObject()
                                                 .value(QStringLiteral("modes"))
                                                 .toObject()
@@ -373,6 +410,10 @@ void ChatClient::prompt(const QString &conversationId, const QString &sessionId,
         { QStringLiteral("conversationId"), conversationId },
         { QStringLiteral("messageIndex"), syncedAfter - 2 }
     });
+    if (!m_turnMemoryContext.isEmpty()) {
+        meta.insert(QStringLiteral("gxde-ai-core/context_injector"),
+                    QJsonObject{ { QStringLiteral("text"), m_turnMemoryContext } });
+    }
     if (!meta.isEmpty()) params.insert(QStringLiteral("_meta"), meta);
     AiCore::instance()->call(
         QStringLiteral("session/prompt"), params,
@@ -413,6 +454,12 @@ void ChatClient::prompt(const QString &conversationId, const QString &sessionId,
 
 void ChatClient::cancel()
 {
+    if (m_memoryProcess) {
+        m_memoryProcess->disconnect();
+        m_memoryProcess->kill();
+        m_memoryProcess->deleteLater();
+        m_memoryProcess.clear();
+    }
     if (!busy()) {
         return;
     }
@@ -577,6 +624,9 @@ void ChatClient::handlePermission(const AiCorePermission &request)
 QJsonArray ChatClient::mcpServers() const
 {
     QJsonArray servers;
+    if (!m_turnMemoryProgram.isEmpty()) {
+        servers.append(MemoryContext::server(m_turnMemoryProgram, m_turnWorkspace));
+    }
     const QString json =
         Config::instance()->get(QStringLiteral("chat/mcpServers")).toString().trimmed();
     const QJsonDocument document = QJsonDocument::fromJson(json.toUtf8());
@@ -590,6 +640,7 @@ QJsonArray ChatClient::mcpServers() const
         if (name.isEmpty()) {
             name = QStringLiteral("mcp%1").arg(servers.size() + 1);
         }
+        if (name == QStringLiteral("gxde_memory")) continue; // Reserved built-in server.
         QJsonArray args;
         for (const QJsonValue &arg : object.value(QStringLiteral("args")).toArray()) {
             args.append(arg.toString());

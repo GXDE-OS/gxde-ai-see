@@ -186,3 +186,10 @@ GPL-3.0-or-later。见 [LICENSE](LICENSE)。
 - GXDE OS：<https://gitee.com/GXDE-OS>
 - flake-wm：<https://gitee.com/GXDE-OS/gxde-wlcom>
 - gxde-k9：<https://gitee.com/GXDE-OS/gxde-k9>
+
+## Persistent memory
+
+An optional native memory backend supplies global memories to new chats and
+workspace memories to Code sessions. Every turn reminds the model to proactively
+add, remove and search memory. It requires the `gxde-ai-mem-mgr` ELF; without it,
+memory stays disabled and no JVM is needed. See [memory setup](docs/memory.md).

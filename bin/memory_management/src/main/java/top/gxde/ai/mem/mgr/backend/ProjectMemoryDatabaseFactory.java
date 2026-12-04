@@ -158,17 +158,15 @@ public class ProjectMemoryDatabaseFactory implements MemoryDatabaseFactory {
   }
 
   /**
-   * Dumps all records of the workspace table with the given UUID.
+   * Dumps all records of the workspace table with the given directory or UUID.
    *
-   * @param uuid The UUID of the workspace.
+   * @param workspace The directory or UUID of the workspace.
    * @return All records of the table.
    * @throws IOException If the UUID is not in the mapping file.
    * @throws SQLException If the records cannot be read.
    */
-  public List<MemoryRecord> dump(String uuid) throws IOException, SQLException {
-    if (getDirFromUuid(uuid) == null) {
-      throw new IOException("The workspace UUID \"" + uuid + "\" is not in the mapping file.");
-    }
+  public List<MemoryRecord> dump(String workspace) throws IOException, SQLException {
+    String uuid = resolveWorkspaceId(workspace);
     try (DataBaseHandler handler = new DataBaseHandler(dataDir, DATABASE_FILE_NAME, uuid)) {
       return handler.dump();
     }

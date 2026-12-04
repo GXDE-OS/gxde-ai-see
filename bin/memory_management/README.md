@@ -118,3 +118,22 @@ You  may also use `Mockito` for test doubles if you want.
 
 ## Copying
 The project is licensed under GPL v3+, please go to the project root for a license file.
+
+## Native ELF and AI See integration
+
+For the no-JVM build, scoped MCP server, turn-context injection and installation,
+see [AI See memory integration](../../docs/memory.md). Native distributions must
+include their accompanying license notices; see [THIRD_PARTY.md](THIRD_PARTY.md).
+
+```sh
+# Run from the AI See repository root with a patched GraalVM Community JDK:
+GRAALVM_HOME=/path/to/graalvm scripts/build-memory-native.sh
+# Native interfaces:
+gxde-ai-mem-mgr --context [--workspace DIR]
+gxde-ai-mem-mgr --mcp [--workspace DIR]
+```
+
+`--context` returns all global records and, when bound, project records as JSON.
+`--mcp` exposes one `memory` tool over newline-delimited JSON-RPC on stdio. The
+model cannot change its bound workspace. Legacy CLI and TCP modes keep their
+existing lifetime process lock; these new modes lock per operation.

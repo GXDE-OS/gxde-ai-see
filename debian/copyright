@@ -34,3 +34,41 @@ License: Expat
  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  SOFTWARE.
+
+Files: bin/memory_management/*
+Copyright: 2026 CharOfString <root@charofstring.cc>
+           2026 GXDE OS Team
+License: GPL-3.0-or-later
+Comment: Native packages include dependency and GraalVM runtime notices in
+ /usr/share/doc/gxde-ai-see/memory/. Dependency source references and licenses
+ are recorded in bin/memory_management/THIRD_PARTY.md and licenses/.
+
+Files: bin/memory_management/licenses/protobuf-LICENSE
+Copyright: Google Inc.
+License: BSD-3-Clause
+Comment: The complete upstream notice is preserved verbatim in this file and is
+ installed at /usr/share/doc/gxde-ai-see/memory/protobuf-LICENSE.
+
+Files: bin/memory_management/licenses/sqlite-jdbc-LICENSE.zentus
+Copyright: 2006 David Crawshaw
+License: BSD-2-Clause
+Comment: The complete upstream notice is preserved verbatim in this file and is
+ installed at /usr/share/doc/gxde-ai-see/memory/sqlite-jdbc-LICENSE.zentus.
+
+Files: bin/memory_management/licenses/gson-LICENSE
+       bin/memory_management/licenses/error-prone-LICENSE
+       bin/memory_management/licenses/sqlite-jdbc-LICENSE
+Copyright: Google LLC
+           Taro L. Saito
+License: Apache-2.0
+ On Debian systems, the complete text of the Apache License version 2.0
+ can be found in "/usr/share/common-licenses/Apache-2.0".
+Comment: Original component notices are preserved in the named files and in the
+ native package's /usr/share/doc/gxde-ai-see/memory/ directory.
+
+Files: bin/memory_management/licenses/directories-LICENSE
+Copyright: Simon Ochsenreither
+License: MPL-2.0
+Comment: The complete license is preserved verbatim in this file and is installed
+ at /usr/share/doc/gxde-ai-see/memory/directories-LICENSE. The unmodified library's
+ corresponding source JAR is installed in that directory's sources/ subdirectory.

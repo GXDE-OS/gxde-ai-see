@@ -169,6 +169,23 @@ class Handler(BaseHTTPRequestHandler):
         elif asked.startswith("parallel "):
             chunks = [chunk({"content": asked + " model=" + body.get("model", "") + " "}),
                       chunk({"content": "chunk two"}), chunk({"content": " done"}, "stop")]
+        elif asked.startswith("memory inspect"):
+            system = "\n".join(text_of(m) for m in messages if m.get("role") in ("system", "developer"))
+            memory_tool = next((t.get("function", {}) for t in body.get("tools", [])
+                                if "gxde_memory" in t.get("function", {}).get("name", "")), {})
+            report = {
+                "global": "MEMORY_GLOBAL_MARKER" in system,
+                "left": "WORKSPACE_LEFT_MARKER" in system,
+                "right": "WORKSPACE_RIGHT_MARKER" in system,
+                "saved": "MODEL_SAVED_MARKER" in system,
+                "snapshot": "Complete initial memory snapshot" in system,
+                "reminder": "Proactively save useful long-term" in system,
+                "scopes": memory_tool.get("parameters", {}).get("properties", {}).get("scope", {}).get("enum", []),
+            }
+            chunks = [chunk({"content": json.dumps(report)}, "stop")]
+        elif asked == "memory add global":
+            memory_tool = next((name for name in tools if "gxde_memory" in name), None)
+            chunks = [tool_call(memory_tool, {"action": "add", "scope": "global", "content": "MODEL_SAVED_MARKER"})] if memory_tool else [chunk({"content": "missing memory tool"}, "stop")]
         elif last.get("role") == "tool":
             chunks = [chunk({"role": "assistant", "content": "完成："}),
                       chunk({"content": last_text if any("parallel permission" in text_of(m) for m in users) else last_text[:200]}, "stop")]

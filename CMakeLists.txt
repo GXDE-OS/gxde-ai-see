@@ -47,6 +47,7 @@ set(GXDE_AI_SEE_SOURCES
     src/chat/aicore.cpp
     src/chat/aicoreaccounts.cpp
     src/chat/chatclient.cpp
+    src/chat/memorycontext.cpp
     src/chat/chattitler.cpp
     src/chat/webchatwindow.cpp
     src/chat/chatbridge.cpp
@@ -208,6 +209,7 @@ add_executable(gxde-ai-see-aicoretest
     tests/aicoretest.cpp
     src/chat/aicore.cpp
     src/chat/chatclient.cpp
+    src/chat/memorycontext.cpp
     src/chat/chatattachments.cpp
     src/chat/chattitler.cpp
     src/config.cpp
@@ -247,6 +249,7 @@ add_executable(gxde-ai-see-paralleltest
     tests/parallelchat.cpp
     src/chat/chatbridge.cpp
     src/chat/chatclient.cpp
+    src/chat/memorycontext.cpp
     src/chat/chatattachments.cpp
     src/chat/chattitler.cpp
     src/chat/aicore.cpp
@@ -262,6 +265,7 @@ add_executable(gxde-ai-see-rewindtest
     tests/rewindchat.cpp
     src/chat/chatbridge.cpp
     src/chat/chatclient.cpp
+    src/chat/memorycontext.cpp
     src/chat/chatattachments.cpp
     src/chat/chattitler.cpp
     src/chat/aicore.cpp
@@ -271,3 +275,46 @@ add_executable(gxde-ai-see-rewindtest
 target_include_directories(gxde-ai-see-rewindtest PRIVATE src src/chat)
 target_link_libraries(gxde-ai-see-rewindtest PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::WebEngineQuick)
 target_compile_definitions(gxde-ai-see-rewindtest PRIVATE TESTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
+
+# Optional Native Image backend. A missing artifact disables memory at runtime.
+set(GXDE_MEMORY_EXECUTABLE "${CMAKE_CURRENT_SOURCE_DIR}/bin/memory_management/build/native/nativeCompile/gxde-ai-mem-mgr"
+    CACHE FILEPATH "Prebuilt native memory backend (no JVM required)")
+option(GXDE_BUILD_MEMORY "Build the optional Native Image memory backend" OFF)
+if(GXDE_BUILD_MEMORY)
+    file(GLOB_RECURSE MEMORY_INPUTS CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/bin/memory_management/src/*"
+        "${CMAKE_CURRENT_SOURCE_DIR}/bin/memory_management/licenses/*")
+    add_custom_command(OUTPUT "${GXDE_MEMORY_EXECUTABLE}"
+        COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/scripts/build-memory-native.sh"
+        DEPENDS ${MEMORY_INPUTS}
+            bin/memory_management/build.gradle bin/memory_management/THIRD_PARTY.md
+            scripts/build-memory-native.sh
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        VERBATIM)
+    add_custom_target(gxde-memory-native DEPENDS "${GXDE_MEMORY_EXECUTABLE}")
+endif()
+if(GXDE_BUILD_MEMORY OR EXISTS "${GXDE_MEMORY_EXECUTABLE}")
+    install(PROGRAMS "${GXDE_MEMORY_EXECUTABLE}" DESTINATION bin)
+    get_filename_component(MEMORY_OUTPUT_DIR "${GXDE_MEMORY_EXECUTABLE}" DIRECTORY)
+    install(DIRECTORY "${MEMORY_OUTPUT_DIR}/notices/" DESTINATION share/doc/gxde-ai-see/memory)
+
+    add_custom_target(gxde-memory-copy ALL
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${GXDE_MEMORY_EXECUTABLE}" "${CMAKE_CURRENT_BINARY_DIR}/gxde-ai-mem-mgr"
+        DEPENDS "${GXDE_MEMORY_EXECUTABLE}"
+        VERBATIM)
+    if(TARGET gxde-memory-native)
+        add_dependencies(gxde-memory-copy gxde-memory-native)
+    endif()
+endif()
+
+add_executable(gxde-ai-see-memorytest
+    tests/memorychat.cpp
+    src/chat/chatclient.cpp
+    src/chat/memorycontext.cpp
+    src/chat/chatattachments.cpp
+    src/chat/aicore.cpp
+    src/config.cpp)
+target_include_directories(gxde-ai-see-memorytest PRIVATE src src/chat)
+target_link_libraries(gxde-ai-see-memorytest PRIVATE Qt6::Core)
+target_compile_definitions(gxde-ai-see-memorytest PRIVATE TESTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
