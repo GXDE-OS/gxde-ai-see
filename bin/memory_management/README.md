@@ -25,16 +25,43 @@ Commands:
 ```
 
 ### External Mode
-External mode is a mode that starts the program without interactive terminal.
+External mode is a mode that starts the program without interactive terminal, designed for GXDE AI
+See and other SDK callers.
 
 First of all, start the program with the argument `-e`:
 ```bash
 $ gxde-ai-mem-mgr -e
 ```
 
-Then, listen on the `stdout`, your TCP port will be returned there.
+Then, listen on the `stdout`, your TCP port will be returned there (one line, plain number). The
+port is bound on `127.0.0.1` only, so only local processes may connect.
 
-All the communication will be on that port, and you are supposed to send/receive protocol buffer messages.
+All the communication will be on that port, and you are supposed to send/receive protocol buffer
+messages, as defined in [src/main/proto/memory_protocol.proto](./src/main/proto/memory_protocol.proto):
+
+- Every message is length-delimited (varint length prefix, as `writeDelimitedTo` /
+  `parseDelimitedFrom` in protobuf), so TCP packet boundaries are handled for you.
+- Send one `Request` per message, and get one `Response` per request, in order, on the same
+  connection. Closing the socket simply ends that connection.
+- A `Request` carries a `seq` plus one command, and the `Response` echoes the `seq` back.
+
+The commands map to the CLI ones:
+
+| Command | Parameters | Response fields |
+| --- | --- | --- |
+| `add_global` | `content`, `created_by` | `added_id` |
+| `add_project` | `workspace` (UUID or DIR), `content`, `created_by` | `added_id` |
+| `remove_global` | `id` | `removed` |
+| `remove_project` | `workspace`, `id` | `removed` |
+| `search_global` | `keyword` | `records` |
+| `search_project` | `workspace`, `keyword` | `records` |
+| `dump_global` | - | `records` |
+| `dump_project` | `workspace` | `records` |
+| `list_workspaces` | - | `workspaces` |
+| `shutdown` | - | stops the whole server |
+
+If `ok` of a `Response` is false, its `error` field describes what went wrong (for example, an
+unknown workspace UUID), and the connection stays alive for the next request.
 
 ## Build & Run
 ### Main Application
