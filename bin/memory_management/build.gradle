@@ -1,0 +1,193 @@
+plugins {
+    id 'java'
+    id 'checkstyle'
+    id 'jacoco'
+    id 'com.google.protobuf' version '0.9.5'
+    id 'com.diffplug.spotless' version '8.12.0'
+}
+
+group = 'top.gxde.ai.mem.mgr'
+version = '1.0-SNAPSHOT'
+
+// ---------------------------------------------------------------------------
+// 安全基线：CVE-2026-114938（“Java4Shell”，披露于 2026-11-17）
+//
+// OpenJDK 硬件加速 Base64 解码器存在堆越界写入缺陷，在支持 AVX-512 VBMI
+// 指令集的 x86-64 平台上可被利用实现未认证远程代码执行（RCE）。
+// 各版本线的修复版本（参考 Eclipse Temurin 官方通告）：
+//
+//   JDK 17 >= 17.0.21.1    JDK 21 >= 21.0.13.1
+//   JDK 25 >= 25.0.5.1     JDK 27 >= 27.0.1.1
+//
+//   JDK 8 / 11 不受此 CVE 影响；JDK 26 已 EOL 且无补丁版本，一律拒绝。
+//   JDK 28 及以后已包含修复。
+//
+// 以下校验在配置阶段执行：JDK 不达标时构建立即失败，任何任务都不会运行。
+// 参考: https://adoptium.net/news/2026/11/temurin-november-2026-cspu-java4shell/
+// 参考: https://openjdk.org/groups/vulnerability/advisories/2026-11-17
+// ---------------------------------------------------------------------------
+final Map<String, String> java4shellFixedVersions = [
+    '17': '17.0.21.1',
+    '21': '21.0.13.1',
+    '25': '25.0.5.1',
+    '27': '27.0.1.1',
+]
+
+// 将 "25.0.5.1+2"、"1.8.0_312-b08" 等归一化为可比较的数字列表
+def toVersionNumbers = { String version ->
+    version.split('[-+]')[0].replace('_', '.').split('\\.').collect { Integer.parseInt(it) }
+}
+
+def versionAtLeast = { String version, String minimum ->
+    def actual = toVersionNumbers(version)
+    def required = toVersionNumbers(minimum)
+    int size = Math.max(actual.size(), required.size())
+    def cmp = (0..<size).collect { i ->
+        (actual.size() > i ? actual[i] : 0) <=> (required.size() > i ? required[i] : 0)
+    }.find { it != 0 }
+    cmp == null || cmp > 0
+}
+
+def currentJdkVersion = System.getProperty('java.version')
+def currentJdkRuntime = System.getProperty('java.runtime.version')
+def currentJdkVendor = System.getProperty('java.vendor', 'unknown')
+def versionNumbers = toVersionNumbers(currentJdkVersion)
+int featureLine = versionNumbers.size() >= 2 && versionNumbers[0] == 1 ? versionNumbers[1] : versionNumbers[0]
+
+String fixedVersion = java4shellFixedVersions[featureLine as String]
+if (featureLine >= 28) {
+    logger.lifecycle("JDK security check passed: ${currentJdkRuntime} (${currentJdkVendor}) - JDK ${featureLine} already includes the CVE-2026-114938 fix")
+} else if (fixedVersion == null && featureLine >= 12) {
+    throw new GradleException(
+        "JDK security check failed: ${currentJdkRuntime} (${currentJdkVendor})\n" +
+        "JDK ${featureLine} is vulnerable to CVE-2026-114938 (Java4Shell) and has no patched release (e.g. JDK 26 is EOL).\n" +
+        'Upgrade to a patched JDK: 17.0.21.1+ / 21.0.13.1+ / 25.0.5.1+ / 27.0.1.1+.')
+} else if (fixedVersion == null) {
+    throw new GradleException(
+        "JDK security check failed: ${currentJdkRuntime} (${currentJdkVendor})\n" +
+        'JDK 8/11 are not affected by CVE-2026-114938, but this project requires JDK 21+ (the minimum for Checkstyle 14).')
+} else if (!versionAtLeast(currentJdkVersion, fixedVersion)) {
+    throw new GradleException(
+        "JDK security check failed: ${currentJdkRuntime} (${currentJdkVendor})\n" +
+        "JDK ${featureLine} line affected by CVE-2026-114938 (Java4Shell) detected.\n" +
+        "JDK ${featureLine} >= ${fixedVersion} is required. Please upgrade before building.\n" +
+        'Details: https://adoptium.net/news/2026/11/temurin-november-2026-cspu-java4shell/')
+} else {
+    logger.lifecycle("JDK security check passed: ${currentJdkRuntime} (${currentJdkVendor}) >= ${fixedVersion} - CVE-2026-114938 fixed")
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'dev.dirs:directories:26'
+    implementation 'org.xerial:sqlite-jdbc:3.50.3.0'
+    implementation 'com.google.protobuf:protobuf-java:4.29.3'
+    testImplementation platform('org.junit:junit-bom:6.0.0')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'org.mockito:mockito-core:5.20.0'
+    testImplementation 'net.bytebuddy:byte-buddy:1.17.8'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// ---------------------------------------------------------------------------
+// JaCoCo — 覆盖率报告与下限校验（README 目标 75%~90%）。
+// ./gradlew test jacocoTestReport        生成报告
+// ./gradlew jacocoTestCoverageVerification  校验下限（已接入 check 任务）
+// ---------------------------------------------------------------------------
+jacoco {
+    toolVersion = '0.8.13'
+}
+
+// Protobuf 生成代码不算覆盖率
+def coverageExclusions = ['**/proto/**']
+
+jacocoTestReport {
+    dependsOn test
+    reports {
+        xml.required = true
+        csv.required = true
+    }
+    classDirectories.setFrom(files(sourceSets.main.output.collect {
+        fileTree(dir: it, exclude: coverageExclusions)
+    }))
+}
+
+jacocoTestCoverageVerification {
+    dependsOn jacocoTestReport
+    classDirectories.setFrom(files(sourceSets.main.output.collect {
+        fileTree(dir: it, exclude: coverageExclusions)
+    }))
+    violationRules {
+        rule {
+            limit {
+                counter = 'LINE'
+                value = 'COVEREDRATIO'
+                minimum = 0.75
+            }
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn 'jacocoTestCoverageVerification'
+}
+
+// ---------------------------------------------------------------------------
+// Protobuf — 从 src/main/proto 生成 Java 类到 build/generated。
+// 生成代码不适用 Google Style，Checkstyle 跳过（Spotless 只扫 src/**/*.java，
+// 本就不覆盖 build/generated）。
+// ---------------------------------------------------------------------------
+protobuf {
+    protoc {
+        artifact = 'com.google.protobuf:protoc:4.29.3'
+    }
+}
+
+tasks.withType(Checkstyle).configureEach {
+    exclude { element -> element.file.path.contains('/generated/') }
+}
+
+test {
+    useJUnitPlatform()
+}
+
+// ---------------------------------------------------------------------------
+// Checkstyle — 使用官方 google_checks.xml 检查 Google Java Style。
+// 官方配置默认 severity 为 warning（不会导致构建失败），这里通过属性覆盖为
+// error，使任何违规都会让 `./gradlew check` 失败。
+// ---------------------------------------------------------------------------
+checkstyle {
+    toolVersion = '14.5.0' // Checkstyle 13+ 需要 JDK 21 及以上
+    // Gradle 默认即读取 config/checkstyle/checkstyle.xml，此处显式声明
+    configFile = layout.projectDirectory.file('config/checkstyle/checkstyle.xml').asFile
+    configProperties = [
+        'org.checkstyle.google.severity': 'error',
+        'org.checkstyle.google.suppressionfilter.config': layout.projectDirectory
+            .file('config/checkstyle/checkstyle-suppressions.xml')
+            .asFile.absolutePath,
+    ]
+    maxWarnings = 0
+    showViolations = true
+}
+
+// ---------------------------------------------------------------------------
+// Spotless — 用 google-java-format 自动格式化为 Google Java Style。
+// ./gradlew spotlessApply  自动修复格式
+// ./gradlew spotlessCheck  校验格式（已接入 check 任务）
+// ---------------------------------------------------------------------------
+spotless {
+    java {
+        target 'src/**/*.java'
+        googleJavaFormat()
+        removeUnusedImports()
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
+    format 'misc', {
+        target '*.gradle', 'gradle/**/*.gradle', 'gradle.properties', '.editorconfig'
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
+}

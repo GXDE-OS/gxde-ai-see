@@ -1,0 +1,88 @@
+syntax = "proto3";
+
+package gxdemem;
+
+option java_package = "top.gxde.ai.mem.mgr.proto";
+option java_outer_classname = "MemoryProtocol";
+
+// The commands that GXDE AI See can call.
+message AddGlobal {
+  string content = 1;
+  string created_by = 2;
+}
+
+message AddProject {
+  string workspace = 1; // The directory or UUID of the workspace.
+  string content = 2;
+  string created_by = 3;
+}
+
+message RemoveGlobal {
+  uint64 id = 1;
+}
+
+message RemoveProject {
+  string workspace = 1;
+  uint64 id = 2;
+}
+
+message SearchGlobal {
+  string keyword = 1;
+}
+
+message SearchProject {
+  string workspace = 1;
+  string keyword = 2;
+}
+
+message DumpGlobal {}
+
+message DumpProject {
+  string workspace = 1;
+}
+
+message ListWorkspaces {}
+
+message Shutdown {}
+
+// One record of a memory.
+message Record {
+  uint64 id = 1;
+  string content = 2;
+  string creation_time = 3;
+  string created_by = 4;
+}
+
+// One registered workspace.
+message Workspace {
+  string dir = 1;
+  string uuid = 2;
+}
+
+// The request sent by the external process, one delimited message per request.
+message Request {
+  uint64 seq = 1;
+  oneof command {
+    AddGlobal add_global = 10;
+    AddProject add_project = 11;
+    RemoveGlobal remove_global = 12;
+    RemoveProject remove_project = 13;
+    SearchGlobal search_global = 14;
+    SearchProject search_project = 15;
+    DumpGlobal dump_global = 16;
+    DumpProject dump_project = 17;
+    ListWorkspaces list_workspaces = 18;
+    Shutdown shutdown = 19;
+  }
+}
+
+// The response sent back, one delimited message per response, in request order.
+message Response {
+  uint64 seq = 1;
+  bool ok = 2;
+  string error = 3;
+  repeated Record records = 10; // The result of dump and search.
+  uint64 added_id = 11; // The result of add.
+  bool removed = 12; // The result of remove.
+  repeated Workspace workspaces = 13; // The result of list_workspaces.
+}
