@@ -135,6 +135,12 @@
 
 依赖：Qt 6.8、dtk2widget 6、LayerShellQt 6、ICU、Wayland；对话运行时需要 `gxde-ai-core`。
 
+前端随整包构建。Linux i386 使用已锁定的 Rolldown WASI 构建工具；
+`npm run build` 会自动将其 WASM 内存调整为初始 256 MiB、最多 512 MiB，
+避开 32 位 Node 的 TypedArray 长度限制。此兼容处理位于
+`src/web_ui/scripts/prepare-ia32-wasi.mjs`，只修改安装后的构建工具；
+升级 Rolldown 时需同时核对版本和加载器代码，64 位构建保持原设置。
+
 ```bash
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build

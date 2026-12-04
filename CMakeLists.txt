@@ -73,6 +73,7 @@ set(WEBUI_RCC_CPP ${CMAKE_CURRENT_BINARY_DIR}/qrc_web_ui.cpp)
 set(WEBUI_NPM_STAMP ${WEBUI_SOURCE_DIR}/node_modules/.package-lock.json)
 file(GLOB_RECURSE WEBUI_INPUTS CONFIGURE_DEPENDS
     ${WEBUI_SOURCE_DIR}/src/*
+    ${WEBUI_SOURCE_DIR}/scripts/*
     ${WEBUI_SOURCE_DIR}/public/*)
 list(APPEND WEBUI_INPUTS
     ${WEBUI_SOURCE_DIR}/index.html
