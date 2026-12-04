@@ -297,7 +297,7 @@ add_custom_command(OUTPUT "${MEMORY_STAMP}"
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/scripts/build-memory.py"
         --output "${MEMORY_IMAGE}" --arch "${MEMORY_ARCH}" --mode "${GXDE_MEMORY_BUILD_MODE}"
         --cc "${CMAKE_C_COMPILER}" "--cc-flags=${CMAKE_C_FLAGS}"
-    DEPENDS ${MEMORY_INPUTS} bin/memory_management/build.gradle
+    DEPENDS ${MEMORY_INPUTS} bin/memory_management/build.gradle bin/memory_management/settings.gradle
         bin/memory_management/THIRD_PARTY.md scripts/build-memory.py tests/memory/native.py tests/memory/package.py
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
     COMMENT "Building and testing the required Java memory package"

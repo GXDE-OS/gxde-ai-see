@@ -1,1 +1,13 @@
+pluginManagement {
+    repositories {
+        // Resolve plugin dependencies here too: the Plugin Portal redirects many
+        // artifacts to Maven Central, which rate-limits shared CI runner IPs.
+        maven {
+            name = 'GoogleCentralMirror'
+            url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
+        }
+        gradlePluginPortal()
+    }
+}
+
 rootProject.name = 'gxde-ai-memory'

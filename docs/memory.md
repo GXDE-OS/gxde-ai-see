@@ -106,6 +106,12 @@ path override; scripts/JARs do not pass its ELF check.
 
 ## Validation
 
+Plugin resolution and Java dependencies both try the Google-hosted Maven Central
+mirror first. The Gradle Plugin Portal and Maven Central remain the respective
+fallbacks for artifacts absent from the mirror. This avoids Central's shared-IP
+HTTP 429 limit for mirrored artifacts, including transitive Gradle plugin
+dependencies. Versions and required build checks remain unchanged.
+
 Linux builds require procfs at `/proc`. Some CI builders enter a plain directory
 as a chroot without making its root a mount point. Gradle 9.6 then fails during
 startup because Java's `Files.getFileStore` cannot find `/` in `/proc/self/mounts`.
