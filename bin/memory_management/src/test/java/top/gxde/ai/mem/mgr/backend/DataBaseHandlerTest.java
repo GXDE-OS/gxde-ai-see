@@ -100,6 +100,46 @@ public class DataBaseHandlerTest {
     assertEquals("first memory", records.get(0).content());
   }
 
+  /** Ensures searchMemory finds the records that contain the keyword, ignoring the case. */
+  @Test
+  public void searchMemoryMatchesKeyword(@TempDir Path tempDir) throws Exception {
+    GlobalMemoryDatabaseFactory factory = new GlobalMemoryDatabaseFactory(tempDir);
+    factory.addMemory("first memory", "tester");
+    factory.addMemory("second MEMORY", "tester");
+    factory.addMemory("third note", "tester");
+    List<MemoryRecord> records = factory.searchMemory("memory");
+    assertEquals(2, records.size());
+    assertEquals("first memory", records.get(0).content());
+    assertEquals("second MEMORY", records.get(1).content());
+    assertEquals(0, factory.searchMemory("missing").size());
+  }
+
+  /** Ensures searchMemory matches Chinese keywords and keywords with LIKE wildcards. */
+  @Test
+  public void searchMemoryMatchesChineseAndWildcardKeywords(@TempDir Path tempDir)
+      throws Exception {
+    GlobalMemoryDatabaseFactory factory = new GlobalMemoryDatabaseFactory(tempDir);
+    factory.addMemory("GXDE " + fromCodePoints("8BB0 5FC6 7BA1 7406 5DE5 5177"), "tester");
+    List<MemoryRecord> records = factory.searchMemory(fromCodePoints("8BB0 5FC6 7BA1 7406"));
+    assertEquals(1, records.size());
+    assertEquals(
+        "GXDE " + fromCodePoints("8BB0 5FC6 7BA1 7406 5DE5 5177"), records.get(0).content());
+    assertEquals(0, factory.searchMemory(fromCodePoints("522B 7684")).size());
+    assertEquals(0, factory.searchMemory("%").size());
+  }
+
+  /** Ensures the search index stays synced when records are removed. */
+  @Test
+  public void searchIndexStaysSyncedAfterRemoval(@TempDir Path tempDir) throws Exception {
+    GlobalMemoryDatabaseFactory factory = new GlobalMemoryDatabaseFactory(tempDir);
+    factory.addMemory("first memory", "tester");
+    factory.addMemory("second memory", "tester");
+    assertTrue(factory.removeMemory(1));
+    List<MemoryRecord> records = factory.searchMemory("memory");
+    assertEquals(1, records.size());
+    assertEquals("second memory", records.get(0).content());
+  }
+
   /** Ensures removeMemory removes the record with the given ID. */
   @Test
   public void removeMemoryRemovesRecord(@TempDir Path tempDir) throws Exception {
@@ -182,5 +222,19 @@ public class DataBaseHandlerTest {
         statement.execute(createTableSql);
       }
     }
+  }
+
+  /**
+   * Builds a string from the hexadecimal code points, to keep the source ASCII only.
+   *
+   * @param codePoints The space separated hexadecimal code points.
+   * @return The built string.
+   */
+  private static String fromCodePoints(String codePoints) {
+    StringBuilder text = new StringBuilder();
+    for (String codePoint : codePoints.split(" ")) {
+      text.appendCodePoint(Integer.parseInt(codePoint, 16));
+    }
+    return text.toString();
   }
 }

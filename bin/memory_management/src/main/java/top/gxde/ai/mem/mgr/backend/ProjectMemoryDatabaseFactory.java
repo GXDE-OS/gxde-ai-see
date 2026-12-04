@@ -139,6 +139,24 @@ public class ProjectMemoryDatabaseFactory implements MemoryDatabaseFactory {
   }
 
   /**
+   * Searches the workspace table for the records that contain the keyword.
+   *
+   * @param workspace The directory or UUID of the workspace.
+   * @param keyword The keyword to search.
+   * @return The matched records.
+   * @throws IOException If the workspace UUID is not in the mapping file, or the mapping file or
+   *     the database file cannot be created.
+   * @throws SQLException If the records cannot be read.
+   */
+  public List<MemoryRecord> searchMemory(String workspace, String keyword)
+      throws IOException, SQLException {
+    String workspaceId = resolveWorkspaceId(workspace);
+    try (DataBaseHandler handler = new DataBaseHandler(dataDir, DATABASE_FILE_NAME, workspaceId)) {
+      return handler.searchMemory(keyword);
+    }
+  }
+
+  /**
    * Dumps all records of the workspace table with the given UUID.
    *
    * @param uuid The UUID of the workspace.

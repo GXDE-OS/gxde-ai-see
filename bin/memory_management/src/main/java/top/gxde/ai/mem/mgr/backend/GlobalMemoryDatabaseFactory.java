@@ -101,6 +101,20 @@ public class GlobalMemoryDatabaseFactory implements MemoryDatabaseFactory {
   }
 
   /**
+   * Searches the global memory table for the records that contain the keyword.
+   *
+   * @param keyword The keyword to search.
+   * @return The matched records.
+   * @throws IOException If the database file cannot be created.
+   * @throws SQLException If the records cannot be read.
+   */
+  public List<MemoryRecord> searchMemory(String keyword) throws IOException, SQLException {
+    try (DataBaseHandler handler = create()) {
+      return handler.searchMemory(keyword);
+    }
+  }
+
+  /**
    * Resolves the default data directory (DATA_DIR).
    *
    * @return The default data directory.

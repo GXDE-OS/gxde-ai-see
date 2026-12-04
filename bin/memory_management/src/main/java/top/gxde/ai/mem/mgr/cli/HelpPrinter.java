@@ -35,6 +35,8 @@ public class HelpPrinter {
     System.out.println("\thelp: Print this screen.");
     System.out.println("\tremove global <id>: Removes a memory from the global namespace.");
     System.out.println("\tremove project <UUID|DIR> <id>: Removes a memory from the workspace.");
+    System.out.println("\tsearch global <keyword>: Searches the global namespace.");
+    System.out.println("\tsearch project <UUID|DIR> <keyword>: Searches the workspace.");
   }
 
   /** Prints namespace available. */

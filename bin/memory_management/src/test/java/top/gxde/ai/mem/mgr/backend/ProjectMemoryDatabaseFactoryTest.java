@@ -76,7 +76,9 @@ public class ProjectMemoryDatabaseFactoryTest {
         }
       }
     }
-    assertEquals(Set.of(idA, idB), tables);
+    assertTrue(
+        tables.containsAll(Set.of(idA, idB, idA + "_fts", idB + "_fts")),
+        "Each workspace should have its own table and search index: " + tables);
   }
 
   /** Ensures the UUID of an existing workspace is reused. */
@@ -198,6 +200,19 @@ public class ProjectMemoryDatabaseFactoryTest {
     assertFalse(factory.removeMemory(workspaceId, 1));
   }
 
+  /** Ensures searchMemory finds the records of the workspace. */
+  @Test
+  public void searchMemoryMatchesWorkspaceRecord(@TempDir Path tempDir) throws Exception {
+    Path workspace = tempDir.resolve("workspace");
+    ProjectMemoryDatabaseFactory factory = new ProjectMemoryDatabaseFactory(tempDir, null);
+    factory.addMemory(
+        workspace.toString(), fromCodePoints("8BB0 5FC6 7BA1 7406 5DE5 5177"), "tester");
+    String workspaceId = factory.getUuidFromDir(workspace.toString());
+    assertEquals(
+        1, factory.searchMemory(workspaceId, fromCodePoints("8BB0 5FC6 7BA1 7406")).size());
+    assertEquals(0, factory.searchMemory(workspaceId, "missing").size());
+  }
+
   /** Ensures create fails when no workspace is bound to the factory. */
   @Test
   public void createFailsWithoutBoundWorkspace(@TempDir Path tempDir) throws Exception {
@@ -228,5 +243,19 @@ public class ProjectMemoryDatabaseFactoryTest {
    */
   private static String workspaceKey(Path workspace) {
     return workspace.toAbsolutePath().normalize().toString();
+  }
+
+  /**
+   * Builds a string from the hexadecimal code points, to keep the source ASCII only.
+   *
+   * @param codePoints The space separated hexadecimal code points.
+   * @return The built string.
+   */
+  private static String fromCodePoints(String codePoints) {
+    StringBuilder text = new StringBuilder();
+    for (String codePoint : codePoints.split(" ")) {
+      text.appendCodePoint(Integer.parseInt(codePoint, 16));
+    }
+    return text.toString();
   }
 }

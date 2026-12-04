@@ -21,6 +21,7 @@ import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
 import top.gxde.ai.mem.mgr.backend.GlobalMemoryDatabaseFactory;
+import top.gxde.ai.mem.mgr.backend.MemoryRecord;
 import top.gxde.ai.mem.mgr.backend.ProjectMemoryDatabaseFactory;
 import top.gxde.ai.mem.mgr.utils.UuidHandler;
 
@@ -64,6 +65,8 @@ public class CommandParser {
       handleAddCommand(command);
     } else if (commandList.get(0).equalsIgnoreCase("remove")) {
       handleRemoveCommand(command);
+    } else if (commandList.get(0).equalsIgnoreCase("search")) {
+      handleSearchCommand(command);
     } else {
       System.out.println("Unknown command: " + command + ".");
     }
@@ -202,6 +205,54 @@ public class CommandParser {
       return true;
     } catch (NumberFormatException e) {
       return false;
+    }
+  }
+
+  /**
+   * Handles the search command.
+   *
+   * @param command The command input.
+   * @throws IOException If the database file cannot be created.
+   * @throws SQLException If the records cannot be read.
+   */
+  private void handleSearchCommand(String command) throws SQLException, IOException {
+    String[] arguments = command.trim().split("\\s+", 3);
+    if (arguments.length < 2) {
+      System.err.println("Please specify the namespace to search.");
+    } else if (arguments[1].equalsIgnoreCase("global")) {
+      if (arguments.length < 3 || arguments[2].isBlank()) {
+        System.err.println("Please include the keyword that you wish to search.");
+      } else {
+        GlobalMemoryDatabaseFactory globalMemoryFactory = new GlobalMemoryDatabaseFactory();
+        printSearchResult(globalMemoryFactory.searchMemory(arguments[2]));
+      }
+    } else if (arguments[1].equalsIgnoreCase("project")) {
+      String[] projectArguments = command.trim().split("\\s+", 4);
+      if (projectArguments.length < 3) {
+        System.err.println("Please specify the project to search by either giving UUID or DIR.");
+      } else if (projectArguments.length < 4 || projectArguments[3].isBlank()) {
+        System.err.println("Please include the keyword that you wish to search.");
+      } else {
+        ProjectMemoryDatabaseFactory projectMemoryDatabaseFactory =
+            new ProjectMemoryDatabaseFactory();
+        printSearchResult(
+            projectMemoryDatabaseFactory.searchMemory(projectArguments[2], projectArguments[3]));
+      }
+    } else {
+      System.err.println("Unknown namespace.");
+    }
+  }
+
+  /**
+   * Prints the result of a search.
+   *
+   * @param records The matched records.
+   */
+  private static void printSearchResult(List<MemoryRecord> records) {
+    if (records.isEmpty()) {
+      System.out.println("No memory matched the keyword.");
+    } else {
+      MemoryRecord.batchPrint(records);
     }
   }
 }

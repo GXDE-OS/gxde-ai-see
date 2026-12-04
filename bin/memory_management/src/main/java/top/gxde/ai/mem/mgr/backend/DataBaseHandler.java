@@ -41,6 +41,9 @@ public class DataBaseHandler implements AutoCloseable {
           new ExpectedColumn("creation_time", "TEXT", true, 0),
           new ExpectedColumn("created_by", "TEXT", true, 0));
 
+  private static final String SELECT_COLUMNS_SQL =
+      "SELECT id, content, creation_time, created_by FROM ";
+
   private final Path databasePath;
   private final Connection connection;
   private final String tableName;
@@ -136,21 +139,107 @@ public class DataBaseHandler implements AutoCloseable {
    * @throws SQLException If the records cannot be read.
    */
   public List<MemoryRecord> dump() throws SQLException {
+    return queryRecords(SELECT_COLUMNS_SQL + quotedTableName() + " ORDER BY id", null);
+  }
+
+  /**
+   * Searches the memory records whose content contains the keyword, using the FTS5 trigram index
+   * and ignoring the case. Keywords with a token shorter than three characters fall back to a LIKE
+   * query, because the trigram index cannot match them.
+   *
+   * @param keyword The keyword to search.
+   * @return The matched records, ordered by ID.
+   * @throws SQLException If the records cannot be read.
+   */
+  public List<MemoryRecord> searchMemory(String keyword) throws SQLException {
+    if (keyword == null || keyword.isBlank()) {
+      return dump();
+    }
+    if (needsLikeFallback(keyword)) {
+      return queryRecords(
+          SELECT_COLUMNS_SQL + quotedTableName() + " WHERE content LIKE ? ESCAPE '\\' ORDER BY id",
+          "%" + escapeLike(keyword) + "%");
+    }
+    return queryRecords(
+        SELECT_COLUMNS_SQL
+            + quotedTableName()
+            + " WHERE id IN (SELECT rowid FROM "
+            + quotedSearchIndexName()
+            + " WHERE "
+            + quotedSearchIndexName()
+            + " MATCH ?) ORDER BY id",
+        toMatchQuery(keyword));
+  }
+
+  /**
+   * Queries the memory records with the given SQL.
+   *
+   * @param querySql The SQL to query the records.
+   * @param parameter The value of the parameter of the SQL, or null if the SQL has no parameter.
+   * @return The matched records.
+   * @throws SQLException If the records cannot be read.
+   */
+  private List<MemoryRecord> queryRecords(String querySql, String parameter) throws SQLException {
     List<MemoryRecord> records = new ArrayList<>();
-    final String querySql =
-        "SELECT id, content, creation_time, created_by FROM " + quotedTableName() + " ORDER BY id";
-    try (Statement statement = connection.createStatement();
-        ResultSet resultSet = statement.executeQuery(querySql)) {
-      while (resultSet.next()) {
-        records.add(
-            new MemoryRecord(
-                resultSet.getLong("id"),
-                resultSet.getString("content"),
-                resultSet.getString("creation_time"),
-                resultSet.getString("created_by")));
+    try (PreparedStatement statement = connection.prepareStatement(querySql)) {
+      if (parameter != null) {
+        statement.setString(1, parameter);
+      }
+      try (ResultSet resultSet = statement.executeQuery()) {
+        while (resultSet.next()) {
+          records.add(
+              new MemoryRecord(
+                  resultSet.getLong("id"),
+                  resultSet.getString("content"),
+                  resultSet.getString("creation_time"),
+                  resultSet.getString("created_by")));
+        }
       }
     }
     return records;
+  }
+
+  /**
+   * Builds the FTS5 match query of the keyword, quoting every token so that it is matched
+   * literally.
+   *
+   * @param keyword The keyword to build the query for.
+   * @return The FTS5 match query of the keyword.
+   */
+  private static String toMatchQuery(String keyword) {
+    StringBuilder query = new StringBuilder();
+    for (String token : keyword.trim().split("\\s+")) {
+      if (query.length() > 0) {
+        query.append(' ');
+      }
+      query.append('"').append(token.replace("\"", "\"\"")).append('"');
+    }
+    return query.toString();
+  }
+
+  /**
+   * Checks whether the keyword needs the LIKE fallback.
+   *
+   * @param keyword The keyword to check.
+   * @return True if any token of the keyword is shorter than three characters.
+   */
+  private static boolean needsLikeFallback(String keyword) {
+    for (String token : keyword.trim().split("\\s+")) {
+      if (token.length() < 3) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Escapes the LIKE wildcards in the keyword so that they are matched literally.
+   *
+   * @param keyword The keyword to escape.
+   * @return The escaped keyword.
+   */
+  private static String escapeLike(String keyword) {
+    return keyword.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
   }
 
   /**
@@ -164,18 +253,85 @@ public class DataBaseHandler implements AutoCloseable {
   }
 
   /**
-   * Ensures the memory table exists with the expected structure.
+   * Ensures the memory table exists with the expected structure, and the FTS5 search index exists
+   * and is synced.
    *
    * @throws SQLException If the table cannot be created or the structure mismatches.
    */
   private void ensureTableStructure() throws SQLException {
-    if (!isTablePresent()) {
+    if (!isObjectPresent(tableName, "table")) {
       try (Statement statement = connection.createStatement()) {
         statement.execute(createTableSql());
       }
-      return;
+    } else {
+      validateTableStructure();
     }
-    validateTableStructure();
+    ensureSearchIndex();
+  }
+
+  /**
+   * Ensures the FTS5 search index of the memory table exists and is synced, creating it together
+   * with the sync triggers and rebuilding it if any of them was missing.
+   *
+   * @throws SQLException If the search index cannot be created or rebuilt.
+   */
+  private void ensureSearchIndex() throws SQLException {
+    boolean indexExisted = isObjectPresent(searchIndexName(), "table");
+    boolean triggersExisted =
+        isObjectPresent(triggerName("ai"), "trigger")
+            && isObjectPresent(triggerName("ad"), "trigger")
+            && isObjectPresent(triggerName("au"), "trigger");
+    try (Statement statement = connection.createStatement()) {
+      statement.execute(
+          "CREATE VIRTUAL TABLE IF NOT EXISTS "
+              + quotedSearchIndexName()
+              + " USING fts5(content, tokenize='trigram')");
+      statement.execute(
+          "CREATE TRIGGER IF NOT EXISTS "
+              + quotedName(triggerName("ai"))
+              + " AFTER INSERT ON "
+              + quotedTableName()
+              + " BEGIN INSERT INTO "
+              + quotedSearchIndexName()
+              + "(rowid, content) VALUES (new.id, new.content); END");
+      statement.execute(
+          "CREATE TRIGGER IF NOT EXISTS "
+              + quotedName(triggerName("ad"))
+              + " AFTER DELETE ON "
+              + quotedTableName()
+              + " BEGIN DELETE FROM "
+              + quotedSearchIndexName()
+              + " WHERE rowid = old.id; END");
+      statement.execute(
+          "CREATE TRIGGER IF NOT EXISTS "
+              + quotedName(triggerName("au"))
+              + " AFTER UPDATE ON "
+              + quotedTableName()
+              + " BEGIN DELETE FROM "
+              + quotedSearchIndexName()
+              + " WHERE rowid = old.id; INSERT INTO "
+              + quotedSearchIndexName()
+              + "(rowid, content) VALUES (new.id, new.content); END");
+    }
+    if (!indexExisted || !triggersExisted) {
+      rebuildSearchIndex();
+    }
+  }
+
+  /**
+   * Rebuilds the FTS5 search index from the memory table.
+   *
+   * @throws SQLException If the search index cannot be rebuilt.
+   */
+  private void rebuildSearchIndex() throws SQLException {
+    try (Statement statement = connection.createStatement()) {
+      statement.execute("DELETE FROM " + quotedSearchIndexName());
+      statement.execute(
+          "INSERT INTO "
+              + quotedSearchIndexName()
+              + "(rowid, content) SELECT id, content FROM "
+              + quotedTableName());
+    }
   }
 
   /**
@@ -199,20 +355,60 @@ public class DataBaseHandler implements AutoCloseable {
    * @return The quoted name of the table.
    */
   private String quotedTableName() {
-    return "\"" + tableName + "\"";
+    return quotedName(tableName);
   }
 
   /**
-   * Checks whether the memory table exists.
+   * Quotes the given name for SQL statements.
    *
-   * @return True if the table exists.
+   * @param name The name to quote.
+   * @return The quoted name.
+   */
+  private static String quotedName(String name) {
+    return "\"" + name + "\"";
+  }
+
+  /**
+   * Gets the name of the FTS5 search index of the memory table.
+   *
+   * @return The name of the search index.
+   */
+  private String searchIndexName() {
+    return tableName + "_fts";
+  }
+
+  /**
+   * Gets the quoted name of the FTS5 search index of the memory table.
+   *
+   * @return The quoted name of the search index.
+   */
+  private String quotedSearchIndexName() {
+    return quotedName(searchIndexName());
+  }
+
+  /**
+   * Gets the name of the trigger of the memory table with the given action.
+   *
+   * @param action The action of the trigger.
+   * @return The name of the trigger.
+   */
+  private String triggerName(String action) {
+    return tableName + "_" + action;
+  }
+
+  /**
+   * Checks whether the object with the given name and type exists.
+   *
+   * @param name The name of the object.
+   * @param type The type of the object.
+   * @return True if the object exists.
    * @throws SQLException If the check failed.
    */
-  private boolean isTablePresent() throws SQLException {
+  private boolean isObjectPresent(String name, String type) throws SQLException {
     try (PreparedStatement statement =
-        connection.prepareStatement(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?")) {
-      statement.setString(1, tableName);
+        connection.prepareStatement("SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?")) {
+      statement.setString(1, type);
+      statement.setString(2, name);
       try (ResultSet resultSet = statement.executeQuery()) {
         return resultSet.next();
       }
