@@ -106,6 +106,20 @@ path override; scripts/JARs do not pass its ELF check.
 
 ## Validation
 
+LoongArch and RISC-V builds use the distribution's `protobuf-compiler` because
+upstream does not publish protoc 4.29.3 executables for those CPUs. The builder
+passes its absolute path as `GXDE_MEMORY_PROTOC`; other CPUs keep the pinned
+upstream compiler unless that variable is explicitly supplied. The builder
+accepts protoc 3.21.12 through 29.3 and rejects newer generators that require a
+newer Java runtime. Debian 13's 3.21.12 generates Java code compatible with the
+unchanged protobuf-java 4.29.3 dependency. This is a build dependency only;
+installed users need neither protoc nor a system JVM.
+
+When the SQLite JDBC JAR has no native library for the target CPU, the builder
+first resolves the JARs, builds upstream JNI, then runs every Java check with that
+library available to the test JVM. The same library goes into the final image.
+`--force-jni` exercises this ordering on hosts already supported by the JAR.
+
 Plugin resolution and Java dependencies both try the Google-hosted Maven Central
 mirror first. The Gradle Plugin Portal and Maven Central remain the respective
 fallbacks for artifacts absent from the mirror. This avoids Central's shared-IP

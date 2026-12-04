@@ -37,6 +37,34 @@ def run(args, **kwargs):
     return subprocess.run(list(map(str, args)), check=True, **kwargs)
 
 
+def gradle_environment(home, arch):
+    env = dict(os.environ, JAVA_HOME=str(home))
+    compiler = env.get("GXDE_MEMORY_PROTOC")
+    if arch in ("loongarch64", "riscv64") and not compiler:
+        compiler = shutil.which("protoc")
+        if not compiler:
+            raise RuntimeError(f"{arch} builds require protobuf-compiler (system protoc)")
+    if compiler:
+        compiler = shutil.which(compiler)
+        if not compiler:
+            raise RuntimeError("GXDE_MEMORY_PROTOC must name an executable protoc")
+        compiler = str(Path(compiler).resolve())
+        reported = subprocess.check_output([compiler, "--version"], env=env, text=True).strip()
+        # The Java runtime stays pinned at 4.29.3. Debian 13's 3.21.12 generator
+        # is compatible; newer gencode than the runtime is never supported.
+        try:
+            name, version = reported.split()
+            numbers = tuple(int(part) for part in version.split('.'))
+            numbers += (0,) * max(0, 3 - len(numbers))
+        except ValueError:
+            raise RuntimeError(f"Unrecognized protoc version: {reported}") from None
+        if name != "libprotoc" or not (3, 21, 12) <= numbers <= (29, 3, 0):
+            raise RuntimeError(f"Need protoc 3.21.12 through 29.3 for protobuf-java 4.29.3; got {reported}")
+        env["GXDE_MEMORY_PROTOC"] = compiler
+        print(f"Using system protoc: {compiler} ({reported})", flush=True)
+    return env
+
+
 def prepare_chroot_mount():
     """Register directory-based CI chroots for Java's Files.getFileStore."""
     if not os.sys.platform.startswith("linux"):
@@ -191,9 +219,21 @@ def build_jni(home, sqlite_jar, output, cache, cc, cc_flags):
 
 def package_runtime(home, stage, arch, cache, cc, cc_flags, force_jni):
     validate_elf(home / "bin/java", arch)
-    env = dict(os.environ, JAVA_HOME=str(home))
-    run([PROJECT / "gradlew", "--no-daemon", "check", "runtimeInput", "runtimeNotices"], cwd=PROJECT, env=env)
+    env = gradle_environment(home, arch)
+    # Resolve the upstream JARs and generate Java first. On CPUs missing from
+    # SQLite JDBC's JAR, its JNI must exist before any real database test runs.
+    run([PROJECT / "gradlew", "--no-daemon", "runtimeInput", "runtimeNotices"], cwd=PROJECT, env=env)
     inputs = PROJECT / "build/runtime/input"
+    sqlite_jar = inputs / "sqlite-jdbc-3.50.3.0.jar"
+    with zipfile.ZipFile(sqlite_jar) as jar:
+        has_native = f"org/sqlite/native/Linux/{arch}/libsqlitejdbc.so" in jar.namelist()
+    archives = ()
+    if force_jni or not has_native:
+        library = stage / "lib/jni/libsqlitejdbc.so"
+        archives = build_jni(home, sqlite_jar, library, cache, cc, cc_flags)
+        validate_elf(library, arch)
+        env["GXDE_MEMORY_SQLITE_JNI"] = str(library.parent)
+    run([PROJECT / "gradlew", "--no-daemon", "check"], cwd=PROJECT, env=env)
     run([home / "bin/jlink", "--add-modules", "java.base,java.compiler,java.sql,jdk.unsupported",
          "--strip-debug", "--no-header-files", "--no-man-pages", "--compress=2",
          "--output", stage / "lib/runtime"])
@@ -201,11 +241,7 @@ def package_runtime(home, stage, arch, cache, cc, cc_flags, force_jni):
     shutil.copytree(PROJECT / "build/runtime/notices", stage / "notices")
     run([cc, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", *shlex.split(cc_flags),
          PROJECT / "launcher/main.c", "-o", stage / "bin/gxde-ai-mem-mgr"])
-    sqlite_jar = inputs / "sqlite-jdbc-3.50.3.0.jar"
-    with zipfile.ZipFile(sqlite_jar) as jar:
-        has_native = f"org/sqlite/native/Linux/{arch}/libsqlitejdbc.so" in jar.namelist()
-    if force_jni or not has_native:
-        archives = build_jni(home, sqlite_jar, stage / "lib/jni/libsqlitejdbc.so", cache, cc, cc_flags)
+    if archives:
         source_dir = stage / "notices/sources"
         source_dir.mkdir(parents=True, exist_ok=True)
         for archive in archives:
@@ -243,7 +279,8 @@ def main():
         (stage / "bin").mkdir(parents=True)
         if mode == "native":
             home = graal_home(arch, cache)
-            env = dict(os.environ, JAVA_HOME=str(home), GRAALVM_HOME=str(home))
+            env = gradle_environment(home, arch)
+            env["GRAALVM_HOME"] = str(home)
             run([PROJECT / "gradlew", "--no-daemon", "check", "nativeCompile"], cwd=PROJECT, env=env)
             artifact = PROJECT / "build/native/nativeCompile"
             shutil.copy2(artifact / "gxde-ai-mem-mgr", stage / "bin/gxde-ai-mem-mgr")

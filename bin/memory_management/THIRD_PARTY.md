@@ -13,6 +13,11 @@ SQLite/protobuf backend without copying it into AI Core.
 | Gson | 2.13.2 | Apache-2.0 | https://github.com/google/gson/tree/gson-parent-2.13.2 |
 | Error Prone annotations | 2.41.0 | Apache-2.0 | https://github.com/google/error-prone/tree/v2.41.0 |
 
+LoongArch/RISC-V source generation uses the distribution's `protobuf-compiler`
+(build tool only, BSD-3-Clause), with sources and patches provided by the package
+distribution: https://sources.debian.org/src/protobuf/ . Its supported version is
+checked before generation; the shipped Java runtime dependency remains 4.29.3.
+
 `licenses/` contains the dependency license texts, including the original SQLite
 JDBC notice. The unmodified MPL directories-jvm source JAR is included in the
 native distribution's `notices/sources/` directory. No changes to that library

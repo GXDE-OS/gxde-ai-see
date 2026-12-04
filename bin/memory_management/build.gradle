@@ -150,7 +150,14 @@ tasks.named('check') {
 // ---------------------------------------------------------------------------
 protobuf {
     protoc {
-        artifact = 'com.google.protobuf:protoc:4.29.3'
+        // Upstream publishes no Linux LoongArch/RISC-V protoc executable.
+        // The package builder selects a compatible distribution compiler there.
+        def systemProtoc = providers.environmentVariable('GXDE_MEMORY_PROTOC')
+        if (systemProtoc.isPresent()) {
+            path = systemProtoc.get()
+        } else {
+            artifact = 'com.google.protobuf:protoc:4.29.3'
+        }
     }
 }
 
@@ -160,6 +167,10 @@ tasks.withType(Checkstyle).configureEach {
 
 test {
     useJUnitPlatform()
+    def sqliteJni = providers.environmentVariable('GXDE_MEMORY_SQLITE_JNI')
+    if (sqliteJni.isPresent()) {
+        systemProperty 'org.sqlite.lib.path', sqliteJni.get()
+    }
 }
 
 // ---------------------------------------------------------------------------
