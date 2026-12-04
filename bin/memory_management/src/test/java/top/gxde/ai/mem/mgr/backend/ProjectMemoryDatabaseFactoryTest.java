@@ -17,6 +17,7 @@
 package top.gxde.ai.mem.mgr.backend;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -183,6 +184,18 @@ public class ProjectMemoryDatabaseFactoryTest {
     assertThrows(
         IOException.class,
         () -> factory.addMemory(UUID.randomUUID().toString(), "memory", "tester"));
+  }
+
+  /** Ensures removeMemory removes the record of the workspace. */
+  @Test
+  public void removeMemoryRemovesWorkspaceRecord(@TempDir Path tempDir) throws Exception {
+    Path workspace = tempDir.resolve("workspace");
+    ProjectMemoryDatabaseFactory factory = new ProjectMemoryDatabaseFactory(tempDir, null);
+    factory.addMemory(workspace.toString(), "first memory", "tester");
+    String workspaceId = factory.getUuidFromDir(workspace.toString());
+    assertTrue(factory.removeMemory(workspaceId, 1));
+    assertEquals(0, factory.dump(workspaceId).size());
+    assertFalse(factory.removeMemory(workspaceId, 1));
   }
 
   /** Ensures create fails when no workspace is bound to the factory. */

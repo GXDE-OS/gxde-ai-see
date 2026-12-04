@@ -36,5 +36,11 @@ public class CommandParserTest {
     assertDoesNotThrow(() -> commandParser.parseCommand("add project"));
     assertDoesNotThrow(() -> commandParser.parseCommand("add nonsense message"));
     assertDoesNotThrow(() -> commandParser.parseCommand("list"));
+    assertDoesNotThrow(() -> commandParser.parseCommand("remove"));
+    assertDoesNotThrow(() -> commandParser.parseCommand("remove global"));
+    assertDoesNotThrow(() -> commandParser.parseCommand("remove global abc"));
+    assertDoesNotThrow(() -> commandParser.parseCommand("remove project"));
+    assertDoesNotThrow(() -> commandParser.parseCommand("remove project /tmp"));
+    assertDoesNotThrow(() -> commandParser.parseCommand("remove nonsense 1"));
   }
 }

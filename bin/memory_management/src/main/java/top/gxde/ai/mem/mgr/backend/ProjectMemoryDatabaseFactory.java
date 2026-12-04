@@ -122,6 +122,23 @@ public class ProjectMemoryDatabaseFactory implements MemoryDatabaseFactory {
   }
 
   /**
+   * Removes the memory record with the given ID from the workspace table.
+   *
+   * @param workspace The directory or UUID of the workspace.
+   * @param id The ID of the memory.
+   * @return True if the record was removed.
+   * @throws IOException If the workspace UUID is not in the mapping file, or the mapping file or
+   *     the database file cannot be created.
+   * @throws SQLException If the record cannot be removed.
+   */
+  public boolean removeMemory(String workspace, long id) throws IOException, SQLException {
+    String workspaceId = resolveWorkspaceId(workspace);
+    try (DataBaseHandler handler = new DataBaseHandler(dataDir, DATABASE_FILE_NAME, workspaceId)) {
+      return handler.removeMemory(id);
+    }
+  }
+
+  /**
    * Dumps all records of the workspace table with the given UUID.
    *
    * @param uuid The UUID of the workspace.

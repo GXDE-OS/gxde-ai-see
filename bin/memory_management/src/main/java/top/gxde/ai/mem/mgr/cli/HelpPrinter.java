@@ -33,6 +33,8 @@ public class HelpPrinter {
     System.out.println("\t  Variables: ");
     System.out.println("\t\tnamespace: List down all memory namespaces.");
     System.out.println("\thelp: Print this screen.");
+    System.out.println("\tremove global <id>: Removes a memory from the global namespace.");
+    System.out.println("\tremove project <UUID|DIR> <id>: Removes a memory from the workspace.");
   }
 
   /** Prints namespace available. */

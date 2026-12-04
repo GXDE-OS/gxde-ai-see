@@ -115,6 +115,21 @@ public class DataBaseHandler implements AutoCloseable {
   }
 
   /**
+   * Removes the memory record with the given ID.
+   *
+   * @param id The ID of the memory.
+   * @return True if the record was removed.
+   * @throws SQLException If the record cannot be removed.
+   */
+  public boolean removeMemory(long id) throws SQLException {
+    final String deleteSql = "DELETE FROM " + quotedTableName() + " WHERE id = ?";
+    try (PreparedStatement statement = connection.prepareStatement(deleteSql)) {
+      statement.setLong(1, id);
+      return statement.executeUpdate() > 0;
+    }
+  }
+
+  /**
    * Dumps all records of the memory table.
    *
    * @return All records of the table, ordered by ID.

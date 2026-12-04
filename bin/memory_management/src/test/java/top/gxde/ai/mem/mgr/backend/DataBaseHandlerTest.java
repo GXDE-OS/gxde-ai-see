@@ -17,6 +17,7 @@
 package top.gxde.ai.mem.mgr.backend;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -97,6 +98,19 @@ public class DataBaseHandlerTest {
     List<MemoryRecord> records = factory.dump();
     assertEquals(2, records.size());
     assertEquals("first memory", records.get(0).content());
+  }
+
+  /** Ensures removeMemory removes the record with the given ID. */
+  @Test
+  public void removeMemoryRemovesRecord(@TempDir Path tempDir) throws Exception {
+    GlobalMemoryDatabaseFactory factory = new GlobalMemoryDatabaseFactory(tempDir);
+    factory.addMemory("first memory", "tester");
+    factory.addMemory("second memory", "tester");
+    assertTrue(factory.removeMemory(1));
+    List<MemoryRecord> records = factory.dump();
+    assertEquals(1, records.size());
+    assertEquals("second memory", records.get(0).content());
+    assertFalse(factory.removeMemory(1));
   }
 
   /** Ensures a memory table with incompatible columns is rejected. */

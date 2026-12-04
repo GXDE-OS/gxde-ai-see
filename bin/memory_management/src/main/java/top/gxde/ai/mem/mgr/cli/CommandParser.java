@@ -62,6 +62,8 @@ public class CommandParser {
       handleDumpCommand(commandList);
     } else if (commandList.get(0).equalsIgnoreCase("add")) {
       handleAddCommand(command);
+    } else if (commandList.get(0).equalsIgnoreCase("remove")) {
+      handleRemoveCommand(command);
     } else {
       System.out.println("Unknown command: " + command + ".");
     }
@@ -138,5 +140,68 @@ public class CommandParser {
    */
   private static String getCreator() {
     return System.getProperty("user.name", "unknown");
+  }
+
+  /**
+   * Handles the remove command.
+   *
+   * @param command The command input.
+   * @throws IOException If the database file cannot be created.
+   * @throws SQLException If the record cannot be removed.
+   */
+  private void handleRemoveCommand(String command) throws SQLException, IOException {
+    String[] arguments = command.trim().split("\\s+", 4);
+    if (arguments.length < 2) {
+      System.err.println("Please specify the namespace that you would like to remove memory from.");
+    } else if (arguments[1].equalsIgnoreCase("global")) {
+      if (arguments.length < 3 || !isLong(arguments[2])) {
+        System.err.println("Please include the ID of the memory that you wish to remove.");
+      } else {
+        GlobalMemoryDatabaseFactory globalMemoryFactory = new GlobalMemoryDatabaseFactory();
+        if (globalMemoryFactory.removeMemory(Long.parseLong(arguments[2]))) {
+          System.out.println("Removed memory #" + arguments[2] + " from the global namespace.");
+        } else {
+          System.err.println("No memory #" + arguments[2] + " in the global namespace.");
+        }
+      }
+    } else if (arguments[1].equalsIgnoreCase("project")) {
+      String[] projectArguments = command.trim().split("\\s+", 5);
+      if (projectArguments.length < 3) {
+        System.err.println(
+            "Please specify the project to remove memory from by either giving UUID or DIR.");
+      } else if (projectArguments.length < 4 || !isLong(projectArguments[3])) {
+        System.err.println("Please include the ID of the memory that you wish to remove.");
+      } else {
+        ProjectMemoryDatabaseFactory projectMemoryDatabaseFactory =
+            new ProjectMemoryDatabaseFactory();
+        if (projectMemoryDatabaseFactory.removeMemory(
+            projectArguments[2], Long.parseLong(projectArguments[3]))) {
+          System.out.println(
+              "Removed memory #" + projectArguments[3] + " from the project namespace.");
+        } else {
+          System.err.println("No memory #" + projectArguments[3] + " in the project namespace.");
+        }
+      }
+    } else {
+      System.err.println("Unknown namespace.");
+    }
+  }
+
+  /**
+   * Checks whether the value is a long.
+   *
+   * @param value The value to check.
+   * @return True if the value is a long.
+   */
+  private static boolean isLong(String value) {
+    if (value == null) {
+      return false;
+    }
+    try {
+      Long.parseLong(value);
+      return true;
+    } catch (NumberFormatException e) {
+      return false;
+    }
   }
 }

@@ -87,6 +87,20 @@ public class GlobalMemoryDatabaseFactory implements MemoryDatabaseFactory {
   }
 
   /**
+   * Removes the memory record with the given ID from the global memory table.
+   *
+   * @param id The ID of the memory.
+   * @return True if the record was removed.
+   * @throws IOException If the database file cannot be created.
+   * @throws SQLException If the record cannot be removed.
+   */
+  public boolean removeMemory(long id) throws IOException, SQLException {
+    try (DataBaseHandler handler = create()) {
+      return handler.removeMemory(id);
+    }
+  }
+
+  /**
    * Resolves the default data directory (DATA_DIR).
    *
    * @return The default data directory.
