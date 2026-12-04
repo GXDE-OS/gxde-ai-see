@@ -119,21 +119,14 @@ You  may also use `Mockito` for test doubles if you want.
 ## Copying
 The project is licensed under GPL v3+, please go to the project root for a license file.
 
-## Native ELF and AI See integration
+## AI See release integration
 
-For the no-JVM build, scoped MCP server, turn-context injection and installation,
-see [AI See memory integration](../../docs/memory.md). Native distributions must
-include their accompanying license notices; see [THIRD_PARTY.md](THIRD_PARTY.md).
+AI See builds the native C++ port in `../memory_native/` together with the app on
+all target architectures. It shares this directory's protobuf schema and uses the
+same databases and workspace mapping. Java is retained here as the reference
+implementation; see [memory integration](../../docs/memory.md).
 
-```sh
-# Run from the AI See repository root with a patched GraalVM Community JDK:
-GRAALVM_HOME=/path/to/graalvm scripts/build-memory-native.sh
-# Native interfaces:
-gxde-ai-mem-mgr --context [--workspace DIR]
-gxde-ai-mem-mgr --mcp [--workspace DIR]
-```
-
-`--context` returns all global records and, when bound, project records as JSON.
-`--mcp` exposes one `memory` tool over newline-delimited JSON-RPC on stdio. The
-model cannot change its bound workspace. Legacy CLI and TCP modes keep their
-existing lifetime process lock; these new modes lock per operation.
+For development, the reference Java implementation can still be compiled with
+`GRAALVM_HOME=/path/to/graalvm JAVA_HOME=/path/to/graalvm ./gradlew check nativeCompile`. That experimental
+image is not the packaged AI See executable; its own dependency/runtime notices
+are described in [THIRD_PARTY.md](THIRD_PARTY.md).

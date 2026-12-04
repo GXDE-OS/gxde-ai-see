@@ -189,7 +189,8 @@ GPL-3.0-or-later。见 [LICENSE](LICENSE)。
 
 ## Persistent memory
 
-An optional native memory backend supplies global memories to new chats and
-workspace memories to Code sessions. Every turn reminds the model to proactively
-add, remove and search memory. It requires the `gxde-ai-mem-mgr` ELF; without it,
-memory stays disabled and no JVM is needed. See [memory setup](docs/memory.md).
+AI See builds, tests and installs the `gxde-ai-mem-mgr` native ELF as part of the
+same package. New chats receive global memories; Code sessions additionally
+receive their workspace memories. Every turn reminds the model to proactively
+add, remove and search memory. No JVM or GraalVM is required to build or run the
+release package. See [memory integration](docs/memory.md).

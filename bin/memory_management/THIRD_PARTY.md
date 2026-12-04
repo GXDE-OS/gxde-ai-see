@@ -1,6 +1,9 @@
-# Native memory distribution notices
+# Reference Java Native Image distribution notices
 
-The memory program remains GPL-3.0-or-later. Its source, Gradle build and Native
+This document applies to the reference Java Native Image only. AI See's release
+packages build the C++ port and use [its notices](../memory_native/NOTICE.md).
+
+The Java memory program remains GPL-3.0-or-later. Its source, Gradle build and Native
 Image build script are in this repository. The MCP adapter reuses the existing
 SQLite/protobuf backend without copying it into AI Core.
 
@@ -30,6 +33,6 @@ UPL and other runtime notices. The verified build uses GraalVM Community
 - https://github.com/openjdk/jdk25u/tree/jdk-25.0.5.1-ga
 
 When changing the toolchain or dependency versions, update this table and ship the
-new toolchain's matching notices and source references. Debian installation puts
-these files under `/usr/share/doc/gxde-ai-see/memory/`. A release containing only
-the ELF without its accompanying notices is incomplete.
+new toolchain's matching notices and source references. Distribute these notices
+with any standalone reference Java image. They are not needed by the C++ release
+executable.

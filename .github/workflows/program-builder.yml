@@ -1,4 +1,4 @@
-name: Building Program
+name: Building AI See and Memory
 run-name: Building ${{ GITHUB.REPOSITORY }}
 
 on:
@@ -8,6 +8,7 @@ on:
       - "*"
 
 jobs:
+  # Debian and Arch both build and test the required memory ELF through CMake.
   call:
     uses: GXDE-OS/GXDE/.github/workflows/building-deb.yml@master
     secrets: inherit
