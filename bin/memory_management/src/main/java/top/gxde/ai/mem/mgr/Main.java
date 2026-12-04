@@ -21,6 +21,7 @@ import java.sql.SQLException;
 import top.gxde.ai.mem.mgr.backend.DataBaseHandler;
 import top.gxde.ai.mem.mgr.backend.GlobalMemoryDatabaseFactory;
 import top.gxde.ai.mem.mgr.cli.ReplHandler;
+import top.gxde.ai.mem.mgr.external.ExternalServer;
 
 /** Entry point of GXDE AI memory management program. */
 public class Main {
@@ -33,7 +34,7 @@ public class Main {
     System.out.println("Usage: gxde-ai-mem <Options>");
     System.out.println("Options: ");
     System.out.println("\t-h, --help: Prints out this message.");
-    System.out.println("\t-e, --external: Starts serialized server for external process.");
+    System.out.println("\t-e, --external: Starts protobuf TCP server, port printed to stdout.");
   }
 
   /**
@@ -46,7 +47,6 @@ public class Main {
       printHelp();
     } else if (curArg.equals("-e") || curArg.equals("--external")) {
       isExternalModeSet = true;
-      System.err.println("This feature is NOT implemented yet.");
     } else {
       System.err.println("Skipping unknown argument: \"" + curArg + "\"...");
     }
@@ -70,7 +70,10 @@ public class Main {
       }
     }
 
-    if (!isExternalModeSet) {
+    if (isExternalModeSet) {
+      ExternalServer externalServer = new ExternalServer();
+      externalServer.start();
+    } else {
       ReplHandler replHandler = new ReplHandler();
       replHandler.startRepl();
     }

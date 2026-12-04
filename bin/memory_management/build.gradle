@@ -1,6 +1,7 @@
 plugins {
     id 'java'
     id 'checkstyle'
+    id 'com.google.protobuf' version '0.9.5'
     id 'com.diffplug.spotless' version '8.12.0'
 }
 
@@ -81,9 +82,25 @@ repositories {
 dependencies {
     implementation 'dev.dirs:directories:26'
     implementation 'org.xerial:sqlite-jdbc:3.50.3.0'
+    implementation 'com.google.protobuf:protobuf-java:4.29.3'
     testImplementation platform('org.junit:junit-bom:6.0.0')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// ---------------------------------------------------------------------------
+// Protobuf — 从 src/main/proto 生成 Java 类到 build/generated。
+// 生成代码不适用 Google Style，Checkstyle 跳过（Spotless 只扫 src/**/*.java，
+// 本就不覆盖 build/generated）。
+// ---------------------------------------------------------------------------
+protobuf {
+    protoc {
+        artifact = 'com.google.protobuf:protoc:4.29.3'
+    }
+}
+
+tasks.withType(Checkstyle).configureEach {
+    exclude { element -> element.file.path.contains('/generated/') }
 }
 
 test {

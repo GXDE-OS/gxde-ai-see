@@ -22,6 +22,7 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -198,6 +199,20 @@ public class ProjectMemoryDatabaseFactory implements MemoryDatabaseFactory {
       }
     }
     return null;
+  }
+
+  /**
+   * Lists the workspaces in the mapping file.
+   *
+   * @return The mapping of workspace directories to UUIDs.
+   * @throws IOException If the mapping file cannot be read.
+   */
+  public Map<String, String> listWorkspaces() throws IOException {
+    Map<String, String> workspaces = new LinkedHashMap<>();
+    for (Map.Entry<Object, Object> entry : loadMapping().entrySet()) {
+      workspaces.put((String) entry.getKey(), (String) entry.getValue());
+    }
+    return workspaces;
   }
 
   /**
