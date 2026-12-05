@@ -181,3 +181,9 @@ python3 scripts/build-memory.py --output /tmp/memory-test/memory-image \
 Local validation covers x86-64 Native Image, private runtime and forced JNI
 rebuild. Other CPU executions are checked by their existing per-architecture
 package jobs; they have not been claimed as locally tested.
+
+The Debian build dependencies include the GXTK7 QML runtime and the Qt Quick
+Layouts/Window modules because `memory-manager` instantiates the real native UI
+during `dh_auto_test`. Binary-package runtime dependencies alone are not
+installed when building in a clean chroot; development headers do not provide
+`QtQuick.Controls.Gxde`.
