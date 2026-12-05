@@ -10,11 +10,12 @@ import QtWebEngine
 GX.GXMainWindow {
     id: window
     required property var bridge
+    required property var memoryManager
     required property url pageUrl
     required property var bootstrapScript
 
-    width: 1000
-    height: 700
+    width: Math.min(900, Screen.desktopAvailableWidth - 48)
+    height: Math.min(620, Screen.desktopAvailableHeight - 48)
     minimumWidth: 760
     minimumHeight: 520
     title: qsTranslate("WebChatWindow", "小埃同学")
@@ -59,6 +60,25 @@ GX.GXMainWindow {
     }
 
     property var settingsWindow: null
+    property var memoryWindow: null
+    property int nextMemoryRequest: 0
+    function showMemory() {
+        if (!memoryWindow)
+            memoryWindow = memoryComponent.createObject(window)
+        memoryWindow.open()
+    }
+    Component {
+        id: memoryComponent
+        ChatMemoryWindow {
+            manager: window.memoryManager
+            transientParent: window
+            allocateId: () => --window.nextMemoryRequest
+            onClosed: {
+                window.memoryWindow = null
+                destroy()
+            }
+        }
+    }
     property int nextSettingsRequest: 0
     function showSettings() {
         if (!settingsWindow)
@@ -94,6 +114,7 @@ GX.GXMainWindow {
             dialog.open()
         }
         function onSettingsRequested() { window.showSettings() }
+        function onMemoryRequested() { window.showMemory() }
     }
 
     Component {

@@ -114,3 +114,18 @@
 @media (prefers-reduced-motion: no-preference) {
   .card.card::after { transition: opacity 160ms ease-out; }
 }
+
+/* Keep send on the control row; menu labels shrink within the remaining space. */
+.toolbar.toolbar {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.tools.tools {
+  flex: 1;
+  gap: 8px;
+}
+
+.tools > * {
+  min-width: 0;
+}

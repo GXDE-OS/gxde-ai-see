@@ -36,6 +36,8 @@ class Client:
         return response["result"]
 
     def tool(self, action, scope, **args):
+        if action == "add":
+            args.setdefault("created_by", "native-test-model")
         result = self.rpc("tools/call", {"name": "memory", "arguments": {
             "action": action, "scope": scope, **args}})
         assert not result.get("isError"), result
@@ -57,7 +59,8 @@ with tempfile.TemporaryDirectory(prefix="gxde-memory-native-") as directory:
     chat = Client(env)
     try:
         record = chat.tool("add", "global", content='中文 GXDE\n"quoted" 🐈')
-        assert len(chat.tool("search", "global", keyword="中文")["records"]) == 1
+        found = chat.tool("search", "global", keyword="中文")["records"]
+        assert len(found) == 1 and found[0]["created_by"] == "native-test-model"
         assert len(chat.tool("search", "global", keyword="GXDE")["records"]) == 1
         assert len(left.tool("dump", "global")["records"]) == 1
         left.tool("add", "project", content="left-only")

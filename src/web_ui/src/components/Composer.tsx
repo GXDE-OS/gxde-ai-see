@@ -191,8 +191,8 @@ export function Composer({ variant, text, onTextChange, running = false, onSend,
             {text === '' && <div aria-hidden className={ib.placeholder}>{placeholder}</div>}
           </div>
         </div>
-        <div className={ib.row}>
-          <div className={ib.tools}>
+        <div className={clsx(ib.row, local.toolbar)}>
+          <div className={clsx(ib.tools, local.tools)}>
             {onAttach !== undefined && (
               <button
                 type="button"

@@ -15,7 +15,7 @@ import { useBridge } from './ipc/useBridge'
 import frame from './vendor/dsh/layout/AppFrame.module.css'
 import local from './App.module.css'
 
-const SIDEBAR_WIDTH = 280
+const SIDEBAR_WIDTH = 240
 
 function useColorScheme() {
   useEffect(() => {
@@ -251,6 +251,7 @@ export function App() {
           onDelete={chat.remove}
           runningIds={chat.runningIds}
           waitingIds={chat.approvals.map(item => item.conversationId)}
+          onMemory={bridge === null ? undefined : () => bridge.openNativeMemory()}
           onSettings={bridge === null ? undefined : openSettings}
         />
       </div>

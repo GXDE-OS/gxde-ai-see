@@ -180,12 +180,14 @@ class Handler(BaseHTTPRequestHandler):
                 "saved": "MODEL_SAVED_MARKER" in system,
                 "snapshot": "Complete initial memory snapshot" in system,
                 "reminder": "Proactively save useful long-term" in system,
+                "creator_hint": "created_by is required and must contain your model name" in system and
+                                'Current selected model for created_by (JSON array): ["fake-model"]' in system,
                 "scopes": memory_tool.get("parameters", {}).get("properties", {}).get("scope", {}).get("enum", []),
             }
             chunks = [chunk({"content": json.dumps(report)}, "stop")]
         elif asked == "memory add global":
             memory_tool = next((name for name in tools if "gxde_memory" in name), None)
-            chunks = [tool_call(memory_tool, {"action": "add", "scope": "global", "content": "MODEL_SAVED_MARKER"})] if memory_tool else [chunk({"content": "missing memory tool"}, "stop")]
+            chunks = [tool_call(memory_tool, {"action": "add", "scope": "global", "content": "MODEL_SAVED_MARKER", "created_by": "fake-model"})] if memory_tool else [chunk({"content": "missing memory tool"}, "stop")]
         elif last.get("role") == "tool":
             chunks = [chunk({"role": "assistant", "content": "完成："}),
                       chunk({"content": last_text if any("parallel permission" in text_of(m) for m in users) else last_text[:200]}, "stop")]

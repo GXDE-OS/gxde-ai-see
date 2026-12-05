@@ -8,6 +8,7 @@ import clsx from 'clsx'
 import chevronIcon from '../assets/icons/chevron_down.svg'
 import chatIcon from '../assets/icons/chat.svg'
 import codeIcon from '../assets/icons/code_harness.svg'
+import memoryIcon from '../assets/icons/memory.svg'
 import newDialogueIcon from '../assets/icons/new_dialogue.svg'
 import settingsIcon from '../assets/icons/settings.svg'
 import type { Workspace } from '../chat/useChat'
@@ -249,6 +250,7 @@ export interface SidebarProps {
   runningIds: string[]
   /** Conversations waiting on a tool confirmation. */
   waitingIds: string[]
+  onMemory?: () => void
   onSettings: (() => void) | undefined
 }
 
@@ -385,20 +387,22 @@ function WorkspaceGroup({ path, name, active, onNew, onWorkspaceAction, ...list 
   )
 }
 
-export function Sidebar({ workspace, workspaces, onWorkspace, onChat, onCode, onPickWorkspace, onWorkspaceAction, sessions, onNew, onSettings, ...list }: SidebarProps) {
+export function Sidebar({ workspace, workspaces, onWorkspace, onChat, onCode, onPickWorkspace, onWorkspaceAction, sessions, onNew, onSettings, onMemory, ...list }: SidebarProps) {
   const code = workspace !== null
   return (
     <div className={clsx(sb.root, local.root)}>
-      {([[t.newSession, newDialogueIcon, onNew], [code ? tr("聊天") : 'Code', code ? chatIcon : codeIcon, code ? onChat : onCode]] as const).map(([label, icon, action]) => (
-        <button key={label} type="button" className={clsx(sb.newSession, local.newSession)} onClick={action}>
-          <span className={sb.newSessionLabelMask}>
-            <span className={clsx(sb.newSessionContent, local.newSessionContent)}>
-              <MaskIcon src={icon} size={18} />
-              <span className={clsx(sb.newSessionLabel, sb.wide)}>{label}</span>
+      <div className={local.actions}>
+        {([[t.newSession, newDialogueIcon, onNew], [code ? tr("聊天") : 'Code', code ? chatIcon : codeIcon, code ? onChat : onCode], [tr("记忆"), memoryIcon, onMemory]] as const).map(([label, icon, action]) => (
+          <button key={label} type="button" className={clsx(sb.newSession, local.newSession)} disabled={!action} onClick={action}>
+            <span className={sb.newSessionLabelMask}>
+              <span className={clsx(sb.newSessionContent, local.newSessionContent)}>
+                <MaskIcon src={icon} size={18} />
+                <span className={clsx(sb.newSessionLabel, sb.wide)}>{label}</span>
+              </span>
             </span>
-          </span>
-        </button>
-      ))}
+          </button>
+        ))}
+      </div>
       <div className={sb.regionArea} data-mode-content="">
         <div className={wb.root}>
           <div className={wb.sectionHeader}>

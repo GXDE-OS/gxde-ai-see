@@ -205,4 +205,6 @@ AI See builds and installs the original Java memory program in the same required
 package. x86-64/ARM64 use Native Image; i386, RISC-V and LoongArch bundle a private
 Java runtime. Users do not install a JVM. New chats receive global memories and
 Code sessions additionally receive workspace memories, with proactive memory-tool
-reminders every turn. See [memory setup](docs/memory.md).
+reminders every turn. The sidebar **Memory** entry opens a GXTK7 manager for
+searching, adding, editing and deleting global or workspace memories. Manual
+changes refresh existing conversations on their next turn. See [memory setup](docs/memory.md).

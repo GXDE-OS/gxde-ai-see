@@ -1,10 +1,9 @@
 /*
- * Popup menus in the look of DTK2 menus: colours and metrics follow
- * dstyleplugin in gxde-qt6-integration (GPL-3.0-or-later).
+ * Popup menu colours and metrics follow GXTK7. Blur removes background text
+ * detail while the translucent fill retains the colours underneath.
  */
 body {
-  /* DTK2 drops a blurred menu's fill to 60%; a little lower here */
-  --gxde-menu-fill: rgba(255, 255, 255, 0.45);
+  --gxde-menu-fill: rgb(255, 255, 255);
   --gxde-menu-text: rgb(25, 25, 25);
   --gxde-menu-highlight: #2ca7f8;
   --gxde-menu-separator: rgba(0, 0, 0, 0.1);
@@ -12,18 +11,22 @@ body {
 }
 
 body[data-ds-dark-theme] {
-  --gxde-menu-fill: rgba(49, 49, 49, 0.45);
+  --gxde-menu-fill: rgb(49, 49, 49);
   --gxde-menu-text: rgb(255, 255, 255);
   --gxde-menu-highlight: #61b5f8;
   --gxde-menu-separator: rgba(255, 255, 255, 0.1);
   --gxde-menu-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
 }
 
+/* Keep a solid fallback when the renderer cannot sample the backdrop. */
+@supports (backdrop-filter: blur(1px)) {
+  body { --gxde-menu-fill: rgba(255, 255, 255, 0.52); }
+  body[data-ds-dark-theme] { --gxde-menu-fill: rgba(49, 49, 49, 0.60); }
+}
+
 html [data-menu-material] {
   --dsw-menu-surface-fill: var(--gxde-menu-fill);
-  /* A plain blur like KWin's for DTK2 menus, light enough for the page to show
-     through; QtWebEngine 6.11 blurs about twice as hard as desktop Chromium */
-  --dsw-menu-backdrop-filter: blur(6px);
+  --dsw-menu-backdrop-filter: blur(24px) saturate(140%);
   padding: 4px 0;
   border: 1px solid rgba(0, 0, 0, 0.1);
   border-radius: 8px;

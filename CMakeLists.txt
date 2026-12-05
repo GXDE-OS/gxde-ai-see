@@ -48,6 +48,7 @@ set(GXDE_AI_SEE_SOURCES
     src/chat/aicoreaccounts.cpp
     src/chat/chatclient.cpp
     src/chat/memorycontext.cpp
+    src/chat/memorymanager.cpp
     src/chat/chattitler.cpp
     src/chat/webchatwindow.cpp
     src/chat/chatbridge.cpp
@@ -106,6 +107,7 @@ target_sources(gxde-ai-see PRIVATE ${WEBUI_RCC_CPP})
 # The portal panel is Qt Quick, styled by GXTK7 (QtQuick.Controls.Gxde).
 qt_policy(SET QTP0001 NEW)
 set(GXDE_AI_SEE_QML_FILES
+    src/qml/ChatMemoryWindow.qml
     src/qml/ChatSettingsWindow.qml
     src/qml/AccountEditor.qml
     src/qml/ChatMainWindow.qml
@@ -309,8 +311,14 @@ add_custom_command(OUTPUT "${MEMORY_STAMP}"
     COMMENT "Building and testing the required Java memory package"
     VERBATIM)
 add_custom_target(gxde-memory ALL DEPENDS "${MEMORY_STAMP}")
+add_executable(gxde-ai-see-memorymanagertest tests/memorymanager.cpp src/chat/memorymanager.cpp src/chat/memorycontext.cpp)
+target_include_directories(gxde-ai-see-memorymanagertest PRIVATE src)
+target_link_libraries(gxde-ai-see-memorymanagertest PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Quick Qt6::Qml)
+target_compile_definitions(gxde-ai-see-memorymanagertest PRIVATE TESTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
+add_dependencies(gxde-ai-see-memorymanagertest gxde-memory)
 add_dependencies(gxde-ai-see gxde-memory)
 enable_testing()
+add_test(NAME memory-manager COMMAND gxde-ai-see-memorymanagertest)
 add_test(NAME memory-native COMMAND ${Python3_EXECUTABLE}
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/memory/native.py" "${MEMORY_IMAGE}/bin/gxde-ai-mem-mgr")
 add_test(NAME memory-package COMMAND ${Python3_EXECUTABLE}

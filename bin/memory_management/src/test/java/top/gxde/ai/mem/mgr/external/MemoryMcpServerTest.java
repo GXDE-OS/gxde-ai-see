@@ -24,6 +24,65 @@ public class MemoryMcpServerTest {
   /** The isolated data directory. */
   @TempDir Path dataDir;
 
+  /** Checks edits preserve identity, metadata and the live search index in both scopes. */
+  @Test
+  public void editsKeepMetadataAndRefreshSearch() throws Exception {
+    MemoryMcpServer server = new MemoryMcpServer("/editable workspace", dataDir);
+    for (String scope : new String[] {"global", "project"}) {
+      JsonObject add = args("add", scope);
+      add.addProperty("content", "old alpha fact");
+      add.addProperty("created_by", scope.equals("global") ? "char" : "Claude Opus");
+      String id = server.execute(add).get("added_id").getAsString();
+      final JsonObject before =
+          server.execute(args("dump", scope)).getAsJsonArray("records").get(0).getAsJsonObject();
+      JsonObject update = args("update", scope);
+      update.addProperty("id", id);
+      update.addProperty("content", "new beta fact");
+      assertTrue(server.execute(update).get("updated").getAsBoolean());
+      JsonObject after =
+          server.execute(args("dump", scope)).getAsJsonArray("records").get(0).getAsJsonObject();
+      for (String field : new String[] {"id", "creation_time", "created_by"}) {
+        assertEquals(before.get(field), after.get(field));
+      }
+      assertEquals(
+          scope.equals("global") ? "char" : "Claude Opus", after.get("created_by").getAsString());
+      assertEquals("new beta fact", after.get("content").getAsString());
+      JsonObject search = args("search", scope);
+      search.addProperty("keyword", "alpha");
+      assertEquals(0, server.execute(search).getAsJsonArray("records").size());
+      search.addProperty("keyword", "beta");
+      assertEquals(1, server.execute(search).getAsJsonArray("records").size());
+      update.addProperty("id", "99999");
+      assertFalse(server.execute(update).get("updated").getAsBoolean());
+      update.addProperty("id", "0");
+      assertThrows(IOException.class, () -> server.execute(update));
+    }
+    JsonObject update = args("update", "project");
+    update.addProperty("id", "1");
+    update.addProperty("content", "wrong workspace");
+    assertFalse(
+        new MemoryMcpServer("/another workspace", dataDir)
+            .execute(update)
+            .get("updated")
+            .getAsBoolean());
+    assertThrows(IOException.class, () -> new MemoryMcpServer(null, dataDir).execute(update));
+  }
+
+  /** Exposes registered workspace metadata to the native manager without adding a model tool. */
+  @Test
+  public void listsWorkspacesForManager() throws Exception {
+    MemoryMcpServer server = new MemoryMcpServer("/registered workspace", dataDir);
+    server.snapshot();
+    var workspaces =
+        server
+            .dispatch(request("gxde/workspaces", new JsonObject()))
+            .getAsJsonObject("result")
+            .getAsJsonArray("workspaces");
+    assertEquals(1, workspaces.size());
+    assertEquals(
+        "/registered workspace", workspaces.get(0).getAsJsonObject().get("dir").getAsString());
+  }
+
   /** Exercises add, fuzzy search, dump and remove through both allowed namespaces. */
   @Test
   public void storesAndRemovesBothNamespaces() throws Exception {
@@ -66,6 +125,12 @@ public class MemoryMcpServerTest {
     remove.addProperty("id", "-1");
     assertThrows(IOException.class, () -> chat.execute(remove));
     JsonObject invalid = args("add", "global");
+    invalid.addProperty("content", "valid content");
+    invalid.remove("created_by");
+    assertThrows(IOException.class, () -> chat.execute(invalid));
+    invalid.addProperty("created_by", " ");
+    assertThrows(IOException.class, () -> chat.execute(invalid));
+    invalid.addProperty("created_by", "test-model");
     invalid.addProperty("content", 123);
     assertThrows(IOException.class, () -> chat.execute(invalid));
   }
@@ -128,6 +193,9 @@ public class MemoryMcpServerTest {
     JsonObject args = new JsonObject();
     args.addProperty("action", action);
     args.addProperty("scope", scope);
+    if (action.equals("add")) {
+      args.addProperty("created_by", "test-model");
+    }
     return args;
   }
 

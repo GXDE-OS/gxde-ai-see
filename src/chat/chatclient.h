@@ -111,6 +111,8 @@ private:
         bool code = false;
         QString workspace;
         QString memoryProgram;
+        quint64 memoryRevision = 0;
+        QString memoryAuthorModel;
         ChatProvider provider;
         QString appliedEffort;
         QString desiredEffort;
@@ -144,6 +146,7 @@ private:
     int m_turnToken = 0;
     bool m_turnCode = false;
     QString m_turnMemoryProgram;
+    quint64 m_turnMemoryRevision = 0;
     QString m_turnMemoryContext;
     QString m_turnWorkspace;
     QPointer<QProcess> m_memoryProcess;

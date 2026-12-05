@@ -11,6 +11,8 @@ class QProcess;
 
 /** Optional native memory backend; never falls back to a JVM or script. */
 namespace MemoryContext {
+quint64 revision();
+void markChanged();
 QString program();
 QJsonObject server(const QString &binary, const QString &workspace);
 /** An empty result disables memory for this turn. The process belongs to owner. */

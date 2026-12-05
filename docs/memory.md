@@ -85,14 +85,31 @@ package dependency is added. All files are normalized for ordinary-user access.
 The OpenJDK/GraalVM legal notices and exact runtime release information accompany
 the image; see [third-party notices](../bin/memory_management/THIRD_PARTY.md).
 
+## Memory manager
+
+The sidebar **Memory** entry opens a native GXTK7 window. Select global memory
+or a registered workspace, then search, add, edit or delete records. Deletion
+requires confirmation; editing preserves the record ID, author and creation time
+and updates its full-text search index. Failed saves retain the editor content.
+
+The manager calls the original Java ELF over MCP. Its internal `gxde/workspaces`
+RPC lists registered workspace directories for the UI; it is not a model-facing
+tool and does not expand the model's workspace permissions. User-created records
+store the current OS username in `created_by`. Model-created records must provide
+the model name; each turn reminds the model of this requirement. The field accepts
+arbitrary names rather than a fixed list of roles. Existing author values are
+displayed as stored and are preserved when content is edited. All successful manual changes invalidate the in-process memory
+snapshot for existing conversations without restarting Core.
+
 ## Turn context
 
 - A new or rebuilt chat session receives all global memory records.
 - Coding sessions additionally receive all memory from the caller-selected
   current workspace. Code without a workspace receives only global memory.
 - Every prompt, including manual retries, receives a fresh reminder to proactively
-  add, remove and fuzzy-search memory using `gxde_memory`'s `memory` MCP tool.
-  Later turns omit the initial full snapshot; `dump` refreshes records.
+  add, update, remove and fuzzy-search memory using `gxde_memory`'s `memory` MCP tool.
+  Later turns omit the initial full snapshot unless the manager has changed
+  records; the next turn then receives a fresh snapshot. `dump` also refreshes records.
 - Core's turn-scoped `context_injector` appends the text outside visible user
   messages and stored transcripts. Responses quoting it remain normal history.
 - Project tool scope is bound by the caller, so the model cannot supply another

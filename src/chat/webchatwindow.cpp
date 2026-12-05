@@ -6,6 +6,7 @@
 #include "config.h"
 #include "aicoreaccounts.h"
 #include "chatbridge.h"
+#include "memorymanager.h"
 
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -56,6 +57,7 @@ WebChatWindow::WebChatWindow(QObject *parent)
     auto *engine = new QQmlApplicationEngine(this);
     engine->setInitialProperties({
         { QStringLiteral("bridge"), QVariant::fromValue(m_bridge) },
+        { QStringLiteral("memoryManager"), QVariant::fromValue(static_cast<QObject *>(new MemoryManager(this))) },
         { QStringLiteral("pageUrl"), webUiUrl() },
         { QStringLiteral("bootstrapScript"), QVariant::fromValue(ChatBridge::bootstrapScript()) },
     });

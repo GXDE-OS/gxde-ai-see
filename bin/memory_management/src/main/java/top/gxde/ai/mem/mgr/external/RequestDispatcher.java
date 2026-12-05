@@ -19,6 +19,7 @@ package top.gxde.ai.mem.mgr.external;
 import java.io.IOException;
 import java.sql.SQLException;
 import java.util.Map;
+import top.gxde.ai.mem.mgr.backend.DataBaseHandler;
 import top.gxde.ai.mem.mgr.backend.GlobalMemoryDatabaseFactory;
 import top.gxde.ai.mem.mgr.backend.MemoryRecord;
 import top.gxde.ai.mem.mgr.backend.ProjectMemoryDatabaseFactory;
@@ -54,6 +55,25 @@ public class RequestDispatcher {
     this.shutdownHook = shutdownHook;
     this.globalMemoryDatabaseFactory = globalMemoryDatabaseFactory;
     this.projectMemoryDatabaseFactory = projectMemoryDatabaseFactory;
+  }
+
+  /**
+   * Updates one memory through the existing database factories.
+   *
+   * @param workspace The bound workspace, or null for global memory.
+   * @param id The record ID.
+   * @param content The replacement content.
+   * @return True if the record exists.
+   * @throws IOException If the database cannot be opened.
+   * @throws SQLException If the update fails.
+   */
+  boolean update(String workspace, long id, String content) throws IOException, SQLException {
+    try (DataBaseHandler handler =
+        workspace == null
+            ? globalMemoryDatabaseFactory.create()
+            : projectMemoryDatabaseFactory.createWorkspaceMemory(workspace)) {
+      return handler.updateMemory(id, content);
+    }
   }
 
   /**

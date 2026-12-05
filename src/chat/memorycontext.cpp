@@ -14,6 +14,7 @@
 #include <memory>
 
 namespace {
+quint64 memoryRevision = 0;
 bool isExecutableElf(const QString &path)
 {
     const QFileInfo info(path);
@@ -22,6 +23,9 @@ bool isExecutableElf(const QString &path)
            file.read(4) == QByteArray("\x7f" "ELF", 4);
 }
 }
+
+quint64 MemoryContext::revision() { return memoryRevision; }
+void MemoryContext::markChanged() { ++memoryRevision; }
 
 QString MemoryContext::program()
 {
@@ -86,6 +90,8 @@ QProcess *MemoryContext::prepare(QObject *owner, const QString &binary, const QS
             "remove obsolete or corrected records by id with action=remove; "
             "use action=search for fuzzy keyword/substring lookup and action=dump to refresh. "
             "Check existing records before adding duplicates. Use scope=global for cross-chat preferences.\n");
+        context += QStringLiteral("When adding a memory, created_by is required and must contain your model name, "
+                                  "not a role label such as assistant or user. Human-created memories use the OS username.\n");
         context += workspace.isEmpty()
             ? QStringLiteral("This conversation has global memory only; project scope is unavailable.\n")
             : QStringLiteral("Coding workspace: %1\nUse scope=project for this workspace's conventions and "

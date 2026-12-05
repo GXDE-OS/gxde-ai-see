@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 GXDE OS Team
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Runs the real ELF, ChatClient, ACP Core and fake provider in an isolated HOME.
+#include "chat/memorycontext.h"
 #include <QCoreApplication>
 #include <QDir>
 #include <QEventLoop>
@@ -49,7 +50,7 @@ int main(int argc, char **argv)
         process.start(binary, args);
         QJsonObject request{{"jsonrpc", "2.0"}, {"id", 1}, {"method", "tools/call"},
             {"params", QJsonObject{{"name", "memory"}, {"arguments", QJsonObject{
-                {"action", "add"}, {"scope", scope}, {"content", content}}}}}};
+                {"action", "add"}, {"scope", scope}, {"content", content}, {"created_by", "test-fixture"}}}}}};
         process.write(QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n');
         process.closeWriteChannel();
         if (!process.waitForFinished(10000)) return false;
@@ -121,16 +122,20 @@ int main(int argc, char **argv)
         const bool ok = !data.isEmpty() && data["snapshot"].toBool() == snapshot &&
             data["global"].toBool() == global && data["left"].toBool() == leftMemory &&
             data["right"].toBool() == rightMemory && data["scopes"].toArray() == scopes &&
-            data["reminder"].toBool() == reminder;
+            data["reminder"].toBool() == reminder && data["creator_hint"].toBool() == reminder;
         out << (ok ? "PASS " : "FAIL ") << name << ": " << answer << '\n';
         out.flush();
         if (!ok) ++failures;
     };
     const QString first = turn("chat", {user("memory inspect first")}, {}, false);
     check("chat global snapshot", first, true, true, false, false, {"global"});
-    check("follow-up reminder only", turn("chat", {user("memory inspect first"),
-        {"assistant", first}, user("memory inspect followup")}, {}, false),
-        false, false, false, false, {"global"});
+    const QString followup = turn("chat", {user("memory inspect first"),
+        {"assistant", first}, user("memory inspect followup")}, {}, false);
+    check("follow-up reminder only", followup, false, false, false, false, {"global"});
+    MemoryContext::markChanged();
+    check("manual changes refresh existing conversation", turn("chat", {user("memory inspect first"),
+        {"assistant", first}, user("memory inspect followup"), {"assistant", followup},
+        user("memory inspect edited")}, {}, false), true, true, false, false, {"global"});
     check("code left", turn("left", {user("memory inspect left")}, left, true),
         true, true, true, false, {"global", "project"});
     check("code right", turn("right", {user("memory inspect right")}, right, true),

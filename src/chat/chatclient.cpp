@@ -162,9 +162,10 @@ void ChatClient::retry(const QString &conversationId, int messageCount)
     ++m_turnToken;
     m_turnWorkspace = it->workspace;
     m_turnMemoryProgram = it->memoryProgram;
+    m_turnMemoryRevision = MemoryContext::revision();
     const QString sessionId = it->id;
     const int token = m_turnToken;
-    m_memoryProcess = MemoryContext::prepare(this, m_turnMemoryProgram, m_turnWorkspace, false,
+    m_memoryProcess = MemoryContext::prepare(this, m_turnMemoryProgram, m_turnWorkspace, it->memoryRevision != m_turnMemoryRevision,
         [=, this](const QString &context) {
             if (token != m_turnToken) return;
             m_memoryProcess.clear();
@@ -182,9 +183,11 @@ void ChatClient::startTurn(const QString &conversationId, const QVector<ChatMess
     const int token = ++m_turnToken;
     m_turnWorkspace = m_turnCode ? workspace : QString();
     m_turnMemoryProgram = MemoryContext::program();
+    m_turnMemoryRevision = MemoryContext::revision();
     const auto current = m_sessions.constFind(conversationId);
     const bool snapshot = current == m_sessions.constEnd() || current->synced != history.size() - 1 ||
-        current->workspace != m_turnWorkspace || current->memoryProgram != m_turnMemoryProgram;
+        current->workspace != m_turnWorkspace || current->memoryProgram != m_turnMemoryProgram ||
+        current->memoryRevision != m_turnMemoryRevision;
     m_memoryProcess = MemoryContext::prepare(this, m_turnMemoryProgram, m_turnWorkspace, snapshot,
         [=, this](const QString &context) {
             if (token != m_turnToken) return;
@@ -260,6 +263,7 @@ void ChatClient::startPreparedTurn(const QString &conversationId, const QVector<
                     Session session{ sessionId, 0, m_turnCode };
                     session.workspace = m_turnWorkspace;
                     session.memoryProgram = m_turnMemoryProgram;
+                    session.memoryAuthorModel = result.toObject().value("models").toObject().value("currentModelId").toString();
                     m_sessions.insert(conversationId, session);
                     const QString current = result.toObject()
                                                 .value(QStringLiteral("modes"))
@@ -326,7 +330,7 @@ void ChatClient::useProvider(const QString &conversationId, const QString &sessi
     }
 
     AiCore::instance()->call(method, params,
-                             [=, this](const QJsonValue &, const QString &error) {
+                             [=, this](const QJsonValue &result, const QString &error) {
                                  if (token != m_turnToken) {
                                      return;
                                  }
@@ -339,6 +343,8 @@ void ChatClient::useProvider(const QString &conversationId, const QString &sessi
                                  auto session = m_sessions.find(conversationId);
                                  if (session != m_sessions.end() && session->id == sessionId) {
                                      session->provider = provider;
+                                     session->memoryAuthorModel = result.toObject().value("model").toString(
+                                         result.toObject().value("modelId").toString(provider.model));
                                  }
                                  applyEffort();
                              });
@@ -411,8 +417,14 @@ void ChatClient::prompt(const QString &conversationId, const QString &sessionId,
         { QStringLiteral("messageIndex"), syncedAfter - 2 }
     });
     if (!m_turnMemoryContext.isEmpty()) {
+        QString context = m_turnMemoryContext;
+        const auto session = m_sessions.constFind(conversationId);
+        if (session != m_sessions.constEnd() && !session->memoryAuthorModel.isEmpty()) {
+            context += "\nCurrent selected model for created_by (JSON array): " +
+                QString::fromUtf8(QJsonDocument(QJsonArray{session->memoryAuthorModel}).toJson(QJsonDocument::Compact));
+        }
         meta.insert(QStringLiteral("gxde-ai-core/context_injector"),
-                    QJsonObject{ { QStringLiteral("text"), m_turnMemoryContext } });
+                    QJsonObject{ { QStringLiteral("text"), context } });
     }
     if (!meta.isEmpty()) params.insert(QStringLiteral("_meta"), meta);
     AiCore::instance()->call(
@@ -445,6 +457,7 @@ void ChatClient::prompt(const QString &conversationId, const QString &sessionId,
                     m_sessions.erase(it);
                 } else {
                     it->synced = syncedAfter;
+                    it->memoryRevision = m_turnMemoryRevision;
                 }
             }
 

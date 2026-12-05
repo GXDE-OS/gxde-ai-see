@@ -36,6 +36,7 @@ public:
     Q_INVOKABLE void openWorkspaceDialog(int callId, bool deleting, const QString &path, const QString &name, int count)
     { Q_EMIT workspaceDialogRequested(callId, deleting, path, name, count); }
     Q_INVOKABLE void openSettings() { Q_EMIT settingsRequested(); }
+    Q_INVOKABLE void openMemory() { Q_EMIT memoryRequested(); }
 
     bool busy() const { return !m_running.isEmpty(); }
     QString mode() const;
@@ -93,6 +94,7 @@ public:
 signals:
     void historyDialogRequested(int callId, bool code, int count);
     void settingsRequested();
+    void memoryRequested();
     void workspaceDialogRequested(int callId, bool deleting, const QString &path, const QString &name, int count);
     void busyChanged();
     void modeChanged();

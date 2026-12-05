@@ -241,6 +241,7 @@ interface RawBridge extends RawSignals {
   rewindHistory: QtMethod<[number, string, string, number, boolean]>
   openWorkspaceDialog: QtMethod<[number, boolean, string, string, number]>
   openSettings?: QtMethod<[]>
+  openMemory?: QtMethod<[]>
   readonly busy: boolean
   mode: string
   replied: QtSignal<[callId: number, result: unknown, error: string]>
@@ -370,6 +371,10 @@ export class Bridge {
 
   workspaceDialog(deleting: boolean, path: string, name: string, count: number): Promise<string> {
     return this.request(id => this.raw.openWorkspaceDialog(id, deleting, path, name, count)) as Promise<string>
+  }
+
+  openNativeMemory(): void {
+    this.raw.openMemory?.()
   }
 
   openNativeSettings(): boolean {

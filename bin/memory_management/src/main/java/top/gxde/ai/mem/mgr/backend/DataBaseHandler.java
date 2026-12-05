@@ -176,6 +176,27 @@ public class DataBaseHandler implements AutoCloseable {
   }
 
   /**
+   * Updates content while preserving the record ID, creator and creation time.
+   *
+   * @param id The record ID.
+   * @param content The replacement content.
+   * @return True if a record was updated.
+   * @throws SQLException If the record cannot be updated.
+   */
+  public boolean updateMemory(long id, String content) throws SQLException {
+    WRITE_LOCK.lock();
+    try (PreparedStatement statement =
+        connection.prepareStatement(
+            "UPDATE " + quotedTableName() + " SET content = ? WHERE id = ?")) {
+      statement.setString(1, content);
+      statement.setLong(2, id);
+      return statement.executeUpdate() > 0;
+    } finally {
+      WRITE_LOCK.unlock();
+    }
+  }
+
+  /**
    * Dumps all records of the memory table.
    *
    * @return All records of the table, ordered by ID.
