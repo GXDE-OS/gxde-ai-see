@@ -4,11 +4,11 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node scripts/run-vite.mjs",
     "prebuild": "node scripts/prepare-ia32-wasi.mjs",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && node scripts/run-vite.mjs build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "node scripts/run-vite.mjs preview"
   },
   "dependencies": {
     "@shikijs/langs": "^4.6.0",
@@ -47,7 +47,8 @@
     "micromark-util-types": "^2.0.3",
     "oxlint": "^1.90.0",
     "typescript": "6.0.3",
-    "vite": "^8.3.6"
+    "vite": "^8.3.6",
+    "vite-compat": "npm:vite@7.3.8"
   },
   "overrides": {
     "rolldown": "1.2.16"

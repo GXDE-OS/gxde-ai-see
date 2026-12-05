@@ -141,6 +141,12 @@
 `src/web_ui/scripts/prepare-ia32-wasi.mjs`，只修改安装后的构建工具；
 升级 Rolldown 时需同时核对版本和加载器代码，64 位构建保持原设置。
 
+LoongArch/RISC-V 的 Node 20 无法运行 Rolldown WASI 的 SIMD 指令，构建脚本会
+自动选用 Vite 7.3.8，并使用 Rollup 和 esbuild 的原生绑定；其他架构继续使用 Vite 8。
+两套配置共用资源路径和 Markdown 扩展配置，不改变聊天页面实现。
+开发时可用 `GXDE_WEB_UI_COMPAT=1 npm run build` 在其他架构验证兼容路径。
+RISC-V 整包构建仍需目标仓库提供 Qt WebEngine；此兼容路径解决的是前端构建工具。
+
 ```bash
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build

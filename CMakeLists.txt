@@ -78,6 +78,8 @@ file(GLOB_RECURSE WEBUI_INPUTS CONFIGURE_DEPENDS
 list(APPEND WEBUI_INPUTS
     ${WEBUI_SOURCE_DIR}/index.html
     ${WEBUI_SOURCE_DIR}/vite.config.ts
+    ${WEBUI_SOURCE_DIR}/vite.compat.config.ts
+    ${WEBUI_SOURCE_DIR}/vite.shared.ts
     ${WEBUI_SOURCE_DIR}/tsconfig.json
     ${WEBUI_SOURCE_DIR}/tsconfig.app.json
     ${WEBUI_SOURCE_DIR}/tsconfig.node.json)
