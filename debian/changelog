@@ -1,3 +1,11 @@
+gxde-ai-see (1.0.7~beta1) unstable; urgency=medium
+
+  * 新增记忆管理
+  * 新增i386与loong64支持
+  * 新增skill管理
+
+ -- CharOfString <root@charofstring.cc>  Sat, 05 Dec 2026 02:03:59 -0600
+
 gxde-ai-see (1.0.6~beta1) unstable; urgency=medium
 
   * 支持多任务并行处理
