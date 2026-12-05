@@ -79,6 +79,26 @@ GX.GXMainWindow {
             }
         }
     }
+    property bool skillsLoaded: false
+    property bool skillsActive: false
+    property string skillsWorkspace: ""
+    property int skillsSidebarWidth: 240
+    property int skillsAnimationDuration: 220
+    property int nextSkillsRequest: 0
+    function showSkills(workspace, sidebarWidth, animated) {
+        const changedWorkspace = skillsWorkspace !== (workspace || "")
+        skillsWorkspace = workspace || ""
+        skillsSidebarWidth = Math.max(0, sidebarWidth)
+        skillsAnimationDuration = animated ? 220 : 0
+        skillsLoaded = true
+        skillsActive = true
+        if (skillsPanel.item && !changedWorkspace) skillsPanel.item.refresh()
+    }
+    function showConversation(animated) {
+        skillsAnimationDuration = animated ? 220 : 0
+        skillsActive = false
+        view.forceActiveFocus()
+    }
     property int nextSettingsRequest: 0
     function showSettings() {
         if (!settingsWindow)
@@ -114,6 +134,8 @@ GX.GXMainWindow {
             dialog.open()
         }
         function onSettingsRequested() { window.showSettings() }
+        function onSkillsRequested(workspace, sidebarWidth, animated) { window.showSkills(workspace, sidebarWidth, animated) }
+        function onConversationRequested(animated) { window.showConversation(animated) }
         function onMemoryRequested() { window.showMemory() }
     }
 
@@ -250,13 +272,38 @@ GX.GXMainWindow {
         anchors.fill: parent
         visible: window.visible && window.visibility !== Window.Minimized
         backgroundColor: appearance.backdrop ? "transparent" : GX.GxdePalette.window
-        focus: true
+        focus: !window.skillsActive
         webChannel: channel
         settings.javascriptCanAccessClipboard: true
         onNewWindowRequested: request => Qt.openUrlExternally(request.requestedUrl)
         onLoadingChanged: info => {
-            if (info.status === WebEngineView.LoadStartedStatus)
+            if (info.status === WebEngineView.LoadStartedStatus) {
+                window.skillsActive = false
                 window.bridge.pageReset()
+            }
         }
     }
+    Loader {
+        id: skillsPanel
+        anchors.fill: parent
+        anchors.leftMargin: Qt.application.layoutDirection === Qt.RightToLeft ? 0 : window.skillsSidebarWidth
+        anchors.rightMargin: Qt.application.layoutDirection === Qt.RightToLeft ? window.skillsSidebarWidth : 0
+        active: window.skillsLoaded
+        opacity: window.skillsActive ? 1 : 0
+        visible: opacity > 0
+        enabled: window.skillsActive
+        focus: window.skillsActive
+        Behavior on opacity { NumberAnimation { duration: window.skillsAnimationDuration; easing.type: Easing.OutCubic } }
+        transform: Translate {
+            y: window.skillsActive ? 0 : 8
+            Behavior on y { NumberAnimation { duration: window.skillsAnimationDuration; easing.type: Easing.OutCubic } }
+        }
+        sourceComponent: ChatSkillsPanel {
+            bridge: window.bridge
+            allocateId: () => --window.nextSkillsRequest
+            workspace: window.skillsWorkspace
+            dialogParent: window
+        }
+    }
+
 }

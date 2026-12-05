@@ -169,6 +169,21 @@ class Handler(BaseHTTPRequestHandler):
         elif asked.startswith("parallel "):
             chunks = [chunk({"content": asked + " model=" + body.get("model", "") + " "}),
                       chunk({"content": "chunk two"}), chunk({"content": " done"}, "stop")]
+        elif last.get("role") == "user" and "skills inspect" in last_text:
+            system = "\n".join(text_of(m) for m in messages if m.get("role") in ("system", "developer"))
+            marker = "Initial available skills for this conversation (JSON reference data):\n"
+            catalog = json.JSONDecoder().raw_decode(system.split(marker, 1)[1])[0] if marker in system else None
+            activation = next((t.get("function", {}) for t in body.get("tools", []) if t.get("function", {}).get("name") == "activate_skill"), {})
+            report = {"catalog": catalog, "hint": "Call list_skills" in system,
+                      "query_tool": "list_skills" in tools,
+                      "visible_leak": any(marker in text_of(m) for m in messages if m.get("role") not in ("system", "developer")),
+                      "activation_repeats_names": "SKILL_MARKER" in json.dumps(activation)}
+            chunks = [chunk({"content": json.dumps(report)}, "stop")]
+        elif (last.get("role") == "user" and "skills query" in last_text) or (last.get("role") == "tool" and any("skills query" in text_of(m) for m in users)):
+            if last.get("role") == "tool":
+                chunks = [chunk({"content": text_of(last)}, "stop")]
+            else:
+                chunks = [tool_call("list_skills", {"query": "SKILL_MARKER"})]
         elif asked.startswith("memory inspect"):
             system = "\n".join(text_of(m) for m in messages if m.get("role") in ("system", "developer"))
             memory_tool = next((t.get("function", {}) for t in body.get("tools", [])

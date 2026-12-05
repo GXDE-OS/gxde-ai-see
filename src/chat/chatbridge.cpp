@@ -329,6 +329,31 @@ void ChatBridge::currentAccount(int callId)
     AiCore::instance()->currentAccount(replyTo(callId));
 }
 
+void ChatBridge::skills(int callId, const QString &action, const QJsonObject &arguments)
+{
+    if (!QStringList{"list", "install", "remove", "setEnabled"}.contains(action)) {
+        replyTo(callId)({}, QStringLiteral("Invalid skill action"));
+        return;
+    }
+    AiCore::instance()->call(QStringLiteral("gxde-ai-core/skills/") + action, arguments, replyTo(callId));
+}
+
+void ChatBridge::pickSkillSource(int callId, bool directory)
+{
+    QWindow *owner = QGuiApplication::focusWindow();
+    auto *dialog = new QFileDialog(nullptr, tr("注册 Skill"), QDir::homePath());
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setFileMode(directory ? QFileDialog::Directory : QFileDialog::ExistingFile);
+    if (directory) dialog->setOption(QFileDialog::ShowDirsOnly);
+    else dialog->setNameFilter(QStringLiteral("Skill (*.skill SKILL.md)"));
+    dialog->winId();
+    dialog->windowHandle()->setTransientParent(owner);
+    connect(dialog, &QDialog::finished, this, [this, dialog, callId](int result) {
+        replyTo(callId)(result == QDialog::Accepted ? dialog->selectedFiles().value(0) : QString(), {});
+    });
+    dialog->open();
+}
+
 void ChatBridge::listSearchKeys(int callId)
 {
     AiCore::instance()->call(QStringLiteral("gxde-ai-core/search/keys/list"), {}, replyTo(callId));

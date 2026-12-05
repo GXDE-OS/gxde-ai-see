@@ -40,6 +40,11 @@ export function App() {
   const bridge = useBridge()
   const chat = useChat(bridge)
   const frameElement = useRef<HTMLDivElement>(null)
+  const [panel, setPanel] = useState<'chat' | 'skills'>('chat')
+  const showChatPanel = useCallback(() => {
+    setPanel('chat')
+    bridge?.closeNativeSkills()
+  }, [bridge])
   const code = chat.workspace !== null
   const previousMode = useRef(code)
   useLayoutEffect(() => {
@@ -127,11 +132,12 @@ export function App() {
 
   const { open: openChat, send: sendChat } = chat
   const open = useCallback((id: string | null) => {
+    showChatPanel()
     openChat(id)
     return composerDraftKey(id, null)
-  }, [openChat])
+  }, [openChat, showChatPanel])
 
-  const openWorkspace = (path: string) => chat.openWorkspace(path)
+  const openWorkspace = (path: string) => { showChatPanel(); chat.openWorkspace(path) }
   const switchToChat = () => open(chat.conversations.some(item => item.id === lastChat.current) ? lastChat.current : null)
   const switchToCode = () => {
     const previous = lastCode.current
@@ -190,6 +196,7 @@ export function App() {
   useEffect(() => {
     if (bridge === null) return
     const off = bridge.on('askRequested', (text, files) => {
+      showChatPanel()
       openChat(null)
       const title = text === '' ? fileName(files[0] ?? '') : text.replace(/\s+/g, ' ').trim().slice(0, 24)
       replaceDraft(composerDraftKey(null, null), { text,
@@ -201,9 +208,10 @@ export function App() {
     // Asks queued before the page listened arrive now.
     bridge.ready()
     return off
-  }, [bridge, openChat, replaceDraft])
+  }, [bridge, openChat, replaceDraft, showChatPanel])
 
   useEffect(() => bridge?.on('settingFailed', setNotice), [bridge])
+  useEffect(() => bridge?.on('turnRevealRequested', showChatPanel), [bridge, showChatPanel])
 
   const { refresh: refreshAccounts } = accounts
   useEffect(() => bridge?.on('coreRestarted', () => {
@@ -242,7 +250,7 @@ export function App() {
           }}
           onPickWorkspace={() => void pickWorkspace()}
           sessions={chat.conversations}
-          currentId={chat.current?.id ?? null}
+          currentId={panel === 'skills' ? null : chat.current?.id ?? null}
           onNew={() => chat.workspace === null ? open(null) : openWorkspace(chat.workspace)}
           onChat={switchToChat}
           onCode={switchToCode}
@@ -251,11 +259,15 @@ export function App() {
           onDelete={chat.remove}
           runningIds={chat.runningIds}
           waitingIds={chat.approvals.map(item => item.conversationId)}
+          skillsActive={panel === 'skills'}
+          onConversationAction={showChatPanel}
+          onSkills={bridge === null ? undefined : () => { setPanel('skills'); bridge.openNativeSkills(chat.workspace ?? '', SIDEBAR_WIDTH) }}
           onMemory={bridge === null ? undefined : () => bridge.openNativeMemory()}
           onSettings={bridge === null ? undefined : openSettings}
         />
       </div>
-      <div className={clsx(frame.centerCol, local.centerCol)}>
+      <div className={clsx(frame.centerCol, local.centerCol)} data-panel={panel}>
+        <div className={local.conversation} inert={panel === 'skills'} aria-hidden={panel === 'skills'}>
         <ConversationPanel
           accountBilling={automaticBilling && accountBilling?.accountId === accountId ? accountBilling : undefined}
           workspaceName={chat.workspace === null ? null : chat.workspaces.find(folder => folder.path === chat.workspace)?.name ?? tr('无工作区')}
@@ -293,6 +305,7 @@ export function App() {
           onEdit={chat.edit}
           onFork={chat.fork}
         />
+        </div>
       </div>
       <div className={frame.rightbarCol} />
       {settingsOpen && bridge !== null && (

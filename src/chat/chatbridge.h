@@ -36,6 +36,9 @@ public:
     Q_INVOKABLE void openWorkspaceDialog(int callId, bool deleting, const QString &path, const QString &name, int count)
     { Q_EMIT workspaceDialogRequested(callId, deleting, path, name, count); }
     Q_INVOKABLE void openSettings() { Q_EMIT settingsRequested(); }
+    Q_INVOKABLE void openSkills(const QString &workspace, int sidebarWidth, bool animated)
+    { Q_EMIT skillsRequested(workspace, sidebarWidth, animated); }
+    Q_INVOKABLE void closeSkills(bool animated) { Q_EMIT conversationRequested(animated); }
     Q_INVOKABLE void openMemory() { Q_EMIT memoryRequested(); }
 
     bool busy() const { return !m_running.isEmpty(); }
@@ -64,6 +67,8 @@ public:
     Q_INVOKABLE void currentAccount(int callId);
     Q_INVOKABLE void accountBilling(int callId, const QString &accountId);
     Q_INVOKABLE void listSearchKeys(int callId);
+    Q_INVOKABLE void skills(int callId, const QString &action, const QJsonObject &arguments);
+    Q_INVOKABLE void pickSkillSource(int callId, bool directory);
     Q_INVOKABLE void updateSearchKey(int callId, const QString &provider, const QString &key);
     Q_INVOKABLE void saveAccount(int callId, const QJsonObject &account, const QString &apiKey);
     Q_INVOKABLE void deleteAccount(int callId, const QString &id);
@@ -94,6 +99,8 @@ public:
 signals:
     void historyDialogRequested(int callId, bool code, int count);
     void settingsRequested();
+    void skillsRequested(const QString &workspace, int sidebarWidth, bool animated);
+    void conversationRequested(bool animated);
     void memoryRequested();
     void workspaceDialogRequested(int callId, bool deleting, const QString &path, const QString &name, int count);
     void busyChanged();

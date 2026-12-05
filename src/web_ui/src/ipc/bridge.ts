@@ -241,6 +241,8 @@ interface RawBridge extends RawSignals {
   rewindHistory: QtMethod<[number, string, string, number, boolean]>
   openWorkspaceDialog: QtMethod<[number, boolean, string, string, number]>
   openSettings?: QtMethod<[]>
+  openSkills?: QtMethod<[string, number, boolean]>
+  closeSkills?: QtMethod<[boolean]>
   openMemory?: QtMethod<[]>
   readonly busy: boolean
   mode: string
@@ -375,6 +377,14 @@ export class Bridge {
 
   openNativeMemory(): void {
     this.raw.openMemory?.()
+  }
+
+  openNativeSkills(workspace: string, sidebarWidth: number): void {
+    this.raw.openSkills?.(workspace, sidebarWidth, !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  }
+
+  closeNativeSkills(): void {
+    this.raw.closeSkills?.(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   }
 
   openNativeSettings(): boolean {

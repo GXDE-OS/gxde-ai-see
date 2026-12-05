@@ -9,6 +9,7 @@ import chevronIcon from '../assets/icons/chevron_down.svg'
 import chatIcon from '../assets/icons/chat.svg'
 import codeIcon from '../assets/icons/code_harness.svg'
 import memoryIcon from '../assets/icons/memory.svg'
+import skillsIcon from '../assets/icons/file_text_spark.svg'
 import newDialogueIcon from '../assets/icons/new_dialogue.svg'
 import settingsIcon from '../assets/icons/settings.svg'
 import type { Workspace } from '../chat/useChat'
@@ -251,6 +252,9 @@ export interface SidebarProps {
   /** Conversations waiting on a tool confirmation. */
   waitingIds: string[]
   onMemory?: () => void
+  onSkills?: () => void
+  skillsActive?: boolean
+  onConversationAction?: () => void
   onSettings: (() => void) | undefined
 }
 
@@ -387,13 +391,21 @@ function WorkspaceGroup({ path, name, active, onNew, onWorkspaceAction, ...list 
   )
 }
 
-export function Sidebar({ workspace, workspaces, onWorkspace, onChat, onCode, onPickWorkspace, onWorkspaceAction, sessions, onNew, onSettings, onMemory, ...list }: SidebarProps) {
+export function Sidebar({ workspace, workspaces, onWorkspace, onChat, onCode, onPickWorkspace, onWorkspaceAction, sessions, onNew, onSettings, onMemory, onSkills, skillsActive = false, onConversationAction, ...list }: SidebarProps) {
   const code = workspace !== null
   return (
-    <div className={clsx(sb.root, local.root)}>
+    <div className={clsx(sb.root, local.root)}
+      onContextMenuCapture={() => { if (skillsActive) onConversationAction?.() }}
+      onClickCapture={event => {
+        if (skillsActive && (event.target as HTMLElement).closest('[data-session-id]')) onConversationAction?.()
+      }}
+      onKeyDownCapture={event => {
+        if (skillsActive && event.key === 'F2') onConversationAction?.()
+      }}
+    >
       <div className={local.actions}>
-        {([[t.newSession, newDialogueIcon, onNew], [code ? tr("聊天") : 'Code', code ? chatIcon : codeIcon, code ? onChat : onCode], [tr("记忆"), memoryIcon, onMemory]] as const).map(([label, icon, action]) => (
-          <button key={label} type="button" className={clsx(sb.newSession, local.newSession)} disabled={!action} onClick={action}>
+        {([[t.newSession, newDialogueIcon, onNew], [code ? tr("聊天") : 'Code', code ? chatIcon : codeIcon, code ? onChat : onCode], [tr("记忆"), memoryIcon, onMemory], [tr("技能管理"), skillsIcon, onSkills]] as const).map(([label, icon, action]) => (
+          <button key={label} type="button" className={clsx(sb.newSession, local.newSession, label === tr("技能管理") && skillsActive && local.actionSelected)} aria-pressed={label === tr("技能管理") ? skillsActive : undefined} disabled={!action} onClick={action}>
             <span className={sb.newSessionLabelMask}>
               <span className={clsx(sb.newSessionContent, local.newSessionContent)}>
                 <MaskIcon src={icon} size={18} />

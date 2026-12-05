@@ -109,6 +109,8 @@ qt_policy(SET QTP0001 NEW)
 set(GXDE_AI_SEE_QML_FILES
     src/qml/ChatMemoryWindow.qml
     src/qml/ChatSettingsWindow.qml
+    src/qml/SkillSettings.qml
+    src/qml/ChatSkillsPanel.qml
     src/qml/AccountEditor.qml
     src/qml/ChatMainWindow.qml
     src/qml/PortalPanel.qml
@@ -344,3 +346,8 @@ target_link_libraries(gxde-ai-see-memorytest PRIVATE Qt6::Core)
 target_compile_definitions(gxde-ai-see-memorytest PRIVATE TESTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
 
 add_dependencies(gxde-ai-see-memorytest gxde-memory)
+
+add_executable(gxde-ai-see-skilltest tests/skills.cpp src/chat/aicore.cpp)
+target_include_directories(gxde-ai-see-skilltest PRIVATE src)
+target_link_libraries(gxde-ai-see-skilltest PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Quick Qt6::Qml)
+target_compile_definitions(gxde-ai-see-skilltest PRIVATE TESTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")

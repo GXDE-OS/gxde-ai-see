@@ -208,3 +208,33 @@ Code sessions additionally receive workspace memories, with proactive memory-too
 reminders every turn. The sidebar **Memory** entry opens a GXTK7 manager for
 searching, adding, editing and deleting global or workspace memories. Manual
 changes refresh existing conversations on their next turn. See [memory setup](docs/memory.md).
+
+## Skills
+
+The main sidebar **技能管理 / Skill Manager** entry opens an embedded right-hand panel
+that registers skills from local folders (including a selected
+`SKILL.md`), `.skill` packages or Git repository URLs with optional subdirectories. Registration copies the
+skill and its resources into Core's standard global directory, or the current
+Code workspace when selected. Skills can be enabled, disabled or removed, with
+confirmation before removal; the original source is preserved. Duplicate names
+are rejected. `.agents/skills` entries can be toggled but remain managed at their
+source. Scope toggles do not bypass Core's workspace trust or administrative
+policies. Changes reach existing conversations on the next turn without resetting
+history or interrupting running work.
+
+Each new conversation receives an initial enabled-skill catalog as turn-scoped
+context. Later turns retain a short system prompt reminder to query `list_skills`
+and use `activate_skill` to load the relevant workflow. Catalogs do not become
+visible messages or stored chat history.
+
+The native integration check `build/gxde-ai-see-skilltest` exercises the embedded
+panel against a real Core with an isolated HOME. Set `GXDE_AI_SEE_AICORE` to the
+Core executable being tested.
+
+The model-side discovery check is `python3 tests/api/skills.py /path/to/gxde-ai-core`.
+It tests initial injection, later tool discovery, live registration, and scope
+isolation with a local fake provider and a temporary HOME.
+
+Switching between the Skills panel and a conversation keeps the conversation
+mounted, preserving its scroll position and draft while ongoing work continues.
+Registration and removal confirmations remain native GXTK7 dialogs.

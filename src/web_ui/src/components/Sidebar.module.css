@@ -198,3 +198,9 @@
 @media (prefers-reduced-motion: reduce) {
   .folderChevron, .folderSessions { transition: none; }
 }
+
+.newSession.actionSelected,
+.newSession.actionSelected:hover {
+  background: var(--gxde-row-selected);
+  color: var(--gxde-row-selected-accent);
+}
