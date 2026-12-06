@@ -1,3 +1,11 @@
+gxde-ai-see (1.0.7~beta3) unstable; urgency=medium
+
+  * 随包安装 FlakeWM Wayland 电脑控制 Skill 和原生客户端，并自动注册
+  * 将记忆管理器嵌入右侧面板
+  * 按视口挂载长会话内容，降低渲染内存占用
+
+ -- CharOfString <root@charofstring.cc>  Sun, 06 Dec 2026 09:43:17 -0600
+
 gxde-ai-see (1.0.7~beta2) unstable; urgency=medium
 
   * 修复依赖问题

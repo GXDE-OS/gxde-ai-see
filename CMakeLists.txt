@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 
 project(gxde-ai-see
-    VERSION 1.0.2
+    VERSION 1.0.7
     DESCRIPTION "GXDE AI See - 小埃同学"
     LANGUAGES C CXX
 )
