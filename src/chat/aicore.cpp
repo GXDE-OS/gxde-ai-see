@@ -5,11 +5,14 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QDebug>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QProcess>
 #include <QStandardPaths>
+#include <QSet>
 
 namespace {
 
@@ -65,6 +68,70 @@ QString AiCore::workspace()
 bool AiCore::running() const
 {
     return m_process && m_process->state() != QProcess::NotRunning;
+}
+
+void AiCore::finishInitialization()
+{
+    if (!running()) return;
+    m_initialized = true;
+    const QList<QJsonObject> queued = m_queue;
+    m_queue.clear();
+    for (const QJsonObject &message : queued) write(message);
+}
+
+void AiCore::registerBundledSkills()
+{
+    QString source = QStandardPaths::locate(QStandardPaths::GenericDataLocation,
+        QStringLiteral("gxde-ai-see/skills"), QStandardPaths::LocateDirectory);
+    if (source.isEmpty()) {
+        // Also support a relocated installation prefix outside XDG_DATA_DIRS.
+        const QString relative = QDir(QCoreApplication::applicationDirPath())
+            .filePath(QStringLiteral("../share/gxde-ai-see/skills"));
+        if (QFileInfo(relative).isDir()) source = QDir(relative).absolutePath();
+    }
+    if (source.isEmpty()) {
+        finishInitialization();
+        return;
+    }
+
+    // Ask Core for its real scope directory: packaged and development launchers
+    // may use different homes. Do not guess or copy files into another user's home.
+    const int id = m_nextId++;
+    m_callbacks.insert(id, [this, source](const QJsonValue &result, const QString &error) {
+        if (error.isEmpty()) {
+            const QJsonObject listing = result.toObject();
+            const QString directory = listing.value(QStringLiteral("directory")).toString();
+            QSet<QString> registered;
+            for (const QJsonValue &record : listing.value(QStringLiteral("skills")).toArray()) {
+                registered.insert(record.toObject().value(QStringLiteral("name")).toString());
+            }
+            if (QDir::isAbsolutePath(directory) && QDir().mkpath(directory)) {
+                const auto skills = QDir(source).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot);
+                for (const QFileInfo &skill : skills) {
+                    if (registered.contains(skill.fileName())) continue;
+                    if (!QFileInfo::exists(QDir(skill.absoluteFilePath()).filePath(QStringLiteral("SKILL.md")))) continue;
+                    const QString destination = QDir(directory).filePath(skill.fileName());
+                    const QFileInfo existing(destination);
+                    // A link follows package updates. Respect existing user skills,
+                    // including unrelated or broken symlinks, and disabled settings.
+                    if (existing.exists() || existing.isSymLink()) continue;
+                    if (!QFile::link(skill.absoluteFilePath(), destination)) {
+                        qWarning() << "Cannot register bundled Skill:" << destination;
+                    }
+                }
+            } else {
+                qWarning() << "Cannot access Core Skill directory:" << directory;
+            }
+        } else {
+            qWarning() << "Cannot register bundled Skills:" << error;
+        }
+        finishInitialization();
+    });
+    write(QJsonObject{
+        {QStringLiteral("jsonrpc"), QStringLiteral("2.0")},
+        {QStringLiteral("id"), id},
+        {QStringLiteral("method"), QStringLiteral("gxde-ai-core/skills/list")},
+        {QStringLiteral("params"), QJsonObject{{QStringLiteral("scope"), QStringLiteral("user")}}}});
 }
 
 void AiCore::start()
@@ -125,12 +192,7 @@ void AiCore::start()
             failPending(error);
             return;
         }
-        m_initialized = true;
-        const QList<QJsonObject> queued = m_queue;
-        m_queue.clear();
-        for (const QJsonObject &message : queued) {
-            write(message);
-        }
+        registerBundledSkills();
     });
     const QJsonObject extensions{ { QStringLiteral("askUser"), true } };
     QJsonObject capabilities{

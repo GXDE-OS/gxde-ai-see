@@ -238,3 +238,18 @@ isolation with a local fake provider and a temporary HOME.
 Switching between the Skills panel and a conversation keeps the conversation
 mounted, preserving its scroll position and draft while ongoing work continues.
 Registration and removal confirmations remain native GXTK7 dialogs.
+
+### Bundled Wayland computer control Skill
+
+AI See installs `skills/gxde-wayland-computer-control` under
+`${prefix}/share/gxde-ai-see/skills` and its native C++ client under
+`${prefix}/libexec/gxde-ai-see`. Debian and Arch packages use the same
+CMake installation rules. Users do not need a compiler to run the packaged client.
+On first Core startup, AI See asks Core for its actual global Skill directory and
+registers a symlink before creating conversations. Package upgrades update the
+Skill through that link; existing user copies and disabled settings are preserved.
+The source remains independently buildable with C++20 and Wayland development tools.
+
+The Skill targets FlakeWM's optional `gxde_ai_input_use_manager_v1` protocol,
+not GXDE Wlcom. Availability and local-user authorization are checked at runtime.
+Installation never requests an input seat or sends desktop input.

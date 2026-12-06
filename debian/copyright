@@ -86,3 +86,12 @@ License: GPL-2.0-with-classpath-exception
 Comment: The selected OpenJDK distribution's legal tree, third-party notices and
  exact release file accompany the image. Source references and distribution
  provenance are documented in bin/memory_management/THIRD_PARTY.md.
+
+Files: skills/gxde-wayland-computer-control/scripts/* tests/wayland/*
+Copyright: 2026 GXDE OS Team
+License: Apache-2.0
+
+Files: skills/gxde-wayland-computer-control/references/gxde-ai-input-use-v1.xml
+Copyright: Not specified in the supplied protocol
+License: Expat
+Comment: The supplied FlakeWM protocol declares SPDX-License-Identifier: MIT.

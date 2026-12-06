@@ -22,6 +22,7 @@ depends=(
     'qt6-svg'
     'qt6-webengine'
     'zlib'
+    'wayland'
 )
 makedepends=(
     'cmake'

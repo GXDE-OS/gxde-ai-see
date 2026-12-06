@@ -251,6 +251,40 @@ install(FILES data/gxde-k9/slimy/gxde-ai-see.slimy DESTINATION share/gxde-k9/sli
 
 include(GNUInstallDirs)
 
+# Ship the Skill and a native client together, on every supported architecture.
+# The source example stays independently buildable outside the package.
+pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
+find_program(WAYLAND_SCANNER_EXECUTABLE wayland-scanner REQUIRED)
+set(AI_INPUT_SKILL "${CMAKE_CURRENT_SOURCE_DIR}/skills/gxde-wayland-computer-control")
+set(AI_INPUT_GENERATED "${CMAKE_CURRENT_BINARY_DIR}/ai-input/generated")
+file(MAKE_DIRECTORY "${AI_INPUT_GENERATED}")
+add_custom_command(
+    OUTPUT "${AI_INPUT_GENERATED}/gxde_ai_input_client.h"
+           "${AI_INPUT_GENERATED}/protocol.c"
+    COMMAND "${WAYLAND_SCANNER_EXECUTABLE}" client-header
+        "${AI_INPUT_SKILL}/references/gxde-ai-input-use-v1.xml"
+        "${AI_INPUT_GENERATED}/gxde_ai_input_client.h"
+    COMMAND "${WAYLAND_SCANNER_EXECUTABLE}" private-code
+        "${AI_INPUT_SKILL}/references/gxde-ai-input-use-v1.xml"
+        "${AI_INPUT_GENERATED}/protocol.c"
+    DEPENDS "${AI_INPUT_SKILL}/references/gxde-ai-input-use-v1.xml"
+    VERBATIM)
+add_executable(gxde-ai-see-wayland-input
+    "${AI_INPUT_SKILL}/scripts/input_client.cc"
+    "${AI_INPUT_GENERATED}/gxde_ai_input_client.h"
+    "${AI_INPUT_GENERATED}/protocol.c")
+set_target_properties(gxde-ai-see-wayland-input PROPERTIES
+    OUTPUT_NAME input_client CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON
+    AUTOMOC OFF AUTORCC OFF)
+target_include_directories(gxde-ai-see-wayland-input PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/ai-input")
+target_link_libraries(gxde-ai-see-wayland-input PRIVATE PkgConfig::WAYLAND_CLIENT)
+install(DIRECTORY "${AI_INPUT_SKILL}"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/gxde-ai-see/skills"
+    USE_SOURCE_PERMISSIONS COMPONENT Skills)
+install(TARGETS gxde-ai-see-wayland-input
+    RUNTIME DESTINATION "${CMAKE_INSTALL_LIBEXECDIR}/gxde-ai-see"
+    COMPONENT Skills)
+
 # Exercise real ACP sessions through the native bridge without starting a WebView.
 add_executable(gxde-ai-see-paralleltest
     tests/parallelchat.cpp
@@ -351,3 +385,10 @@ add_executable(gxde-ai-see-skilltest tests/skills.cpp src/chat/aicore.cpp)
 target_include_directories(gxde-ai-see-skilltest PRIVATE src)
 target_link_libraries(gxde-ai-see-skilltest PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Quick Qt6::Qml)
 target_compile_definitions(gxde-ai-see-skilltest PRIVATE TESTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
+
+add_executable(gxde-ai-see-bundledskilltest tests/bundledskills.cpp src/chat/aicore.cpp)
+target_include_directories(gxde-ai-see-bundledskilltest PRIVATE src)
+target_link_libraries(gxde-ai-see-bundledskilltest PRIVATE Qt6::Core)
+
+add_test(NAME wayland-skill-package COMMAND ${Python3_EXECUTABLE}
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/wayland/package.py" "${CMAKE_CURRENT_BINARY_DIR}")

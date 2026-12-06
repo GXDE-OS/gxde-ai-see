@@ -37,6 +37,7 @@ int main(int argc, char **argv)
     qputenv("GEMINI_CLI_HOME", home.path().toUtf8());
     qputenv("GEMINI_FORCE_FILE_STORAGE", "true");
     qunsetenv("GXDE_AI_CORE_HOME");
+    qputenv("XDG_DATA_DIRS", (home.path() + "/no-bundled-skills").toUtf8());
     qputenv("XDG_DATA_HOME", (home.path() + "/data").toUtf8());
     qputenv("XDG_CONFIG_HOME", (home.path() + "/config").toUtf8());
     qputenv("QT_QPA_PLATFORM", "offscreen");

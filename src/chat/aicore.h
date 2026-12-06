@@ -83,6 +83,8 @@ signals:
 private:
     explicit AiCore(QObject *parent = nullptr);
 
+    void registerBundledSkills();
+    void finishInitialization();
     void write(const QJsonObject &message);
     void handleLine(const QByteArray &line);
     void handleRequest(const QJsonObject &message);
