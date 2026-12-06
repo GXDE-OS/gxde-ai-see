@@ -205,7 +205,7 @@ AI See builds and installs the original Java memory program in the same required
 package. x86-64/ARM64 use Native Image; i386, RISC-V and LoongArch bundle a private
 Java runtime. Users do not install a JVM. New chats receive global memories and
 Code sessions additionally receive workspace memories, with proactive memory-tool
-reminders every turn. The sidebar **Memory** entry opens a GXTK7 manager for
+reminders every turn. The sidebar **Memory** entry opens an embedded GXTK7 panel for
 searching, adding, editing and deleting global or workspace memories. Manual
 changes refresh existing conversations on their next turn. See [memory setup](docs/memory.md).
 
@@ -235,7 +235,7 @@ The model-side discovery check is `python3 tests/api/skills.py /path/to/gxde-ai-
 It tests initial injection, later tool discovery, live registration, and scope
 isolation with a local fake provider and a temporary HOME.
 
-Switching between the Skills panel and a conversation keeps the conversation
+Switching between the Skills/Memory panels and a conversation keeps the conversation
 mounted, preserving its scroll position and draft while ongoing work continues.
 Registration and removal confirmations remain native GXTK7 dialogs.
 

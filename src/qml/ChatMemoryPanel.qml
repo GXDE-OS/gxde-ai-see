@@ -5,28 +5,27 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Gxde as GX
 
-GX.GXDialog {
+FocusScope {
     id: root
     required property var manager
     required property var allocateId
-    title: qsTr("记忆管理器")
-    objectName: "memoryManagerWindow"
-    closeButtonVisible: true
-    frameWidth: Math.min(780, Screen.desktopAvailableWidth - 64)
-    frameHeight: Math.min(620, Screen.desktopAvailableHeight - 72)
-    standardButtons: GX.Dialog.Close
+    required property var dialogParent
+    objectName: "memoryManagerPanel"
+    anchors.fill: parent
     property var callbacks: ({})
     property var records: []
     property var workspaces: []
     property string workspace: ""
     property string errorText: ""
-    property bool busy: false
+    property int pendingRequests: 0
+    readonly property bool busy: pendingRequests > 0
+    property int queryRevision: 0
     function request(args, done) {
         const id = allocateId()
-        busy = true
+        pendingRequests++
         errorText = ""
         callbacks[id] = (result, error) => {
-            busy = false
+            pendingRequests--
             if (error) errorText = error
             done(result, error)
         }
@@ -37,11 +36,12 @@ GX.GXDialog {
         return isNaN(date.getTime()) ? value : Qt.formatDateTime(date, Qt.DefaultLocaleShortDate)
     }
     function reload() {
+        const revision = ++queryRevision
         request({action: query.text.trim() ? "search" : "dump", scope: workspace ? "project" : "global", keyword: query.text.trim()},
-            (result, error) => { records = error ? [] : (result.records || []) })
+            (result, error) => { if (revision === queryRevision) records = error ? [] : (result.records || []) })
     }
     function edit(record) {
-        const dialog = editorComponent.createObject(root, {record, transientParent: root})
+        const dialog = editorComponent.createObject(root, {record, transientParent: root.dialogParent})
         dialog.open()
     }
     function removeRecord(record) {
@@ -49,17 +49,18 @@ GX.GXDialog {
             (result, error) => { if (!error) reload() })
     }
     function confirmDelete(record) {
-        const dialog = deleteComponent.createObject(root, {record, transientParent: root})
+        const dialog = deleteComponent.createObject(root, {record, transientParent: root.dialogParent})
         dialog.open()
     }
-    onOpened: {
-        standardButton(GX.Dialog.Close).text = qsTr("关闭")
+    function refresh() {
         request({action: "workspaces"}, (result, error) => {
             if (error) return
             workspaces = (result.workspaces || []).sort((a, b) => a.dir.localeCompare(b.dir))
+            if (workspace && !workspaces.some(item => item.dir === workspace)) { workspace = ""; query.text = "" }
             reload()
         })
     }
+    Component.onCompleted: refresh()
     Connections {
         target: root.manager
         function onReplied(id, result, error) {
@@ -69,18 +70,26 @@ GX.GXDialog {
             callback(result, error)
         }
     }
+    // Reuse the main content frame's background, like the Skills panel.
+    MouseArea {
+        anchors.fill: parent
+        onPressed: root.forceActiveFocus()
+        onWheel: wheel => { wheel.accepted = true }
+    }
     ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 20
         LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
         LayoutMirroring.childrenInherit: true
-        width: parent.width
-        height: root.frameHeight - 122
         spacing: 14
+        GX.Label { text: qsTr("记忆管理器"); font.pixelSize: 18; font.bold: true }
         RowLayout {
             Layout.fillWidth: true
             spacing: 10
             enabled: !root.busy
             GX.ComboBox {
                 objectName: "memoryScope"
+                currentIndex: root.workspace === "" ? 0 : root.workspaces.findIndex(item => item.dir === root.workspace) + 1
                 Layout.fillWidth: true
                 model: [qsTr("全局记忆"), ...root.workspaces.map(w => w.dir)]
                 onActivated: index => {
@@ -89,7 +98,7 @@ GX.GXDialog {
                     root.reload()
                 }
             }
-            GX.Button { text: qsTr("刷新"); onClicked: root.reload() }
+            GX.Button { text: qsTr("刷新"); onClicked: root.refresh() }
             GX.Button { text: qsTr("新增记忆"); objectName: "addMemory"; onClicked: root.edit(null) }
         }
         RowLayout {
@@ -113,6 +122,7 @@ GX.GXDialog {
             visible: text !== ""
         }
         Item {
+            objectName: "memoryListArea"
             Layout.fillWidth: true
             Layout.fillHeight: true
             ListView {

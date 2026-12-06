@@ -87,7 +87,7 @@ the image; see [third-party notices](../bin/memory_management/THIRD_PARTY.md).
 
 ## Memory manager
 
-The sidebar **Memory** entry opens a native GXTK7 window. Select global memory
+The sidebar **Memory** entry opens an embedded GXTK7 panel in the main window’s right content area. Select global memory
 or a registered workspace, then search, add, edit or delete records. Deletion
 requires confirmation; editing preserves the record ID, author and creation time
 and updates its full-text search index. Failed saves retain the editor content.
@@ -187,3 +187,7 @@ Layouts/Window modules because `memory-manager` instantiates the real native UI
 during `dh_auto_test`. Binary-package runtime dependencies alone are not
 installed when building in a clean chroot; development headers do not provide
 `QtQuick.Controls.Gxde`.
+
+The memory panel shares the conversation background and page transition with
+Skills. Returning to a conversation preserves its mounted view, scroll position
+and draft. Add/edit and delete confirmations remain small GXTK7 dialogs.

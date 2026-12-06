@@ -38,8 +38,8 @@ public:
     Q_INVOKABLE void openSettings() { Q_EMIT settingsRequested(); }
     Q_INVOKABLE void openSkills(const QString &workspace, int sidebarWidth, bool animated)
     { Q_EMIT skillsRequested(workspace, sidebarWidth, animated); }
-    Q_INVOKABLE void closeSkills(bool animated) { Q_EMIT conversationRequested(animated); }
-    Q_INVOKABLE void openMemory() { Q_EMIT memoryRequested(); }
+    Q_INVOKABLE void closePanel(bool animated) { Q_EMIT conversationRequested(animated); }
+    Q_INVOKABLE void openMemory(int sidebarWidth, bool animated) { Q_EMIT memoryRequested(sidebarWidth, animated); }
 
     bool busy() const { return !m_running.isEmpty(); }
     QString mode() const;
@@ -101,7 +101,7 @@ signals:
     void settingsRequested();
     void skillsRequested(const QString &workspace, int sidebarWidth, bool animated);
     void conversationRequested(bool animated);
-    void memoryRequested();
+    void memoryRequested(int sidebarWidth, bool animated);
     void workspaceDialogRequested(int callId, bool deleting, const QString &path, const QString &name, int count);
     void busyChanged();
     void modeChanged();

@@ -60,46 +60,36 @@ GX.GXMainWindow {
     }
 
     property var settingsWindow: null
-    property var memoryWindow: null
-    property int nextMemoryRequest: 0
-    function showMemory() {
-        if (!memoryWindow)
-            memoryWindow = memoryComponent.createObject(window)
-        memoryWindow.open()
-    }
-    Component {
-        id: memoryComponent
-        ChatMemoryWindow {
-            manager: window.memoryManager
-            transientParent: window
-            allocateId: () => --window.nextMemoryRequest
-            onClosed: {
-                window.memoryWindow = null
-                destroy()
-            }
-        }
+    property string activePanel: "chat"
+    readonly property bool skillsActive: activePanel === "skills"
+    readonly property bool memoryActive: activePanel === "memory"
+    property int nextNativeRequest: 0
+    property bool memoryLoaded: false
+    function showMemory(sidebarWidth, animated) {
+        panelSidebarWidth = Math.max(0, sidebarWidth)
+        panelAnimationDuration = animated ? 220 : 0
+        memoryLoaded = true
+        activePanel = "memory"
+        if (memoryPanel.item) memoryPanel.item.refresh()
     }
     property bool skillsLoaded: false
-    property bool skillsActive: false
     property string skillsWorkspace: ""
-    property int skillsSidebarWidth: 240
-    property int skillsAnimationDuration: 220
-    property int nextSkillsRequest: 0
+    property int panelSidebarWidth: 240
+    property int panelAnimationDuration: 220
     function showSkills(workspace, sidebarWidth, animated) {
         const changedWorkspace = skillsWorkspace !== (workspace || "")
         skillsWorkspace = workspace || ""
-        skillsSidebarWidth = Math.max(0, sidebarWidth)
-        skillsAnimationDuration = animated ? 220 : 0
+        panelSidebarWidth = Math.max(0, sidebarWidth)
+        panelAnimationDuration = animated ? 220 : 0
         skillsLoaded = true
-        skillsActive = true
+        activePanel = "skills"
         if (skillsPanel.item && !changedWorkspace) skillsPanel.item.refresh()
     }
     function showConversation(animated) {
-        skillsAnimationDuration = animated ? 220 : 0
-        skillsActive = false
+        panelAnimationDuration = animated ? 220 : 0
+        activePanel = "chat"
         view.forceActiveFocus()
     }
-    property int nextSettingsRequest: 0
     function showSettings() {
         if (!settingsWindow)
             settingsWindow = settingsComponent.createObject(window)
@@ -110,7 +100,7 @@ GX.GXMainWindow {
         ChatSettingsWindow {
             bridge: window.bridge
             transientParent: window
-            allocateId: () => --window.nextSettingsRequest
+            allocateId: () => --window.nextNativeRequest
             onClosed: {
                 window.settingsWindow = null
                 destroy()
@@ -136,7 +126,7 @@ GX.GXMainWindow {
         function onSettingsRequested() { window.showSettings() }
         function onSkillsRequested(workspace, sidebarWidth, animated) { window.showSkills(workspace, sidebarWidth, animated) }
         function onConversationRequested(animated) { window.showConversation(animated) }
-        function onMemoryRequested() { window.showMemory() }
+        function onMemoryRequested(sidebarWidth, animated) { window.showMemory(sidebarWidth, animated) }
     }
 
     Component {
@@ -272,13 +262,13 @@ GX.GXMainWindow {
         anchors.fill: parent
         visible: window.visible && window.visibility !== Window.Minimized
         backgroundColor: appearance.backdrop ? "transparent" : GX.GxdePalette.window
-        focus: !window.skillsActive
+        focus: window.activePanel === "chat"
         webChannel: channel
         settings.javascriptCanAccessClipboard: true
         onNewWindowRequested: request => Qt.openUrlExternally(request.requestedUrl)
         onLoadingChanged: info => {
             if (info.status === WebEngineView.LoadStartedStatus) {
-                window.skillsActive = false
+                window.activePanel = "chat"
                 window.bridge.pageReset()
             }
         }
@@ -286,22 +276,43 @@ GX.GXMainWindow {
     Loader {
         id: skillsPanel
         anchors.fill: parent
-        anchors.leftMargin: Qt.application.layoutDirection === Qt.RightToLeft ? 0 : window.skillsSidebarWidth
-        anchors.rightMargin: Qt.application.layoutDirection === Qt.RightToLeft ? window.skillsSidebarWidth : 0
+        anchors.leftMargin: Qt.application.layoutDirection === Qt.RightToLeft ? 0 : window.panelSidebarWidth
+        anchors.rightMargin: Qt.application.layoutDirection === Qt.RightToLeft ? window.panelSidebarWidth : 0
         active: window.skillsLoaded
         opacity: window.skillsActive ? 1 : 0
         visible: opacity > 0
         enabled: window.skillsActive
         focus: window.skillsActive
-        Behavior on opacity { NumberAnimation { duration: window.skillsAnimationDuration; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: window.panelAnimationDuration; easing.type: Easing.OutCubic } }
         transform: Translate {
             y: window.skillsActive ? 0 : 8
-            Behavior on y { NumberAnimation { duration: window.skillsAnimationDuration; easing.type: Easing.OutCubic } }
+            Behavior on y { NumberAnimation { duration: window.panelAnimationDuration; easing.type: Easing.OutCubic } }
         }
         sourceComponent: ChatSkillsPanel {
             bridge: window.bridge
-            allocateId: () => --window.nextSkillsRequest
+            allocateId: () => --window.nextNativeRequest
             workspace: window.skillsWorkspace
+            dialogParent: window
+        }
+    }
+    Loader {
+        id: memoryPanel
+        anchors.fill: parent
+        anchors.leftMargin: Qt.application.layoutDirection === Qt.RightToLeft ? 0 : window.panelSidebarWidth
+        anchors.rightMargin: Qt.application.layoutDirection === Qt.RightToLeft ? window.panelSidebarWidth : 0
+        active: window.memoryLoaded
+        opacity: window.memoryActive ? 1 : 0
+        visible: opacity > 0
+        enabled: window.memoryActive
+        focus: window.memoryActive
+        Behavior on opacity { NumberAnimation { duration: window.panelAnimationDuration; easing.type: Easing.OutCubic } }
+        transform: Translate {
+            y: window.memoryActive ? 0 : 8
+            Behavior on y { NumberAnimation { duration: window.panelAnimationDuration; easing.type: Easing.OutCubic } }
+        }
+        sourceComponent: ChatMemoryPanel {
+            manager: window.memoryManager
+            allocateId: () => --window.nextNativeRequest
             dialogParent: window
         }
     }

@@ -242,8 +242,8 @@ interface RawBridge extends RawSignals {
   openWorkspaceDialog: QtMethod<[number, boolean, string, string, number]>
   openSettings?: QtMethod<[]>
   openSkills?: QtMethod<[string, number, boolean]>
-  closeSkills?: QtMethod<[boolean]>
-  openMemory?: QtMethod<[]>
+  closePanel?: QtMethod<[boolean]>
+  openMemory?: QtMethod<[number, boolean]>
   readonly busy: boolean
   mode: string
   replied: QtSignal<[callId: number, result: unknown, error: string]>
@@ -375,16 +375,16 @@ export class Bridge {
     return this.request(id => this.raw.openWorkspaceDialog(id, deleting, path, name, count)) as Promise<string>
   }
 
-  openNativeMemory(): void {
-    this.raw.openMemory?.()
+  openNativeMemory(sidebarWidth: number): void {
+    this.raw.openMemory?.(sidebarWidth, !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   }
 
   openNativeSkills(workspace: string, sidebarWidth: number): void {
     this.raw.openSkills?.(workspace, sidebarWidth, !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   }
 
-  closeNativeSkills(): void {
-    this.raw.closeSkills?.(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  closeNativePanel(): void {
+    this.raw.closePanel?.(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   }
 
   openNativeSettings(): boolean {

@@ -40,10 +40,10 @@ export function App() {
   const bridge = useBridge()
   const chat = useChat(bridge)
   const frameElement = useRef<HTMLDivElement>(null)
-  const [panel, setPanel] = useState<'chat' | 'skills'>('chat')
+  const [panel, setPanel] = useState<'chat' | 'skills' | 'memory'>('chat')
   const showChatPanel = useCallback(() => {
     setPanel('chat')
-    bridge?.closeNativeSkills()
+    bridge?.closeNativePanel()
   }, [bridge])
   const code = chat.workspace !== null
   const previousMode = useRef(code)
@@ -250,7 +250,7 @@ export function App() {
           }}
           onPickWorkspace={() => void pickWorkspace()}
           sessions={chat.conversations}
-          currentId={panel === 'skills' ? null : chat.current?.id ?? null}
+          currentId={panel === 'chat' ? chat.current?.id ?? null : null}
           onNew={() => chat.workspace === null ? open(null) : openWorkspace(chat.workspace)}
           onChat={switchToChat}
           onCode={switchToCode}
@@ -260,14 +260,15 @@ export function App() {
           runningIds={chat.runningIds}
           waitingIds={chat.approvals.map(item => item.conversationId)}
           skillsActive={panel === 'skills'}
+          memoryActive={panel === 'memory'}
           onConversationAction={showChatPanel}
           onSkills={bridge === null ? undefined : () => { setPanel('skills'); bridge.openNativeSkills(chat.workspace ?? '', SIDEBAR_WIDTH) }}
-          onMemory={bridge === null ? undefined : () => bridge.openNativeMemory()}
+          onMemory={bridge === null ? undefined : () => { setPanel('memory'); bridge.openNativeMemory(SIDEBAR_WIDTH) }}
           onSettings={bridge === null ? undefined : openSettings}
         />
       </div>
       <div className={clsx(frame.centerCol, local.centerCol)} data-panel={panel}>
-        <div className={local.conversation} inert={panel === 'skills'} aria-hidden={panel === 'skills'}>
+        <div className={local.conversation} inert={panel !== 'chat'} aria-hidden={panel !== 'chat'}>
         <ConversationPanel
           accountBilling={automaticBilling && accountBilling?.accountId === accountId ? accountBilling : undefined}
           workspaceName={chat.workspace === null ? null : chat.workspaces.find(folder => folder.path === chat.workspace)?.name ?? tr('无工作区')}

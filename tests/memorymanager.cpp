@@ -12,6 +12,7 @@
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickWindow>
+#include <QQuickItem>
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QTextStream>
@@ -69,12 +70,19 @@ int main(int argc, char **argv)
     call({}, {{"action", "dump"}, {"scope", "project"}}, true);
 
     QQmlEngine engine;
-    QQmlComponent component(&engine, QUrl::fromLocalFile(QStringLiteral(TESTS_DIR "/../src/qml/ChatMemoryWindow.qml")));
+    QQuickWindow host;
+    host.resize(660, 560);
+    host.setColor(Qt::white);
+    host.show();
+    QQmlComponent component(&engine, QUrl::fromLocalFile(QStringLiteral(TESTS_DIR "/../src/qml/ChatMemoryPanel.qml")));
     if (component.isError()) qFatal("%s", qPrintable(component.errorString()));
     auto allocate = engine.evaluate("(function() { let id = -100; return function() { return --id; }; })()");
-    QObject *dialog = component.createWithInitialProperties({{"manager", QVariant::fromValue(static_cast<QObject *>(&manager))}, {"allocateId", QVariant::fromValue(allocate)}});
+    QObject *dialog = component.createWithInitialProperties({{"manager", QVariant::fromValue(static_cast<QObject *>(&manager))}, {"allocateId", QVariant::fromValue(allocate)}, {"dialogParent", QVariant::fromValue(static_cast<QObject *>(&host))}});
     if (!dialog) qFatal("%s", qPrintable(component.errorString()));
-    QMetaObject::invokeMethod(dialog, "open");
+    auto *surface = qobject_cast<QQuickItem *>(dialog);
+    require(surface && !qobject_cast<QQuickWindow *>(dialog), "Memory manager must be embedded content");
+    surface->setParentItem(host.contentItem());
+    require(surface->window() == &host && dialog->metaObject()->indexOfProperty("standardButtons") < 0, "Memory panel created a dialog window");
     auto wait = [&](const std::function<bool()> &ready) {
         QEventLoop loop;
         QTimer timer;
@@ -83,9 +91,19 @@ int main(int argc, char **argv)
         QTimer::singleShot(35000, &loop, &QEventLoop::quit);
         loop.exec();
         if (!ready()) QTextStream(stderr) << "busy=" << dialog->property("busy").toBool() << " error=" << dialog->property("errorText").toString() << " records=" << engine.newQObject(dialog).property("records").property("length").toInt() << Qt::endl;
-        require(ready(), "QML memory window did not finish loading");
+        require(ready(), "QML memory panel did not finish loading");
     };
     wait([&] { return !dialog->property("busy").toBool(); });
+    std::function<QQuickItem *(QQuickItem *)> findArea = [&](QQuickItem *item) -> QQuickItem * {
+        if (item->objectName() == "memoryListArea") return item;
+        for (auto *child : item->childItems()) if (auto *area = findArea(child)) return area;
+        return nullptr;
+    };
+    auto *area = findArea(surface);
+    require(area, "Memory list area missing");
+    const qreal initialHeight = area->height();
+    host.setHeight(host.height() + 60);
+    wait([&] { return area->height() >= initialHeight + 50; });
     auto object = engine.newQObject(dialog);
     require(object.property("records").property("length").toInt() == 1, "QML did not load records");
     object.property("edit").callWithInstance(object, {QJSValue(QJSValue::NullValue)});
@@ -102,9 +120,7 @@ int main(int argc, char **argv)
     content->setProperty("text", "界面编辑后的记忆");
     QMetaObject::invokeMethod(save, "clicked");
     wait([&] { return !dialog->property("busy").toBool() && object.property("records").property(0).property("content").toString() == "界面编辑后的记忆"; });
-    if (auto *window = qobject_cast<QQuickWindow *>(dialog)) {
-        if (qEnvironmentVariableIsSet("GXDE_MEMORY_SCREENSHOT")) window->grabWindow().save(qEnvironmentVariable("GXDE_MEMORY_SCREENSHOT"));
-    }
+    if (qEnvironmentVariableIsSet("GXDE_MEMORY_SCREENSHOT")) host.grabWindow().save(qEnvironmentVariable("GXDE_MEMORY_SCREENSHOT"));
     object.property("confirmDelete").callWithInstance(object, {object.property("records").property(0)});
     require(object.property("records").property("length").toInt() == 2, "deleted without confirmation");
     auto *confirmation = dialog->findChild<QObject *>("memoryDeleteDialog");
@@ -118,5 +134,5 @@ int main(int argc, char **argv)
     require(!call({}, {{"action", "remove"}, {"scope", "global"}, {"id", id}}).value("removed").toBool(), "UI delete did not persist");
     qputenv("GXDE_AI_MEMORY_PROGRAM", "/missing-memory");
     call({}, {{"action", "dump"}, {"scope", "global"}}, true);
-    QTextStream(stdout) << "PASS native MCP memory CRUD, metadata, search, namespaces, GXTK7 editor and missing ELF\n";
+    QTextStream(stdout) << "PASS native MCP memory CRUD, metadata, search, namespaces, embedded GXTK7 panel/editor and missing ELF\n";
 }

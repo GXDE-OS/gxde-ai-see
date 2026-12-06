@@ -254,6 +254,7 @@ export interface SidebarProps {
   onMemory?: () => void
   onSkills?: () => void
   skillsActive?: boolean
+  memoryActive?: boolean
   onConversationAction?: () => void
   onSettings: (() => void) | undefined
 }
@@ -391,21 +392,22 @@ function WorkspaceGroup({ path, name, active, onNew, onWorkspaceAction, ...list 
   )
 }
 
-export function Sidebar({ workspace, workspaces, onWorkspace, onChat, onCode, onPickWorkspace, onWorkspaceAction, sessions, onNew, onSettings, onMemory, onSkills, skillsActive = false, onConversationAction, ...list }: SidebarProps) {
+export function Sidebar({ workspace, workspaces, onWorkspace, onChat, onCode, onPickWorkspace, onWorkspaceAction, sessions, onNew, onSettings, onMemory, onSkills, skillsActive = false, memoryActive = false, onConversationAction, ...list }: SidebarProps) {
   const code = workspace !== null
+  const managerActive = skillsActive || memoryActive
   return (
     <div className={clsx(sb.root, local.root)}
-      onContextMenuCapture={() => { if (skillsActive) onConversationAction?.() }}
+      onContextMenuCapture={() => { if (managerActive) onConversationAction?.() }}
       onClickCapture={event => {
-        if (skillsActive && (event.target as HTMLElement).closest('[data-session-id]')) onConversationAction?.()
+        if (managerActive && (event.target as HTMLElement).closest('[data-session-id]')) onConversationAction?.()
       }}
       onKeyDownCapture={event => {
-        if (skillsActive && event.key === 'F2') onConversationAction?.()
+        if (managerActive && event.key === 'F2') onConversationAction?.()
       }}
     >
       <div className={local.actions}>
         {([[t.newSession, newDialogueIcon, onNew], [code ? tr("聊天") : 'Code', code ? chatIcon : codeIcon, code ? onChat : onCode], [tr("记忆"), memoryIcon, onMemory], [tr("技能管理"), skillsIcon, onSkills]] as const).map(([label, icon, action]) => (
-          <button key={label} type="button" className={clsx(sb.newSession, local.newSession, label === tr("技能管理") && skillsActive && local.actionSelected)} aria-pressed={label === tr("技能管理") ? skillsActive : undefined} disabled={!action} onClick={action}>
+          <button key={label} type="button" className={clsx(sb.newSession, local.newSession, ((label === tr("技能管理") && skillsActive) || (label === tr("记忆") && memoryActive)) && local.actionSelected)} aria-pressed={label === tr("技能管理") ? skillsActive : label === tr("记忆") ? memoryActive : undefined} disabled={!action} onClick={action}>
             <span className={sb.newSessionLabelMask}>
               <span className={clsx(sb.newSessionContent, local.newSessionContent)}>
                 <MaskIcon src={icon} size={18} />
