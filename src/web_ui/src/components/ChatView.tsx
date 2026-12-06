@@ -29,6 +29,8 @@ import ma from '../vendor/dsh/chat/MessageIconActions.module.css'
 import tt from '../vendor/dsh/chat/TurnTailNodeView.module.css'
 import ie from '../vendor/dsh/primitives/InlineEditor.module.css'
 import { Markdown } from './Markdown'
+import { TranscriptRow } from './TranscriptViewport'
+import { TranscriptViewport, TranscriptViewportContext } from '../chat/transcriptViewport'
 import { MaskIcon } from './MaskIcon'
 import { ReplyNotice, RunningStatus, ToolRow } from './ReplyRows'
 import { Thinking } from './Thinking'
@@ -183,9 +185,9 @@ type FlowKind = 'user' | 'assistant' | 'reasoning' | 'tool' | 'notice' | 'turn-t
 
 function FlowItem({ kind, children }: { kind: FlowKind; children: ReactNode }) {
   return (
-    <div className={cv.flowItem} data-chat-flow-kind={kind} data-chat-group-part={kind === 'assistant' ? 'response' : undefined}>
+    <TranscriptRow className={cv.flowItem} kind={kind} group={kind === 'assistant' ? 'response' : undefined}>
       {children}
-    </div>
+    </TranscriptRow>
   )
 }
 
@@ -228,11 +230,22 @@ const Reply = memo(function Reply({ message, live, onRetry, onFork }: {
 function useFollowTail(scroller: HTMLElement | null, content: HTMLElement | null): [boolean, (behavior?: ScrollBehavior) => void] {
   const [following, setFollowing] = useState(true)
   const followingRef = useRef(true)
+  const previousHeight = useRef(0)
 
   useEffect(() => {
     if (scroller === null) return
     scroller.scrollTo({ top: scroller.scrollHeight })
+    previousHeight.current = scroller.scrollHeight
     const onScroll = () => {
+      // Mounting virtual rows changes the height before ResizeObserver runs.
+      // Such layout scroll events must not cancel tail following.
+      const height = scroller.scrollHeight
+      if (followingRef.current && height !== previousHeight.current) {
+        previousHeight.current = height
+        scroller.scrollTo({ top: height })
+        return
+      }
+      previousHeight.current = height
       const next = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= FOLLOW_SLACK
       followingRef.current = next
       setFollowing(next)
@@ -255,6 +268,8 @@ function useFollowTail(scroller: HTMLElement | null, content: HTMLElement | null
   }, [scroller, content])
 
   const returnToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
+    followingRef.current = true
+    setFollowing(true)
     scroller?.scrollTo({ top: scroller.scrollHeight, behavior })
   }, [scroller])
 
@@ -276,6 +291,7 @@ export interface ChatViewProps {
 }
 
 export function ChatView({ messages, running, activityAt, waiting, scroller, onRetry, onEdit, onRewind, onFork }: ChatViewProps) {
+  const viewport = useMemo(() => new TranscriptViewport(scroller), [scroller])
   const [column, setColumn] = useState<HTMLDivElement | null>(null)
   const [following, returnToBottom] = useFollowTail(scroller, column)
 
@@ -294,40 +310,42 @@ export function ChatView({ messages, running, activityAt, waiting, scroller, onR
     <div className={cv.frame}>
       <div className={cv.root} data-chat-following-tail={following ? '' : undefined}>
         <div className={cv.scroll}>
-          <div ref={setColumn} className={cv.column} data-chat-flow="" onCopy={onCopy}>
-            {messages.map((message, index) => {
-              if (message.role === 'user') {
+          <TranscriptViewportContext.Provider value={viewport}>
+            <div ref={setColumn} className={cv.column} data-chat-flow="" onCopy={onCopy}>
+              {messages.map((message, index) => {
+                if (message.role === 'user') {
+                  return (
+                    <FlowItem key={index} kind="user">
+                      <UserMessage
+                        text={message.content}
+                        time={message.time}
+                        onRewind={onRewind && (() => onRewind(index))}
+                        onEdit={onEdit && ((text: string) => onEdit(index, text))}
+                        onFork={() => {
+                          onFork(index)
+                        }}
+                      />
+                    </FlowItem>
+                  )
+                }
+                if (message.role !== 'assistant') return null
                 return (
-                  <FlowItem key={index} kind="user">
-                    <UserMessage
-                      text={message.content}
-                      time={message.time}
-                      onRewind={onRewind && (() => onRewind(index))}
-                      onEdit={onEdit && ((text: string) => onEdit(index, text))}
-                      onFork={() => {
-                        onFork(index)
-                      }}
-                    />
-                  </FlowItem>
+                  <Reply
+                    key={index}
+                    message={message}
+                    live={running && index === messages.length - 1}
+                    onRetry={onRetry && messages[index - 1]?.role === 'user' && (message.error === undefined || index === messages.length - 1) ? () => {
+                      onRetry(index)
+                    } : undefined}
+                    onFork={() => {
+                      onFork(index)
+                    }}
+                  />
                 )
-              }
-              if (message.role !== 'assistant') return null
-              return (
-                <Reply
-                  key={index}
-                  message={message}
-                  live={running && index === messages.length - 1}
-                  onRetry={onRetry && messages[index - 1]?.role === 'user' && (message.error === undefined || index === messages.length - 1) ? () => {
-                    onRetry(index)
-                  } : undefined}
-                  onFork={() => {
-                    onFork(index)
-                  }}
-                />
-              )
-            })}
-            {running && !waiting && <RunningStatus startedAt={messages.findLast(message => message.role === 'user')?.time} activityAt={activityAt} />}
-          </div>
+              })}
+              {running && !waiting && <RunningStatus startedAt={messages.findLast(message => message.role === 'user')?.time} activityAt={activityAt} />}
+            </div>
+          </TranscriptViewportContext.Provider>
           <div className={cv.turnSpacer} aria-hidden="true" />
         </div>
       </div>

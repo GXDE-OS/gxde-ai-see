@@ -59,7 +59,7 @@ call('/goog/cdp/execute', {'cmd': 'Page.addScriptToEvaluateOnNewDocument', 'para
 
 
 def navigation(index):
-    js("document.querySelector('[data-mode-content]').parentElement.querySelectorAll(':scope > button')[arguments[0]].click()", index)
+    js("document.querySelector('[data-mode-content]').previousElementSibling.querySelectorAll('button')[arguments[0]].click()", index)
     time.sleep(0.2)
 
 
