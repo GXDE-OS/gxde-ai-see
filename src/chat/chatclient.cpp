@@ -4,6 +4,7 @@
 #include "chatclient.h"
 
 #include <QFileInfo>
+#include <QStandardPaths>
 #include <QUuid>
 
 #include <QJsonArray>
@@ -637,6 +638,13 @@ void ChatClient::handlePermission(const AiCorePermission &request)
 QJsonArray ChatClient::mcpServers() const
 {
     QJsonArray servers;
+    const QString controller = QStandardPaths::findExecutable(QStringLiteral("gxde-ai-controller"));
+    if (!controller.isEmpty()) {
+        servers.append(QJsonObject{ { QStringLiteral("name"), QStringLiteral("gxde_system") },
+                                    { QStringLiteral("command"), controller },
+                                    { QStringLiteral("args"), QJsonArray{ QStringLiteral("mcp") } },
+                                    { QStringLiteral("env"), QJsonArray{} } });
+    }
     if (!m_turnMemoryProgram.isEmpty()) {
         servers.append(MemoryContext::server(m_turnMemoryProgram, m_turnWorkspace));
     }

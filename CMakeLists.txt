@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 
 project(gxde-ai-see
-    VERSION 1.0.7
+    VERSION 1.0.8
     DESCRIPTION "GXDE AI See - 小埃同学"
     LANGUAGES C CXX
 )
@@ -47,6 +47,7 @@ set(GXDE_AI_SEE_SOURCES
     src/chat/aicore.cpp
     src/chat/aicoreaccounts.cpp
     src/chat/chatclient.cpp
+    src/chat/gxdeskill.cpp
     src/chat/memorycontext.cpp
     src/chat/memorymanager.cpp
     src/chat/chattitler.cpp
@@ -64,6 +65,12 @@ set(GXDE_AI_SEE_SOURCES
 )
 
 add_executable(gxde-ai-see ${GXDE_AI_SEE_SOURCES})
+
+# GXDE system bridge: bounded CLI and stdio MCP interface, packaged separately.
+add_executable(gxde-ai-controller src/controller/main.cpp)
+target_link_libraries(gxde-ai-controller PRIVATE Qt6::Core Qt6::DBus)
+install(TARGETS gxde-ai-controller RUNTIME DESTINATION bin)
+install(FILES data/skills/gxde-os/SKILL.md DESTINATION share/gxde-ai-see/skills/gxde-os)
 
 # Chat WebUI will use NodeJS + TypeScript + Vite + ReactJS...
 find_program(NPM_EXECUTABLE npm REQUIRED)
@@ -354,6 +361,8 @@ target_compile_definitions(gxde-ai-see-memorymanagertest PRIVATE TESTS_DIR="${CM
 add_dependencies(gxde-ai-see-memorymanagertest gxde-memory)
 add_dependencies(gxde-ai-see gxde-memory)
 enable_testing()
+add_test(NAME controller COMMAND ${Python3_EXECUTABLE}
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/controller" "$<TARGET_FILE:gxde-ai-controller>")
 add_test(NAME memory-manager COMMAND gxde-ai-see-memorymanagertest)
 add_test(NAME memory-native COMMAND ${Python3_EXECUTABLE}
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/memory/native.py" "${MEMORY_IMAGE}/bin/gxde-ai-mem-mgr")

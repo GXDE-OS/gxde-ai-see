@@ -392,7 +392,13 @@ QJsonObject ChatBridge::settings() const
              { QStringLiteral("sendOnEnter"),
                config->getBool(QStringLiteral("chat/sendOnEnter"), true) },
              { QStringLiteral("portalEnabled"),
-               config->getBool(QStringLiteral("portal/enabled"), true) } };
+               config->getBool(QStringLiteral("portal/enabled"), true) },
+             { QStringLiteral("restoreLastMode"),
+               config->getBool(QStringLiteral("ui/restoreLastMode"), true) },
+             { QStringLiteral("lastMode"),
+               config->get(QStringLiteral("ui/lastMode")).toString() },
+             { QStringLiteral("lastWorkspace"),
+               config->get(QStringLiteral("ui/lastWorkspace")).toString() } };
 }
 
 QString ChatBridge::saveSettings(const QJsonObject &settings)
@@ -417,6 +423,10 @@ QString ChatBridge::saveSettings(const QJsonObject &settings)
         config->set(QStringLiteral("portal/enabled"),
                     settings.value(QStringLiteral("portalEnabled")).toBool(true));
     }
+    if (settings.contains(QStringLiteral("restoreLastMode"))) {
+        config->set(QStringLiteral("ui/restoreLastMode"),
+                    settings.value(QStringLiteral("restoreLastMode")).toBool(true));
+    }
     config->sync();
 
     /* sessions get MCP servers and instructions when they start */
@@ -424,6 +434,29 @@ QString ChatBridge::saveSettings(const QJsonObject &settings)
         resetSessions();
     }
     return QString();
+}
+
+void ChatBridge::saveUiState(const QString &mode, const QString &workspace)
+{
+    Config *config = Config::instance();
+    const QString value = mode == QLatin1String("code") ? QStringLiteral("code")
+                                                       : QStringLiteral("chat");
+    if (config->get(QStringLiteral("ui/lastMode")).toString() == value &&
+        config->get(QStringLiteral("ui/lastWorkspace")).toString() == workspace) {
+        return;
+    }
+    config->set(QStringLiteral("ui/lastMode"), value);
+    config->set(QStringLiteral("ui/lastWorkspace"), workspace);
+    config->sync();
+}
+
+bool ChatBridge::workspaceExists(const QString &path) const
+{
+    if (path.isEmpty()) {
+        return false;
+    }
+    const QFileInfo info(path);
+    return info.isDir() && info.isReadable();
 }
 
 void ChatBridge::restartCore()

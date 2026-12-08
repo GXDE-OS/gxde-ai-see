@@ -75,7 +75,9 @@
   冲突时保留文件与历史，也可只回退记录。Core 重启后仍能恢复已记录的工具改动。
   无工作区会话只回退记录。旧会话未记录的改动、忽略文件、工作区外文件、后台进程及外部服务不在回滚范围内。
 - MCP（stdio）：设置里填服务器 JSON，新会话启动时交给 AI Core 连接。
-- 独立桌面入口；后续作为 GXDE 各项能力的 AI 入口与 skill 平台。
+- 内置 GXDE OS skill：在 Chat 启动时安装到 `~/.gemini/skills/gxde-os/`，指导模型使用本地系统接口。
+- `gxde-ai-controller` 独立 deb 包提供受限 CLI 和 stdio MCP：`status`、`wallpaper`、`open-control-center MODULE`、`set-wallpaper PATH`、`--version`；模型可通过 AI Core shell 工具直接调用固定 CLI，或使用 MCP。
+  支持读取系统负载、当前壁纸、打开控制中心模块及设置本地壁纸；不执行任意命令或任意 D-Bus 方法。
 
 ---
 

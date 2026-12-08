@@ -81,6 +81,7 @@ GX.GXSettingsDialog {
     onOpened: {
         const current = bridge.settings()
         setValue("general.chat.sendOnEnter", current.sendOnEnter !== false)
+        setValue("general.chat.restoreLastMode", current.restoreLastMode !== false)
         setValue("general.chat.portal", current.portalEnabled)
         setValue("general.chat.mcp", current.mcpServers)
         setValue("general.chat.prompt", current.systemPrompt)
@@ -95,6 +96,7 @@ GX.GXSettingsDialog {
         {key:"search", name:qsTr("联网搜索"), groups:[{key:"keys", options:[{key:"providers",type:"keys"}]}]},
         {key:"general", name:qsTr("通用设置"), groups:[{key:"chat", options:[
             {key:"sendOnEnter",type:"checkbox",text:qsTr("回车发送消息（关闭后用 Ctrl+Enter）"),default:true},
+            {key:"restoreLastMode",type:"checkbox",text:qsTr("启动时恢复上次的 Chat / Code 模式"),default:true},
             {key:"portal",type:"checkbox",text:qsTr("拖拽时唤起传送门"),default:true},
             {key:"mcp",type:"multiline",label:qsTr("MCP 服务器（JSON 数组）"),default:""},
             {key:"prompt",type:"multiline",label:qsTr("额外系统提示词"),default:""},
@@ -273,6 +275,7 @@ GX.GXSettingsDialog {
                 onClicked: {
                     root.generalStatus = root.bridge.saveSettings({
                         sendOnEnter:root.value("general.chat.sendOnEnter") !== false,
+                        restoreLastMode:root.value("general.chat.restoreLastMode") !== false,
                         portalEnabled:root.value("general.chat.portal"), mcpServers:root.value("general.chat.mcp"),
                         systemPrompt:root.value("general.chat.prompt")
                     })

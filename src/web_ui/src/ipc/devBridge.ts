@@ -11,6 +11,7 @@ type Callback = ((result: unknown) => void) | undefined
 const STORE = 'gxde-dev-chat'
 const ACCOUNTS = 'gxde-dev-accounts'
 const SETTINGS = 'gxde-dev-settings'
+const UI = 'gxde-dev-ui'
 
 const MODES = [
   { id: 'default', label: '每次确认' },
@@ -235,7 +236,15 @@ export function installDevBridge() {
         return {}
       })
     },
-    settings: (done: Callback) => done?.(read<ChatSettings>(SETTINGS, { mcpServers: '', systemPrompt: '', sendOnEnter: true, portalEnabled: true })),
+    settings: (done: Callback) => {
+      const ui = read<{ mode?: 'chat' | 'code'; workspace?: string }>(UI, {})
+      done?.({
+        mcpServers: '', systemPrompt: '', sendOnEnter: true, portalEnabled: true, restoreLastMode: true,
+        ...read<Partial<ChatSettings>>(SETTINGS, {}),
+        lastMode: ui.mode ?? 'chat',
+        lastWorkspace: ui.workspace ?? '',
+      })
+    },
     saveSettings: (settings: ChatSettings, done: Callback) => {
       const mcp = settings.mcpServers.trim()
       let valid = mcp === ''
@@ -247,6 +256,11 @@ export function installDevBridge() {
       }
       if (valid) write(SETTINGS, { ...settings, mcpServers: mcp })
       done?.(valid ? '' : 'MCP 配置不是合法的 JSON 数组')
+    },
+    saveUiState: (mode: string, workspace: string) => write(UI, { mode, workspace }),
+    workspaceExists: (path: string, done: Callback) => {
+      const store = read<{ workspaces?: { path?: string }[] }>(STORE, {})
+      done?.(path !== '' && (store.workspaces ?? []).some(folder => folder.path === path))
     },
     saveImage: (_base64: string, done: Callback) => done?.(`/tmp/gxde-dev-${crypto.randomUUID()}.png`),
     attachmentSize: (_path: string, done: Callback) => done?.(34330),

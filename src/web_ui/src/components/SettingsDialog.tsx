@@ -422,6 +422,7 @@ export function SettingsDialog({ bridge, accounts, onClose }: { bridge: Bridge; 
   const [systemPrompt, setSystemPrompt] = useState('')
   const [sendOnEnter, setSendOnEnter] = useState(true)
   const [portalEnabled, setPortalEnabled] = useState(true)
+  const [restoreLastMode, setRestoreLastMode] = useState(true)
   const [problem, setProblem] = useState('')
   useEffect(() => {
     void bridge.settings().then((settings) => {
@@ -429,11 +430,12 @@ export function SettingsDialog({ bridge, accounts, onClose }: { bridge: Bridge; 
       setSystemPrompt(settings.systemPrompt)
       setSendOnEnter(settings.sendOnEnter !== false)
       setPortalEnabled(settings.portalEnabled)
+      setRestoreLastMode(settings.restoreLastMode !== false)
     })
   }, [bridge])
   const save = () => {
     if (mcpServers === null) return
-    void bridge.saveSettings({ mcpServers, systemPrompt, sendOnEnter, portalEnabled }).then((error) => {
+    void bridge.saveSettings({ mcpServers, systemPrompt, sendOnEnter, portalEnabled, restoreLastMode }).then((error) => {
       if (error === '') onClose()
       else setProblem(error)
     })
@@ -466,6 +468,19 @@ export function SettingsDialog({ bridge, accounts, onClose }: { bridge: Bridge; 
           <span>{t.sendOnEnter}</span>
         </label>
         <p className={css.hint}>{t.sendOnEnterHint}</p>
+      </section>
+      <section className={css.section}>
+        <h3 className={css.heading}>{t.startupSection}</h3>
+        <label className={css.checkRow}>
+          <input
+            type="checkbox"
+            checked={restoreLastMode}
+            disabled={mcpServers === null}
+            onChange={(event) => { setRestoreLastMode(event.target.checked) }}
+          />
+          <span>{t.restoreLastMode}</span>
+        </label>
+        <p className={css.hint}>{t.restoreLastModeHint}</p>
       </section>
       <section className={css.section}>
         <h3 className={css.heading}>{t.portalSection}</h3>

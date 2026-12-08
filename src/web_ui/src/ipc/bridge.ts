@@ -222,6 +222,11 @@ export interface ChatSettings {
   sendOnEnter: boolean
   /** 拖拽时是否唤起传送门面板（「传送门快捷入口」）。 */
   portalEnabled: boolean
+  /** 启动时恢复上次的 Chat / Code 模式；默认开启。 */
+  restoreLastMode: boolean
+  /** 上次退出时的模式与工作区，由原生配置维护。 */
+  lastMode?: 'chat' | 'code'
+  lastWorkspace?: string
 }
 
 /* ---- the raw QWebChannel object ---- */
@@ -270,6 +275,8 @@ interface RawBridge extends RawSignals {
   activateAccount: QtMethod<[callId: number, id: string, model: string]>
   settings: QtMethod<[], ChatSettings>
   saveSettings: QtMethod<[settings: ChatSettings], string>
+  saveUiState: QtMethod<[mode: string, workspace: string]>
+  workspaceExists: QtMethod<[path: string], boolean>
   saveImage: QtMethod<[base64: string], string>
   pickWorkspace: QtMethod<[callId: number], string>
   pickAttachments: QtMethod<[callId: number, workspace: string], Attachment[]>
@@ -464,6 +471,16 @@ export class Bridge {
   /** Resolves to why nothing was saved, or '' on success. */
   saveSettings(settings: ChatSettings): Promise<string> {
     return this.invoke(this.raw.saveSettings, settings)
+  }
+
+  /** Remember the mode for the next start; written whenever it changes. */
+  saveUiState(mode: 'chat' | 'code', workspace: string): void {
+    this.raw.saveUiState(mode, workspace)
+  }
+
+  /** Whether a remembered workspace is still a readable directory. */
+  workspaceExists(path: string): Promise<boolean> {
+    return this.invoke(this.raw.workspaceExists, path)
   }
 
   /** Store image bytes (base64) in the cache; resolves to the path, '' on failure. */

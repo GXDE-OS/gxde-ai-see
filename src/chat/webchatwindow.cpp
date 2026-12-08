@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "webchatwindow.h"
+#include "gxdeskill.h"
 
 #include "config.h"
 #include "aicoreaccounts.h"
@@ -54,6 +55,9 @@ WebChatWindow::WebChatWindow(QObject *parent)
     , m_bridge(new ChatBridge(this))
 {
     migrateLegacySettings();
+    QString skillError;
+    if (!GxdeSkill::installForCurrentUser(&skillError))
+        qWarning("gxde-ai-see: could not install GXDE OS skill: %s", qPrintable(skillError));
     auto *engine = new QQmlApplicationEngine(this);
     engine->setInitialProperties({
         { QStringLiteral("bridge"), QVariant::fromValue(m_bridge) },

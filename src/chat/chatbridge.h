@@ -73,10 +73,15 @@ public:
     Q_INVOKABLE void saveAccount(int callId, const QJsonObject &account, const QString &apiKey);
     Q_INVOKABLE void deleteAccount(int callId, const QString &id);
     Q_INVOKABLE void activateAccount(int callId, const QString &id, const QString &model);
-    /** {mcpServers, systemPrompt, portalEnabled}, the chat settings outside AI Core. */
+    /** {mcpServers, systemPrompt, sendOnEnter, portalEnabled, restoreLastMode,
+     *  lastMode, lastWorkspace}: the chat settings outside AI Core. */
     Q_INVOKABLE QJsonObject settings() const;
     /** Empty on success, otherwise why nothing was saved. */
     Q_INVOKABLE QString saveSettings(const QJsonObject &settings);
+    /** Remember the mode for the next start; called whenever it changes. */
+    Q_INVOKABLE void saveUiState(const QString &mode, const QString &workspace);
+    /** Whether \a path is a readable directory; drops a stale restored workspace. */
+    Q_INVOKABLE bool workspaceExists(const QString &path) const;
     /** Store a dropped image (base64) for the model to read; returns its path. */
     Q_INVOKABLE QString saveImage(const QString &base64);
     /** 附件缩略图（data URL），非图片或读不出来返回空。 */

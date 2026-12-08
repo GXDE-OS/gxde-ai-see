@@ -47,6 +47,7 @@ type Action =
   | { type: 'billing'; id: string; request: BillingRequest }
   | { type: 'open'; id: string | null }
   | { type: 'workspace'; path: string }
+  | { type: 'restoreWorkspace'; path: string }
   | { type: 'renameWorkspace'; path: string; name: string }
   | { type: 'deleteWorkspace'; path: string }
   | { type: 'reveal'; id?: string }
@@ -109,6 +110,13 @@ function reduce(state: State, action: Action): State {
     case 'workspace': {
       const add = !!action.path && !state.workspaces.some(folder => folder.path === action.path)
       return { ...state, workspace: action.path, currentId: null,
+        workspaces: add ? [...state.workspaces, { path: action.path, name: folderName(action.path) }] : state.workspaces,
+        revision: state.revision + Number(add) }
+    }
+    case 'restoreWorkspace': {
+      const add = !!action.path && !state.workspaces.some(folder => folder.path === action.path)
+      const latest = state.conversations.filter(item => item.workspace === action.path).sort(byRecent)[0]
+      return { ...state, workspace: action.path, currentId: latest?.id ?? null,
         workspaces: add ? [...state.workspaces, { path: action.path, name: folderName(action.path) }] : state.workspaces,
         revision: state.revision + Number(add) }
     }
@@ -243,6 +251,10 @@ export interface Chat {
   activityAt: number
   historyBusy: boolean
   historyError: string | undefined
+  /** True once the startup mode has been decided; gates the first paint. */
+  restored: boolean
+  /** One-off hint when the remembered workspace is gone. */
+  restoreNotice: string | undefined
   rewind: (index: number) => Promise<string | undefined>
   approvals: Approval[]
   /** The current conversation's pick, or the one a new conversation will take. */
@@ -331,6 +343,39 @@ export function useChat(bridge: Bridge | null): Chat {
       for (const off of unsubscribe) off()
     }
   }, [bridge])
+
+  const [restore, setRestore] = useState<{ done: boolean; notice?: string }>({ done: false })
+
+  /* 启动时恢复上次的模式；等会话加载完再决定，避免先渲染 Chat 再跳到 Code。 */
+  useEffect(() => {
+    if (bridge === null || !state.loaded || restore.done) return
+    let alive = true
+    void bridge.settings().then(async (settings) => {
+      const workspace = settings.lastWorkspace ?? ''
+      if (settings.restoreLastMode === false || settings.lastMode !== 'code') {
+        if (alive) setRestore({ done: true })
+        return
+      }
+      const usable = workspace === '' || await bridge.workspaceExists(workspace).catch(() => false)
+      if (!alive) return
+      if (usable) dispatch({ type: 'restoreWorkspace', path: workspace })
+      setRestore({ done: true, notice: usable ? undefined : t.restoreWorkspaceMissing(workspace) })
+    }, () => {
+      if (alive) setRestore({ done: true })
+    })
+    return () => { alive = false }
+  }, [bridge, state.loaded, restore.done])
+
+  /* 模式一变化就写盘，异常退出也能恢复；启动恢复完成前不写，避免覆盖记录。 */
+  const savedUi = useRef<string | null>(null)
+  useEffect(() => {
+    if (bridge === null || !state.loaded || !restore.done) return
+    const mode = state.workspace === null ? 'chat' : 'code'
+    const key = `${mode}\n${state.workspace ?? ''}`
+    if (savedUi.current === key) return
+    savedUi.current = key
+    bridge.saveUiState(mode, state.workspace ?? '')
+  }, [bridge, restore.done, state.loaded, state.workspace])
 
   const saved = useRef(0)
   useEffect(() => {
@@ -503,6 +548,8 @@ export function useChat(bridge: Bridge | null): Chat {
     running: current !== undefined && state.running[current.id] !== undefined,
     historyBusy: !!current && historyStatus[current.id]?.pending === true,
     historyError: current ? historyStatus[current.id]?.error : undefined,
+    restored: restore.done,
+    restoreNotice: restore.notice,
     rewind,
     activityAt: current ? state.running[current.id]?.activityAt ?? 0 : 0,
     approvals: state.approvals,

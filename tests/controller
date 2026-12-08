@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""Protocol and CLI smoke tests for gxde-ai-controller."""
+import json
+import os
+import subprocess
+import sys
+
+binary = sys.argv[1]
+
+status = json.loads(subprocess.check_output([binary, "status"], text=True))
+assert len(status["loadAverage"]) == 3
+assert status["loadAverageWindowSeconds"] == [60, 300, 900]
+assert "MemTotal" in status["memoryBytes"]
+
+def run_mcp(requests):
+    proc = subprocess.Popen([binary, "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE, text=True)
+    stdout, _ = proc.communicate("\n".join(json.dumps(item) for item in requests) + "\n", timeout=5)
+    assert proc.returncode == 0
+    return [json.loads(line) for line in stdout.strip().splitlines()]
+
+request = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+response, unknown, invalid = run_mcp([
+    request,
+    {"jsonrpc": "2.0", "id": 2, "method": "unknown/method"},
+    {"jsonrpc": "1.0", "id": 3, "method": "ping"},
+])
+tools = {tool["name"]: tool for tool in response["result"]["tools"]}
+assert set(tools) == {"get_system_status", "get_wallpaper", "open_control_center", "set_wallpaper"}
+assert tools["get_system_status"]["annotations"]["readOnlyHint"] is True
+assert tools["set_wallpaper"]["annotations"]["readOnlyHint"] is False
+assert unknown["error"]["code"] == -32601
+assert invalid["error"]["code"] == -32600
+assert subprocess.run([binary, "--version", "unexpected"], capture_output=True).returncode == 2
+print("PASS controller: procfs status, CLI validation, and MCP protocol declarations")

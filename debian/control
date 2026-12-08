@@ -57,8 +57,16 @@ Depends: ${shlibs:Depends}, ${misc:Depends},
          qml6-module-qtquick-layouts,
          qml6-module-qtquick-window,
          gxde-ai-core (>= 1.0.2-beta1),
-         gxde-k9 (>= 2.0.0)
+         gxde-k9 (>= 2.0.0),
+         gxde-ai-controller (= ${binary:Version})
 Recommends: fcitx5-frontend-qt6
 Description: GXDE AI See - 小埃同学
  GXDE 桌面的 AI 助手：传送门、内容工厂、待办与小埃同学对话。
  支持拖拽暂存、原生 drop 到目标窗口，以及基于 GXDE AI Core 的流式对话与工具调用。
+
+Package: gxde-ai-controller
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: GXDE AI Controller
+ Bounded local command-line and stdio MCP interface for AI See, providing
+ read-only system status, Control Center navigation and wallpaper operations.

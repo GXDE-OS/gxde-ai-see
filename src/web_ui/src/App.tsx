@@ -46,6 +46,8 @@ export function App() {
     bridge?.closeNativePanel()
   }, [bridge])
   const code = chat.workspace !== null
+  /* 等启动模式恢复完成再渲染，避免先显示 Chat 再跳到 Code。 */
+  const ready = bridge === null || chat.restored
   const previousMode = useRef(code)
   useLayoutEffect(() => {
     if (previousMode.current === code) return
@@ -232,6 +234,10 @@ export function App() {
 
   const approval = chat.approvals.find(item => item.conversationId === chat.current?.id)
 
+  if (!ready) {
+    return <div ref={frameElement} className={clsx(frame.frame, local.frame)} aria-busy="true" />
+  }
+
   return (
     <div ref={frameElement} className={clsx(frame.frame, local.frame)} style={{ gridTemplateColumns: `${SIDEBAR_WIDTH}px minmax(0, 1fr) 0px` }}>
       <div className={clsx(frame.sidebarCol, local.sidebarCol)}>
@@ -290,7 +296,7 @@ export function App() {
               />
             </>
           )}
-          notice={chat.historyError ?? notice}
+          notice={chat.historyError ?? chat.restoreNotice ?? notice}
           focusRequest={focusRequest}
           sendOnEnter={sendOnEnter}
           onAttach={bridge === null ? undefined : pickAttachments}

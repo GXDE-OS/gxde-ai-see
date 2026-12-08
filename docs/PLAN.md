@@ -349,6 +349,7 @@ interface org.gxde.Portal
 - MCP 用 `QProcess` + JSON-RPC 2.0（stdio），协议与 DSH 对齐。
 - UI 参考 DSH Web：左侧会话栏、消息流、底部输入框、设置。
 - 后续：skill、DSH 定制发行、让聊天修改自身配置（安装 skill 等）。
+- GXDE OS 桌面操作以独立 `gxde-ai-controller` 子包提供固定 CLI 与 stdio MCP；Chat 使用的 skill 仅描述边界与操作流程，不代理任意系统命令。
 
 ### 9.3 GXDE AI Core 后端
 

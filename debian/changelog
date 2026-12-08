@@ -1,10 +1,11 @@
-gxde-ai-see (1.0.7~beta3) unstable; urgency=medium
+gxde-ai-see (1.0.8~beta1) unstable; urgency=medium
 
+  * 新增 gxde-ai-controller 子包，为 Chat 提供受限 CLI 和 MCP 桌面能力
+  * 内置 GXDE OS skill，支持系统状态、控制中心导航和壁纸操作
   * 随包安装 FlakeWM Wayland 电脑控制 Skill 和原生客户端，并自动注册
-  * 将记忆管理器嵌入右侧面板
-  * 按视口挂载长会话内容，降低渲染内存占用
+  * 将记忆管理器嵌入右侧面板，按视口加载长会话内容以降低渲染内存占用
 
- -- CharOfString <root@charofstring.cc>  Sun, 06 Dec 2026 09:43:17 -0600
+ -- shenmo <shenmo@spark-app.store>  Tue, 08 Dec 2026 21:52:54 +0800
 
 gxde-ai-see (1.0.7~beta2) unstable; urgency=medium
 
