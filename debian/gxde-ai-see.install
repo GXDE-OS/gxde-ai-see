@@ -1,6 +1,7 @@
 usr/bin/gxde-ai-see
 usr/bin/gxde-ai-mem-mgr
 usr/lib/gxde-ai-see/
+usr/libexec/gxde-ai-see/
 usr/share/applications/
 usr/share/icons/
 usr/share/gxde-k9/
