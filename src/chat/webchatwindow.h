@@ -17,6 +17,7 @@ class WebChatWindow : public QObject
 
 public:
     explicit WebChatWindow(QObject *parent = nullptr);
+    ~WebChatWindow() override;
 
     /* Active the window for "ask AI" section */
     void activateForAsk();

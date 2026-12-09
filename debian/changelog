@@ -1,3 +1,10 @@
+gxde-ai-see (1.0.8~beta3) unstable; urgency=medium
+
+  * 新增 Chat 独立托盘，支持显示窗口及退出 Chat
+  * 退出 Chat 时停止 AI Core 并销毁 WebEngine 页面以释放内存，保留传送门和待办
+
+ -- shenmo <shenmo@spark-app.store>  Wed, 09 Dec 2026 21:44:44 +0800
+
 gxde-ai-see (1.0.8~beta2) unstable; urgency=medium
 
   * 修复 gxde-ai-see 包遗漏 Wayland 电脑控制客户端 input_client 导致的打包失败

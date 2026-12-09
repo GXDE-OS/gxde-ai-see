@@ -48,6 +48,9 @@
 
 ### 💬 小埃同学 Chat
 
+- 启动 Chat 后显示独立托盘图标；关闭窗口会隐藏到托盘，点击图标或右键「显示 Chat」可恢复。
+  右键「退出 Chat」会停止正在运行的对话和 AI Core，销毁 Chat 窗口及 WebEngine 页面以释放内存；
+  传送门、暂存区和待办继续工作，需要时可从启动器或「问问小埃」重新打开 Chat。
 - 后端是 [GXDE AI Core](https://gitee.com/GXDE-OS)（`gxde-ai-core --acp`，ACP 协议）：
   每个对话对应一个 AI Core 会话，由它负责模型调用、上下文压缩和工具执行。
 - 账号用 AI Core 的供应商账号（DeepSeek、Kimi、通义等预设，或自定义 OpenAI 兼容 /

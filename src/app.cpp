@@ -4,6 +4,7 @@
 #include "app.h"
 
 #include "chat/webchatwindow.h"
+#include "chat/aicore.h"
 #include "config.h"
 #include "portal/portalclient.h"
 #include "portal/dragwatcher.h"
@@ -256,10 +257,51 @@ void App::togglePanel()
 
 void App::showChatWindow()
 {
+    ensureChatTray();
     if (!m_chatWindow) {
         m_chatWindow = new WebChatWindow(this);
     }
     m_chatWindow->activateForAsk();
+}
+
+void App::ensureChatTray()
+{
+    if (m_chatTray) {
+        return;
+    }
+    const QIcon icon = QIcon::fromTheme(QStringLiteral("gxde-ai-see"),
+        QIcon(QStringLiteral("/usr/share/icons/hicolor/256x256/apps/gxde-ai-see.png")));
+    m_chatTray = new QSystemTrayIcon(icon, this);
+    m_chatTray->setToolTip(tr("小埃同学"));
+    auto *menu = new QMenu;
+    // QSystemTrayIcon does not take ownership of its context menu.
+    connect(m_chatTray, &QObject::destroyed, menu, &QObject::deleteLater);
+    menu->addAction(tr("显示 Chat"), this, &App::showChatWindow);
+    menu->addSeparator();
+    menu->addAction(tr("退出 Chat"), this, &App::exitChat);
+    m_chatTray->setContextMenu(menu);
+    connect(m_chatTray, &QSystemTrayIcon::activated, this,
+            [this](QSystemTrayIcon::ActivationReason reason) {
+                if (reason == QSystemTrayIcon::Trigger ||
+                    reason == QSystemTrayIcon::DoubleClick) {
+                    showChatWindow();
+                }
+            });
+    m_chatTray->show();
+}
+
+void App::exitChat()
+{
+    // Drain Core callbacks while their ChatClient/bridge receivers still exist.
+    // The shared portal/todo daemon stays alive; the next ask recreates Chat.
+    AiCore::instance()->stop();
+    delete m_chatWindow;
+    m_chatWindow = nullptr;
+    if (m_chatTray) {
+        m_chatTray->hide();
+        m_chatTray->deleteLater();
+        m_chatTray = nullptr;
+    }
 }
 
 /* 内容工厂里新建待办：只有待办窗口还没打开时才弹出来，

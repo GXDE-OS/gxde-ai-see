@@ -1,5 +1,10 @@
 # 更新日志
 
+## 1.0.8~beta3 — 2026-12-09
+
+- 新增 Chat 独立托盘，支持恢复窗口及右键「退出 Chat」 · shenmo <shenmo@spark-app.store>
+- 退出 Chat 时停止 AI Core 并销毁 WebEngine 页面以释放内存，传送门与待办继续运行 · shenmo <shenmo@spark-app.store>
+
 ## 1.0.2~beta12 — 2026-11-30
 
 - 修复从「GXDE 待办」托盘退出时误关闭传送门；现在仅退出待办托盘，传送门与 Chat 继续后台运行 · shenmo <shenmo@spark-app.store>

@@ -92,6 +92,23 @@ WebChatWindow::WebChatWindow(QObject *parent)
     }
 }
 
+WebChatWindow::~WebChatWindow()
+{
+    // QQmlApplicationEngine owns the root window. Destroy it before QObject
+    // deletes the bridge and memory manager referenced by the QML objects.
+    if (auto *engine = findChild<QQmlApplicationEngine *>(QString(), Qt::FindDirectChildrenOnly)) {
+        delete engine;
+    }
+    if (m_notificationId) {
+        QDBusMessage close = QDBusMessage::createMethodCall(
+            QStringLiteral("org.freedesktop.Notifications"),
+            QStringLiteral("/org/freedesktop/Notifications"),
+            QStringLiteral("org.freedesktop.Notifications"), QStringLiteral("CloseNotification"));
+        close << m_notificationId;
+        QDBusConnection::sessionBus().send(close);
+    }
+}
+
 void WebChatWindow::activateForAsk()
 {
     if (!m_window)

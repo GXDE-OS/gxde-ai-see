@@ -42,12 +42,15 @@ private:
     void addTodoEntry();
     void ensureTray();
     void showChatWindow();
+    void ensureChatTray();
+    void exitChat();
 
     StagingModel *m_model = nullptr;
     PortalPanel *m_panel = nullptr;
     TodoWindow *m_todoWindow = nullptr;
     WebChatWindow *m_chatWindow = nullptr;
     QSystemTrayIcon *m_tray = nullptr;
+    QSystemTrayIcon *m_chatTray = nullptr;
     bool m_trayHintShown = false;
     QLocalServer *m_server = nullptr;
     bool m_daemon = false;
