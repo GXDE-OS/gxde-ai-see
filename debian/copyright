@@ -95,3 +95,151 @@ Files: skills/gxde-wayland-computer-control/references/gxde-ai-input-use-v1.xml
 Copyright: Not specified in the supplied protocol
 License: Expat
 Comment: The supplied FlakeWM protocol declares SPDX-License-Identifier: MIT.
+
+Files: lib/README.md
+       lib/README.zh.md
+Copyright: 2026 GXDE OS Team
+License: GPL-3.0-or-later
+ On Debian systems, the complete text of the GNU General Public License
+ version 3 can be found in "/usr/share/common-licenses/GPL-3".
+
+Files: lib/ZCode/*
+Copyright: 2026 Z.AI Co., Ltd
+License: Apache-2.0
+ On Debian systems, the complete text of the Apache License version 2.0
+ can be found in "/usr/share/common-licenses/Apache-2.0".
+Comment: Vendored upstream ZCode v4.2.0 (commit 82a618d43999f50b22115cfba5d602ec2c6b9e8b).
+ Complete license, notice and third-party inventory files are preserved in
+ lib/ZCode/LICENSE, lib/ZCode/NOTICE.md, lib/ZCode/THIRD-PARTY-NOTICES.md,
+ and lib/ZCode/third-party/. Trademarks and logos under lib/ZCode/public/logo/
+ are not licensed for reuse under Apache-2.0 Section 6.
+
+Files: lib/ZCode/packages/ui/src/components/ui/*
+       lib/ZCode/packages/ui/src/styles.css
+Copyright: 2023 shadcn
+           2026 Z.AI Co., Ltd
+License: Expat and Apache-2.0
+Comment: Upstream shadcn/ui components (MIT) with ZCode adaptations (Apache-2.0),
+ recorded in lib/ZCode/third-party/copied-components.json.
+
+Files: lib/ZCode/packages/ui/src/components/ai-elements/*
+       lib/ZCode/.agents/skills/ai-elements/*
+Copyright: 2023 Vercel, Inc.
+           2026 Z.AI Co., Ltd
+License: Apache-2.0
+ On Debian systems, the complete text of the Apache License version 2.0
+ can be found in "/usr/share/common-licenses/Apache-2.0".
+
+Files: lib/ZCode/.agents/skills/agent-browser/*
+       lib/ZCode/.agents/skills/dogfood/*
+Copyright: Vercel Labs (agent-browser contributors)
+           2026 Z.AI Co., Ltd
+License: Apache-2.0
+ On Debian systems, the complete text of the Apache License version 2.0
+ can be found in "/usr/share/common-licenses/Apache-2.0".
+
+Files: lib/ZCode/apps/zcode-cli/packages/core/src/tool/handlers/generated/bash-command-registry.ts
+Copyright: 2021 Hercules Labs Inc. (Fig)
+           2026 Z.AI Co., Ltd
+License: Expat and Apache-2.0
+
+Files: lib/ZCode/packages/desktop/src/renderer/public/material-icons/*
+       lib/ZCode/packages/web/public/material-icons/*
+Copyright: 2025 Material Extensions
+License: Expat
+
+Files: lib/ZCode/packages/rpc/src/*
+       lib/ZCode/packages/rpc/examples/*
+       lib/ZCode/packages/shared/src/zcode-protocol-v4/wire-codec.ts
+Copyright: 2015-present Microsoft Corporation
+           2026 Z.AI Co., Ltd
+License: Expat and Apache-2.0
+
+Files: lib/ZCode/packages/ui/src/lib/builtinSkillI18n.ts
+       lib/ZCode/apps/zcode-cli/packages/superpowers-plugin/LICENSE
+Copyright: 2025 Jesse Vincent
+           2026 Z.AI Co., Ltd
+License: Expat and Apache-2.0
+
+Files: lib/ZCode/.agents/skills/react-best-practices/*
+Copyright: Vercel (vercel-labs/agent-skills)
+License: Expat
+Comment: Upstream README and SKILL.md declare MIT license without a
+ standalone LICENSE file in the referenced upstream commit, as documented
+ in lib/ZCode/third-party/README.md.
+
+Files: lib/ZCode/docs/knip/docs/*
+Copyright: 2022-2025 Lars Kappert
+License: ISC
+Comment: Full upstream ISC license text is preserved verbatim in
+ lib/ZCode/docs/knip/docs/LICENSE.
+
+Files: lib/ZCode/docs/knip/docs/public/fonts/SourceSansPro-Regular.otf
+       lib/ZCode/docs/knip/docs/src/fonts/6xK3dSBYKcSV-LCoeQqfX1RYOo3qOK7lujVj9w.woff2
+       lib/ZCode/docs/knip/docs/src/fonts/6xKwdSBYKcSV-LCoeQqfX1RYOo3qPZYokSds18S0xR41.woff2
+       lib/ZCode/docs/knip/docs/src/fonts/6xKwdSBYKcSV-LCoeQqfX1RYOo3qPZZMkids18S0xR41.woff2
+       lib/ZCode/docs/knip/docs/src/fonts/6xKydSBYKcSV-LCoeQqfX1RYOo3ik4zwlxdu3cOWxw.woff2
+Copyright: 2010-2018 Adobe Systems Incorporated
+License: OFL-1.1
+Comment: Full SIL Open Font License 1.1 texts are preserved verbatim in
+ lib/ZCode/docs/knip/docs/licenses/SourceSansPro-2.020-LICENSE.txt and
+ lib/ZCode/docs/knip/docs/licenses/SourceSansPro-2.045-1.095-LICENSE.txt.
+
+Files: lib/ZCode/docs/knip/docs/src/fonts/hack-regular-subset.woff2
+Copyright: 2018 Source Foundry Authors
+           2003 Bitstream, Inc.
+License: Expat and Bitstream-Vera
+Comment: DejaVu project contributions are in the public domain. Full notice
+ and license texts are preserved verbatim in
+ lib/ZCode/docs/knip/docs/licenses/Hack-3.003-LICENSE.md.
+
+Files: lib/ZCode/apps/zcode-cli/packages/design-plugin/skills/design/design-resources/*
+Copyright: nexu-io/open-design contributors
+           2026 Z.AI Co., Ltd
+License: Apache-2.0
+ On Debian systems, the complete text of the Apache License version 2.0
+ can be found in "/usr/share/common-licenses/Apache-2.0".
+
+Files: lib/ZCode/apps/zcode-cli/packages/design-plugin/skills/design/design-resources/skills/brand-guidelines/*
+       lib/ZCode/apps/zcode-cli/packages/design-plugin/skills/design/design-resources/skills/frontend-design/*
+Copyright: Anthropic (anthropics/skills)
+License: Apache-2.0
+ On Debian systems, the complete text of the Apache License version 2.0
+ can be found in "/usr/share/common-licenses/Apache-2.0".
+
+Files: lib/ZCode/apps/zcode-cli/packages/design-plugin/skills/design/design-resources/LICENSE-html-ppt
+       lib/ZCode/apps/zcode-cli/packages/design-plugin/skills/design/design-resources/design-skeletons/html-ppt-course-module/*
+       lib/ZCode/apps/zcode-cli/packages/design-plugin/skills/design/design-resources/design-skeletons/html-ppt-hermes-cyber-terminal/*
+       lib/ZCode/apps/zcode-cli/packages/design-plugin/skills/design/design-resources/design-skeletons/html-ppt-pitch-deck/*
+Copyright: 2026 lewis <sudolewis@gmail.com>
+License: Expat
+
+Files: lib/ZCode/apps/zcode-cli/packages/design-plugin/skills/design/design-resources/design-skeletons/html-ppt-zhangzara-*/*
+       lib/ZCode/apps/zcode-cli/packages/design-plugin/skills/design/design-resources/skills/frontend-slides/*
+Copyright: 2025-2026 Zara Zhang
+License: Expat
+
+Files: lib/ZCode/apps/zcode-cli/packages/design-plugin/skills/design/design-resources/skills/design-consultation/*
+       lib/ZCode/apps/zcode-cli/packages/design-plugin/skills/design/design-resources/skills/design-review/*
+       lib/ZCode/apps/zcode-cli/packages/design-plugin/skills/design/design-resources/skills/plan-design-review/*
+Copyright: 2026 Garry Tan
+License: Expat
+
+Files: lib/ZCode/apps/zcode-cli/packages/design-plugin/skills/design/design-resources/skills/taste-skill/*
+       lib/ZCode/apps/zcode-cli/packages/design-plugin/skills/design/design-resources/design-skeletons/html-ppt-taste-*/*
+       lib/ZCode/apps/zcode-cli/packages/design-plugin/skills/design/design-resources/design-skeletons/web-prototype-taste-*/*
+Copyright: 2026 Leonxlnx
+License: Expat
+
+Files: lib/ZCode/apps/zcode-cli/dependencies/native-search/*
+Copyright: 2015-2025 Tavian Barnes and bfs contributors
+           Genivia, Inc. (ugrep)
+           Andrew Gallant (ripgrep)
+License: 0BSD and BSD-3-Clause and (Expat or Unlicense)
+Comment: Prebuilt binary archives for bfs, ugrep, and ripgrep. Detailed
+ component versions, upstream source URLs, and preserved license texts
+ (including PCRE2, Oniguruma, zstd BSD-3-Clause, musl, and GCC Runtime
+ Library Exception 3.1 notices) are stored in
+ lib/ZCode/third-party/native-search/sources.json and
+ lib/ZCode/third-party/native-search/licenses/. Note that Debian DFSG
+ source packages should strip or rebuild prebuilt binary archives from source.

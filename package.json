@@ -1,0 +1,11 @@
+{
+  "name": "gxde-ai-see",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "prepare": "husky && git config push.autoSetupRemote true"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7"
+  }
+}

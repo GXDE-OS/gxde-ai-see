@@ -46,3 +46,6 @@ arch/*
 # Memory management
 bin/memory_management/.idea/*
 bin/memory_management/build/*
+
+# NodeJS (root husky tooling)
+/node_modules/
