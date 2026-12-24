@@ -1,3 +1,9 @@
+gxde-ai-see (1.0.9~beta2) unstable; urgency=medium
+
+  * 修复从托盘拉起后仍然黑屏的问题
+
+ -- CharOfString <root@charofstring.cc>  Thu, 24 Dec 2026 10:23:28 -0600
+
 gxde-ai-see (1.0.9~beta1) unstable; urgency=medium
 
   [ CharOfString ]
