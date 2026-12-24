@@ -52,6 +52,8 @@ public:
     static QString workspace();
 
     bool running() const;
+    /** Whether a new prompt continues a failed or cancelled turn of its session. */
+    bool resumesInterrupted() const { return m_resumesInterrupted; }
     void start();
     void stop();
 
@@ -97,6 +99,7 @@ private:
     QByteArray m_buffer;
     QString m_stderrPath;
     bool m_initialized = false;
+    bool m_resumesInterrupted = false;
     int m_nextId = 1;
     QHash<int, Callback> m_callbacks;
     /* requests waiting for the initialize handshake */

@@ -91,7 +91,7 @@ signals:
                   const QString &status, const QJsonValue &content, const QJsonValue &rawInput);
     /** \a key identifies the request for answerPermission(). */
     void permissionRequested(const QString &key, const AiCorePermission &request);
-    /** The request disappeared without an answer from here (cancelled turn). */
+    /** The request was settled without the user (cancelled turn, switch to yolo). */
     void permissionDropped(const QString &key);
     void finished(const QString &stopReason);
     void failed(const QString &error);
@@ -132,6 +132,8 @@ private:
                 const QJsonArray &blocks, int syncedAfter, bool retry = false);
     void endTurn();
     void dropPermissions();
+    /** Approve what \a sessionId asked before it switched to yolo; AI Core does not ask again. */
+    void allowPending(const QString &sessionId);
     void handleUpdate(const QString &sessionId, const QJsonObject &update);
     void handlePermission(const AiCorePermission &request);
     QJsonArray mcpServers() const;
@@ -142,6 +144,7 @@ private:
     /* the running turn */
     QString m_turnConversation;
     QString m_turnSession;
+    int m_turnSynced = 0; // messages the session has seen once this turn is over
     QString m_turnEffort;
     int m_turnToken = 0;
     bool m_turnCode = false;

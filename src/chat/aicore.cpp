@@ -187,11 +187,16 @@ void AiCore::start()
 
     /* the handshake jumps the queue: everything else waits for it */
     const int id = m_nextId++;
-    m_callbacks.insert(id, [this](const QJsonValue &, const QString &error) {
+    m_callbacks.insert(id, [this](const QJsonValue &result, const QString &error) {
         if (!error.isEmpty()) {
             failPending(error);
             return;
         }
+        m_resumesInterrupted = result.toObject().value(QStringLiteral("agentCapabilities")).toObject()
+                                   .value(QStringLiteral("_meta")).toObject()
+                                   .value(QStringLiteral("gxde-ai-core")).toObject()
+                                   .value(QStringLiteral("sessions")).toObject()
+                                   .value(QStringLiteral("resumesInterrupted")).toBool();
         registerBundledSkills();
     });
     const QJsonObject extensions{ { QStringLiteral("askUser"), true } };

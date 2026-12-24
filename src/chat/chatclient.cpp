@@ -3,6 +3,7 @@
 
 #include "chatclient.h"
 
+#include <QRegularExpression>
 #include <QFileInfo>
 #include <QStandardPaths>
 #include <QUuid>
@@ -76,6 +77,15 @@ QString sessionContext(const QVector<ChatMessage> &earlier)
     
     return context + QStringLiteral("\n\n---\n") + QObject::tr("用户的新消息：") +
            QLatin1Char('\n');
+}
+
+/** Whether a session is still usable after \a error; a history the provider refuses would fail forever. */
+bool keepsSession(const QString &error)
+{
+    static const QRegularExpression lost(
+        QStringLiteral("HTTP 4(00|13|22)\\b|context window|Session not found"),
+        QRegularExpression::CaseInsensitiveOption);
+    return !lost.match(error).hasMatch();
 }
 
 }
@@ -410,6 +420,7 @@ void ChatClient::prompt(const QString &conversationId, const QString &sessionId,
 {
     const int token = m_turnToken;
     m_turnSession = sessionId;
+    m_turnSynced = syncedAfter;
     QJsonObject params{ { QStringLiteral("sessionId"), sessionId }, { QStringLiteral("prompt"), blocks } };
     QJsonObject meta;
     if (retry) meta.insert(QStringLiteral("gxde-ai-core/retry"), true);
@@ -440,7 +451,9 @@ void ChatClient::prompt(const QString &conversationId, const QString &sessionId,
                 const bool interrupted = error.trimmed() == QStringLiteral("terminated") ||
                     error.contains(QStringLiteral("Provider stream ended before a completion marker"));
                 auto it = m_sessions.find(conversationId);
-                if (interrupted && it != m_sessions.end() && it->id == sessionId) {
+                const bool resumable = interrupted ||
+                    (AiCore::instance()->resumesInterrupted() && keepsSession(error));
+                if (resumable && it != m_sessions.end() && it->id == sessionId) {
                     // Keep completed tool rounds available when the user sends “continue”.
                     it->synced = syncedAfter;
                 } else {
@@ -454,7 +467,7 @@ void ChatClient::prompt(const QString &conversationId, const QString &sessionId,
                 result.toObject().value(QStringLiteral("stopReason")).toString();
             auto it = m_sessions.find(conversationId);
             if (it != m_sessions.end() && it->id == sessionId) {
-                if (stopReason == QStringLiteral("cancelled")) {
+                if (stopReason == QStringLiteral("cancelled") && !AiCore::instance()->resumesInterrupted()) {
                     m_sessions.erase(it);
                 } else {
                     it->synced = syncedAfter;
@@ -484,7 +497,15 @@ void ChatClient::cancel()
     }
 
     dropPermissions();
-    m_sessions.remove(m_turnConversation);
+    /* AI Core keeps the finished tool rounds of a cancelled turn, so the next message can go on from there */
+    const auto session = m_sessions.find(m_turnConversation);
+    if (session != m_sessions.end()) {
+        if (!m_turnSession.isEmpty() && session->id == m_turnSession && AiCore::instance()->resumesInterrupted()) {
+            session->synced = m_turnSynced;
+        } else {
+            m_sessions.erase(session);
+        }
+    }
     endTurn();
 }
 
@@ -517,15 +538,58 @@ void ChatClient::setMode(const QString &modeId)
     m_mode = modeId;
     Config::instance()->set(QStringLiteral("chat/approvalMode"), modeId);
     Config::instance()->sync();
+    QStringList sessionIds;
     for (const Session &session : std::as_const(m_sessions)) {
+        sessionIds.append(session.id);
+    }
+    /* an account change forgets the sessions, the running turn still uses its own */
+    if (!m_turnSession.isEmpty() && !sessionIds.contains(m_turnSession)) {
+        sessionIds.append(m_turnSession);
+    }
+    for (const QString &sessionId : std::as_const(sessionIds)) {
         AiCore::instance()->call(QStringLiteral("session/set_mode"),
-                                 { { QStringLiteral("sessionId"), session.id },
+                                 { { QStringLiteral("sessionId"), sessionId },
                                    { QStringLiteral("modeId"), modeId } },
-                                 [this, modeId](const QJsonValue &, const QString &error) {
-                                     if (!error.isEmpty() && m_mode == modeId) {
+                                 [this, sessionId, modeId](const QJsonValue &, const QString &error) {
+                                     if (m_mode != modeId) {
+                                         return;
+                                     }
+                                     if (!error.isEmpty()) {
                                          Q_EMIT settingFailed(tr("权限模式切换失败：%1").arg(AiCore::friendlyError(error)));
+                                         return;
+                                     }
+                                     if (modeId == QStringLiteral("yolo")) {
+                                         allowPending(sessionId);
                                      }
                                  });
+    }
+}
+
+void ChatClient::allowPending(const QString &sessionId)
+{
+    const QHash<QString, AiCorePermission> pending = m_permissions;
+    for (auto it = pending.constBegin(); it != pending.constEnd(); ++it) {
+        /* questions want the user's own answer in every mode */
+        if (it->sessionId != sessionId || !it->questions.isEmpty()) {
+            continue;
+        }
+        QString allow;
+        bool always = false;
+        for (const QJsonObject &option : it->options) {
+            const QString kind = option.value(QStringLiteral("kind")).toString();
+            if (kind == QStringLiteral("allow_once") && allow.isEmpty()) {
+                allow = option.value(QStringLiteral("optionId")).toString();
+            }
+            always = always || kind == QStringLiteral("allow_always");
+        }
+        /* approving a plan is a decision too: it comes as "other" and cannot be allowed for good */
+        const bool plan = !always &&
+            it->toolCall.value(QStringLiteral("kind")).toString() == QStringLiteral("other");
+        if (allow.isEmpty() || plan) {
+            continue;
+        }
+        answerPermission(it.key(), allow);
+        Q_EMIT permissionDropped(it.key());
     }
 }
 

@@ -48,6 +48,8 @@ struct Step
     std::function<void()> alongside = {};
     bool expectInterrupted = false;
     bool retry = false;
+    /* leaves the request unanswered and switches to yolo instead */
+    std::function<void()> switchOnPermission = {};
 };
 
 struct TitleCase
@@ -103,7 +105,7 @@ int main(int argc, char *argv[])
         return 77;
     }
 
-    const QString testsDir = QStringLiteral(TESTS_DIR);
+    const QString testsDir = QDir(QStringLiteral(TESTS_DIR)).absolutePath();
     QProcess server;
     server.start(QStringLiteral("python3"), { testsDir + QStringLiteral("/api/fake_openai.py") });
     int port = 0;
@@ -174,6 +176,10 @@ int main(int argc, char *argv[])
     QString shellCommand, shellOutput;
     QVector<Step> steps;
     int stepsUsers = -1;
+    int current = -1;
+    int permissions = 0;
+    int droppedPermissions = 0;
+    std::function<void()> next;
 
     steps.append(Step{
         QStringLiteral("shell input and terminal output survive ACP and native signals"), QStringLiteral("shell-details"),
@@ -368,6 +374,31 @@ int main(int argc, char *argv[])
             return text.contains(QStringLiteral("完成")) ? QString()
                                                           : QStringLiteral("answer: ") + text;
         } });
+    for (const bool forgotten : { false, true }) {
+        Step step{
+            forgotten ? QStringLiteral("switching to yolo reaches a running turn whose session was reset")
+                      : QStringLiteral("switching to yolo settles the pending approval"),
+            forgotten ? QStringLiteral("switch-reset") : QStringLiteral("switch-pending"),
+            { user(QStringLiteral("shell while switching")) },
+            QStringLiteral("default"),
+            false,
+            [&](const QString &text, int permissions) -> QString {
+                if (permissions != 1 || droppedPermissions != 1) {
+                    return QStringLiteral("asked %1 times, dropped %2").arg(permissions).arg(droppedPermissions);
+                }
+                return text.contains(QStringLiteral("完成")) ? QString()
+                                                              : QStringLiteral("answer: ") + text;
+            } };
+        step.switchOnPermission = [&, forgotten]() {
+            /* an account change does the same in the middle of a turn */
+            if (forgotten) client.resetSessions();
+            client.setMode(QStringLiteral("yolo"));
+            QTimer::singleShot(10000, &app, [&, at = current]() {
+                if (current == at) client.cancel(), finish(false, steps.at(at).name + QStringLiteral(": still waiting")), next();
+            });
+        };
+        steps.append(step);
+    }
     steps.append(Step{
         QStringLiteral("cancelling while approval is pending"),
         QStringLiteral("c4"),
@@ -385,6 +416,26 @@ int main(int argc, char *argv[])
         [&](const QString &text, int) -> QString {
             return text.contains(QStringLiteral("replay=")) ? QString()
                                                             : QStringLiteral("answer: ") + text;
+        } });
+    steps.append(Step{
+        QStringLiteral("cancelling a tool to continue later"),
+        QStringLiteral("c4-resume"),
+        { user(QStringLiteral("shell then resume")) },
+        QStringLiteral("default"),
+        true,
+        {} });
+    steps.append(Step{
+        QStringLiteral("the message after a cancel continues the same session"),
+        QStringLiteral("c4-resume"),
+        { user(QStringLiteral("shell then resume")), assistant(QString()),
+          user(QStringLiteral("resume interrupted")) },
+        QStringLiteral("default"),
+        false,
+        [&](const QString &text, int) -> QString {
+            /* an older AI Core gets a rebuilt session without the tool round */
+            const QString expected = AiCore::instance()->resumesInterrupted()
+                ? QStringLiteral("retained tools=1") : QStringLiteral("retained tools=0");
+            return text == expected ? QString() : QStringLiteral("answer: ") + text;
         } });
     steps.append(Step{
         QStringLiteral("reasoning streams as thoughts, apart from the answer"),
@@ -490,10 +541,7 @@ int main(int argc, char *argv[])
                          });
     };
 
-    int current = -1;
     QString text;
-    int permissions = 0;
-    std::function<void()> next;
 
     QString streamId, checkpointText;
     QObject::connect(&client, &ChatClient::streamState, [&](const QString &id, const QString &phase) {
@@ -504,6 +552,7 @@ int main(int argc, char *argv[])
             text = checkpointText;
         }
     });
+    QObject::connect(&client, &ChatClient::permissionDropped, [&](const QString &) { ++droppedPermissions; });
     QObject::connect(&client, &ChatClient::plan, [&](const QJsonArray &entries) { taskPlans.append(entries); });
     QObject::connect(&client, &ChatClient::delta, [&](const QString &chunk) { text += chunk; });
     QObject::connect(&client, &ChatClient::thought,
@@ -531,6 +580,10 @@ int main(int argc, char *argv[])
                          out << "  permission for "
                              << request.toolCall.value(QStringLiteral("title")).toString() << "\n";
                          const Step &step = steps.at(current);
+                         if (step.switchOnPermission) {
+                             step.switchOnPermission();
+                             return;
+                         }
                          if (step.cancelOnPermission) {
                              client.cancel();
                              /* nothing may come back for the cancelled turn */
@@ -600,6 +653,7 @@ int main(int argc, char *argv[])
         taskPlans.clear();
         childProgress.clear();
         permissions = 0;
+        droppedPermissions = 0;
         out << "step " << step.name << "\n";
         out.flush();
         client.setMode(step.mode);
