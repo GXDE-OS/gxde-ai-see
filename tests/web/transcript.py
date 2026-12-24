@@ -38,7 +38,7 @@ messages = []
 for i in range(600):
     messages.extend([{'role': 'user', 'content': f'question {i}', 'time': i + 1}, {'role': 'assistant', 'content': f'answer {i}\n\n' + '\n'.join((f'paragraph {j} **bold** $x^2$' for j in range(12))) + '\n```python\nprint(42)\n```', 'time': i + 1}])
 toolparts = [{'type': 'tool', 'id': f'tool-{i}', 'kind': 'execute', 'title': f'command {i}', 'command': f'echo TOOL-{i}', 'status': 'completed', 'output': [{'type': 'text', 'text': 'output ' + str(i) + ' data' * 100}]} for i in range(1000)]
-store = {'version': 1, 'conversations': [{'id': 'long', 'title': 'long', 'updatedAt': 1, 'messages': messages}, {'id': 'tools', 'title': 'tools', 'updatedAt': 2, 'messages': [{'role': 'user', 'content': 'run tools'}, {'role': 'assistant', 'content': '', 'parts': toolparts}]}]}
+store = {'version': 1, 'conversations': [{'id': 'long', 'title': 'long', 'updatedAt': 1, 'messages': messages}, {'id': 'live', 'title': 'live', 'updatedAt': 3, 'messages': []}, {'id': 'tools', 'title': 'tools', 'updatedAt': 2, 'messages': [{'role': 'user', 'content': 'run tools'}, {'role': 'assistant', 'content': '', 'parts': toolparts}]}]}
 call('/goog/cdp/execute', {'cmd': 'Page.addScriptToEvaluateOnNewDocument', 'params': {'source': "window.gxdeLanguage='en-US';localStorage.setItem('gxde-dev-chat'," + json.dumps(json.dumps(store)) + ');'}})
 try:
     call('/url', {'url': os.environ.get('GXDE_TEST_UI_URL', 'http://127.0.0.1:19787')})
@@ -58,10 +58,10 @@ try:
     js("document.querySelector('[data-conversation-scroll]').scrollTop=1e9")
     wait("document.body.innerText.includes('answer 599')")
     js("Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'))")
-    wait("document.querySelectorAll('[data-transcript-mounted]').length === 0")
+    time.sleep(0.5)
+    assert js("return document.body.innerText.includes('answer 599')"), 'a hidden page comes back blank'
     js("Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'))")
-    wait("document.body.innerText.includes('answer 599')")
-    print('PASS: hidden page releases row DOM and restores on visibility')
+    print('PASS: a hidden page keeps the rows in view')
     js("document.querySelector('[data-session-id=tools]').click()")
     wait("document.body.innerText.includes('command 999')")
     assert js("return document.querySelectorAll('[data-transcript-mounted]').length") < 100
@@ -71,6 +71,25 @@ try:
     wait("document.body.innerText.includes('command 0')")
     assert js("return document.body.innerText.includes('TOOL-999')"), 'expanded shell lost state'
     print('PASS: 1000-tool single reply bounded DOM, expanded command/output preserved')
+    # A window in the background draws no frames, so observers stay silent.
+    js("document.querySelector('[data-session-id=live]').click()")
+    wait("document.querySelector('textarea')")
+    js("window.gxdeBridge.then(raw=>{raw.send=()=>{};})")
+    js("const i=document.querySelector('textarea');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(i,'go');i.dispatchEvent(new Event('input',{bubbles:true}))")
+    js("document.querySelector('textarea').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))")
+    wait("document.querySelector('[data-chat-flow-kind=user]')")
+    js("IntersectionObserver.prototype.observe=()=>{}")
+    js("for(let i=0;i<60;i++){gxdeDev.emit('delta','live','background '+i);gxdeDev.emit('toolCall','live','t'+i,'step '+i,'execute','completed',null,null)}")
+    wait("document.body.innerText.includes('step 59')")
+    assert js("return document.body.innerText.includes('background 59')"), 'rows of a background turn are blank'
+    assert js("return document.querySelectorAll('[data-transcript-mounted]').length") < 40
+    print('PASS: a turn in the background has its last rows ready, and only those')
+    js("window.steps=[];const body=document.querySelector('[data-chat-flow]');let n=0;window.pump=setInterval(()=>{for(let k=0;k<8;k++)gxdeDev.emit('delta','live',(n++%12?'word '+n+' **bold** $x^2$ ':'\\n\\n'))},4)")
+    time.sleep(6)
+    sent = js("clearInterval(window.pump);return true")
+    time.sleep(1.5)
+    assert js("const rows=[...document.querySelectorAll('[data-chat-flow-kind=assistant]')];return rows.at(-1).innerText.length") > 500, 'a long reply stopped rendering'
+    print('PASS: a fast long reply keeps up')
     print('PASS: 1200-message history bounded DOM, tail follows, old rows remount, return to bottom')
 finally:
     request('DELETE', url)

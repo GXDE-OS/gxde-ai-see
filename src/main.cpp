@@ -44,6 +44,14 @@ int main(int argc, char *argv[])
     }
 
     QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
+    /* The page renders streamed replies again and again.  On a machine with
+     * plenty of memory V8 lets hundreds of megabytes of the leftovers pile up;
+     * this makes it collect them early. */
+    QByteArray chromiumFlags = qgetenv("QTWEBENGINE_CHROMIUM_FLAGS");
+    if (!chromiumFlags.contains("--js-flags")) {
+        chromiumFlags += " --js-flags=--optimize-for-size";
+        qputenv("QTWEBENGINE_CHROMIUM_FLAGS", chromiumFlags.trimmed());
+    }
     QtWebEngineQuick::initialize();
     Application app(argc, argv);
     app.setOrganizationName(QStringLiteral("GXDE"));

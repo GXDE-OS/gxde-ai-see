@@ -3,6 +3,7 @@ import type {
   Answers, AskQuestion, BillingRequest, Bridge, ChatMessage, Conversation, ConversationStore, PermissionOption, Provider, StopReason, ToolCall, ToolCallStatus, TaskEntry, TaskStatus,
 } from '../ipc/bridge'
 import { appendReasoning, appendText, closeReply, updateTool } from './reply'
+import { StreamBuffer } from './streamBuffer'
 import { t } from './strings'
 
 export interface Approval {
@@ -284,11 +285,18 @@ export function useChat(bridge: Bridge | null): Chat {
     if (bridge === null) return
     let alive = true
     const now = Date.now
+    const activity = new Map<string, number>()
+    const buffer = new StreamBuffer((kind, id, text) => {
+      const append = kind === 'delta' ? appendText : appendReasoning
+      dispatch({ type: 'stream', id, time: now(), update: (reply, time) => append(reply, text, time) })
+    })
     const unsubscribe = [
       bridge.on('streamState', (id, streamId, phase) => {
+        buffer.flush()
         dispatch({ type: 'streamState', id, streamId, phase, time: now() })
       }),
       bridge.on('plan', (id, entries) => {
+        buffer.flush()
         const statuses: TaskStatus[] = ['pending', 'in_progress', 'completed', 'blocked', 'cancelled']
         const taskPlan: TaskEntry[] = entries.filter(entry => entry && typeof entry.content === 'string').map(entry => {
           const value = entry._meta?.['gxde-ai-core/taskStatus'] ?? entry.status
@@ -298,9 +306,10 @@ export function useChat(bridge: Bridge | null): Chat {
         dispatch({ type: 'stream', id, time: now(), update: reply => ({ ...reply, taskPlan }) })
       }),
       bridge.on('delta', (id, text) => {
-        dispatch({ type: 'stream', id, time: now(), update: (reply, time) => appendText(reply, text, time) })
+        buffer.push('delta', id, text)
       }),
       bridge.on('contextUsage', (id, used, size, cost) => {
+        buffer.flush()
         const request = cost?.billing?.request
         if (request?.id) dispatch({ type: 'billing', id, request })
         dispatch({ type: 'stream', id, time: now(), update: reply => {
@@ -311,24 +320,32 @@ export function useChat(bridge: Bridge | null): Chat {
         } })
       }),
       bridge.on('thought', (id, text) => {
-        dispatch({ type: 'stream', id, time: now(), update: (reply, time) => appendReasoning(reply, text, time) })
+        buffer.push('thought', id, text)
       }),
       bridge.on('toolCall', (id, toolCallId, title, kind, status: ToolCallStatus, content, rawInput) => {
+        buffer.flush()
         dispatch({ type: 'stream', id, time: now(), update: (reply, time) => updateTool(reply, toolCallId, title, kind, status, content, time, rawInput) })
       }),
       bridge.on('activity', (id) => {
-        dispatch({ type: 'activity', id, time: now() })
+        // Sent with every few characters, and each one renders the page.
+        const time = now()
+        if (time - (activity.get(id) ?? 0) < 1000) return
+        activity.set(id, time)
+        dispatch({ type: 'activity', id, time })
       }),
       bridge.on('permissionRequested', (conversationId, key, toolCall, options, questions) => {
+        buffer.flush()
         dispatch({ type: 'ask', approval: { key, conversationId, toolCall, options, questions } })
       }),
       bridge.on('permissionDropped', (key) => {
         dispatch({ type: 'drop', key, time: now() })
       }),
       bridge.on('finished', (id, stopReason) => {
+        buffer.flush()
         dispatch({ type: 'end', id, time: now(), stopReason })
       }),
       bridge.on('failed', (id, error) => {
+        buffer.flush()
         dispatch({ type: 'end', id, time: now(), error })
       }),
       bridge.on('turnRevealRequested', (id) => {
@@ -341,6 +358,7 @@ export function useChat(bridge: Bridge | null): Chat {
     return () => {
       alive = false
       for (const off of unsubscribe) off()
+      buffer.dispose()
     }
   }, [bridge])
 

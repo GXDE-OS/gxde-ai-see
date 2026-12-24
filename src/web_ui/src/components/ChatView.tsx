@@ -37,6 +37,8 @@ import { Thinking } from './Thinking'
 import local from './ChatView.module.css'
 
 const FOLLOW_SLACK = 32
+/** Rows at the end that stay mounted; more than fill a window. */
+const PINNED_ROWS = 12
 
 interface Action {
   label: string
@@ -163,11 +165,11 @@ function UserMessage({ text, time, onEdit, onRewind, onFork }: {
   )
 }
 
-function AssistantMessage({ text }: { text: string }) {
+function AssistantMessage({ text, pinned }: { text: string; pinned: boolean }) {
   return (
     <div className={am.root}>
       <div className={am.body}>
-        <Markdown text={text} />
+        <Markdown text={text} pinned={pinned} />
       </div>
     </div>
   )
@@ -183,17 +185,18 @@ function TurnTail({ text, time, actions }: { text: string; time: number | undefi
 
 type FlowKind = 'user' | 'assistant' | 'reasoning' | 'tool' | 'notice' | 'turn-tail'
 
-function FlowItem({ kind, children }: { kind: FlowKind; children: ReactNode }) {
+function FlowItem({ kind, pinned, children }: { kind: FlowKind; pinned: boolean; children: ReactNode }) {
   return (
-    <TranscriptRow className={cv.flowItem} kind={kind} group={kind === 'assistant' ? 'response' : undefined}>
+    <TranscriptRow className={cv.flowItem} data-chat-flow-kind={kind} data-chat-group-part={kind === 'assistant' ? 'response' : undefined} pinned={pinned}>
       {children}
     </TranscriptRow>
   )
 }
 
 /** One reply's rows; a fragment, since flow items must stay direct children of the column. */
-const Reply = memo(function Reply({ message, live, onRetry, onFork }: {
+const Reply = memo(function Reply({ message, last, live, onRetry, onFork }: {
   message: ChatMessage
+  last: boolean
   live: boolean
   onRetry: (() => void) | undefined
   onFork: () => void
@@ -207,22 +210,23 @@ const Reply = memo(function Reply({ message, live, onRetry, onFork }: {
   return (
     <>
       {parts.map((part, at) => {
+        const pinned = last && parts.length - at <= PINNED_ROWS
         if (part.type === 'reasoning') {
           return (
-            <FlowItem key={at} kind="reasoning">
+            <FlowItem key={at} kind="reasoning" pinned={pinned}>
               <Thinking text={part.text} running={live && part.endedAt === undefined} />
             </FlowItem>
           )
         }
         if (part.type === 'tool') {
-          return <FlowItem key={at} kind="tool"><div className={cv.callRow}><ToolRow part={part} turnRunning={live} /></div></FlowItem>
+          return <FlowItem key={at} kind="tool" pinned={pinned}><div className={cv.callRow}><ToolRow part={part} turnRunning={live} /></div></FlowItem>
         }
-        return <FlowItem key={at} kind="assistant"><AssistantMessage text={part.text} /></FlowItem>
+        return <FlowItem key={at} kind="assistant" pinned={pinned}><AssistantMessage text={part.text} pinned={pinned} /></FlowItem>
       })}
       {!live && (stopReason !== undefined || error !== undefined) && (
-        <FlowItem kind="notice"><ReplyNotice stopReason={stopReason} error={error} /></FlowItem>
+        <FlowItem kind="notice" pinned={last}><ReplyNotice stopReason={stopReason} error={error} /></FlowItem>
       )}
-      {!live && <FlowItem kind="turn-tail"><TurnTail text={text} time={message.time} actions={actions} /></FlowItem>}
+      {!live && <FlowItem kind="turn-tail" pinned={last}><TurnTail text={text} time={message.time} actions={actions} /></FlowItem>}
     </>
   )
 })
@@ -315,7 +319,7 @@ export function ChatView({ messages, running, activityAt, waiting, scroller, onR
               {messages.map((message, index) => {
                 if (message.role === 'user') {
                   return (
-                    <FlowItem key={index} kind="user">
+                    <FlowItem key={index} kind="user" pinned={index >= messages.length - 2}>
                       <UserMessage
                         text={message.content}
                         time={message.time}
@@ -333,6 +337,7 @@ export function ChatView({ messages, running, activityAt, waiting, scroller, onR
                   <Reply
                     key={index}
                     message={message}
+                    last={index === messages.length - 1}
                     live={running && index === messages.length - 1}
                     onRetry={onRetry && messages[index - 1]?.role === 'user' && (message.error === undefined || index === messages.length - 1) ? () => {
                       onRetry(index)

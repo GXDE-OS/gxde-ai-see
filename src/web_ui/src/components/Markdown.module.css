@@ -51,11 +51,18 @@
   line-height: 22px;
 }
 
-.root > :first-child {
+/* A piece of a long reply; its margins count towards the height it leaves behind. */
+.chunk {
+  display: flow-root;
+}
+
+.root > :first-child,
+.root > .chunk:first-child > :first-child {
   margin-top: 0;
 }
 
-.root > :last-child {
+.root > :last-child,
+.root > .chunk:last-child > :last-child {
   margin-bottom: 0;
 }
 

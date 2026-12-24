@@ -2,7 +2,7 @@
  * Message Markdown after LibreChat's Markdown, MarkdownComponents and
  * CodeBlock (MIT, Copyright (c) 2026 LibreChat).
  */
-import { isValidElement, memo, useCallback, useDeferredValue, useEffect, useRef, useState } from 'react'
+import { isValidElement, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import clsx from 'clsx'
 import ReactMarkdown from 'react-markdown'
@@ -15,10 +15,13 @@ import 'katex/dist/katex.min.css'
 import copyIcon from '../assets/icons/copy.svg'
 import unwrapIcon from '../assets/icons/unwrap.svg'
 import wrapIcon from '../assets/icons/wrap.svg'
+import { markdownChunks } from '../chat/markdownChunks'
 import { t } from '../chat/strings'
 import { writeClipboard } from '../vendor/dsh/primitives/clipboard.ts'
 import { IconCheckOutlineRegular } from '../vendor/dsh/primitives/icons/index.tsx'
+import { TranscriptViewportContext } from '../chat/transcriptViewport'
 import { MaskIcon } from './MaskIcon'
+import { TranscriptRow } from './TranscriptViewport'
 import css from './Markdown.module.css'
 
 const REMARK: Options['remarkPlugins'] = [remarkGfm, remarkMath]
@@ -94,14 +97,25 @@ const COMPONENTS: Components = {
   },
 }
 
-export const Markdown = memo(function Markdown({ text, compact = false }: { text: string; compact?: boolean }) {
-  // Streaming re-parses the whole reply, so let typing and scrolling go first.
-  const source = useDeferredValue(text)
+/** A piece that is done is not parsed again while the reply grows. */
+const Chunk = memo(function Chunk({ text }: { text: string }) {
+  return <ReactMarkdown remarkPlugins={REMARK} rehypePlugins={REHYPE} components={COMPONENTS}>{text}</ReactMarkdown>
+})
+
+/** Near enough to keep the scroll bar steady until the piece has been seen. */
+const estimate = (chunk: string) => chunk.split('\n').length * 24
+
+export const Markdown = memo(function Markdown({ text, compact = false, pinned = false }: { text: string; compact?: boolean; pinned?: boolean }) {
+  const chunks = useMemo(() => markdownChunks(text), [text])
+  const viewport = useContext(TranscriptViewportContext)
   return (
     <div className={clsx(css.root, compact && css.compact)}>
-      <ReactMarkdown remarkPlugins={REMARK} rehypePlugins={REHYPE} components={COMPONENTS}>
-        {source}
-      </ReactMarkdown>
+      {chunks.length === 1 ? <Chunk text={text} /> : chunks.map((chunk, at) => (
+        <TranscriptRow key={at} className={css.chunk} pinned={pinned && chunks.length - at <= 3} height={viewport?.heights.get(chunk) ?? estimate(chunk)}
+          onHeight={(height) => { if (at < chunks.length - 1) viewport?.heights.set(chunk, height) }}>
+          <Chunk text={chunk} />
+        </TranscriptRow>
+      ))}
     </div>
   )
 })
