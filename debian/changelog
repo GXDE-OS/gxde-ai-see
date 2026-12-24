@@ -1,3 +1,14 @@
+gxde-ai-see (1.0.9~beta1) unstable; urgency=medium
+
+  [ CharOfString ]
+  * 修复加载长对话时内存占用大的问题
+  * 修复最小化后黑屏的问题
+
+  [ gfdgd_xi ]
+  * 在GXDE OS Skill中新增「推荐使用aptss代替apt」条目
+
+ -- CharOfString <root@charofstring.cc>  Wed, 23 Dec 2026 23:37:21 -0600
+
 gxde-ai-see (1.0.8~beta3) unstable; urgency=medium
 
   * 新增 Chat 独立托盘，支持显示窗口及退出 Chat
