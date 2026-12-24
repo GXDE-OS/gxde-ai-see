@@ -42,6 +42,12 @@ window.gxdeBridge = new Promise(function (resolve) {
             if (document.body)
                 document.body.toggleAttribute('data-ds-dark-theme', appearance.dark);
         }
+        function applyAway() {
+            if (!document.documentElement) return;
+            document.documentElement.toggleAttribute('data-gxde-away', appearance.away);
+            window.dispatchEvent(new Event('gxde-away'));
+        }
+        appearance.awayChanged.connect(applyAway);
         appearance.darkChanged.connect(applyAppearance);
         appearance.backdropChanged.connect(applyAppearance);
         if (document.readyState === 'loading')

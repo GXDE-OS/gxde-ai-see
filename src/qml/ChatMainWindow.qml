@@ -49,6 +49,7 @@ GX.GXMainWindow {
         id: appearance
         readonly property bool dark: GX.GxdeTheme.isDark
         readonly property bool backdrop: window.windowBackground.isSet
+        readonly property bool away: !window.visible || window.visibility === Window.Minimized
     }
 
     Component.onCompleted: {
@@ -260,7 +261,9 @@ GX.GXMainWindow {
         id: view
         objectName: "chatWebView"
         anchors.fill: parent
-        visible: window.visible && window.visibility !== Window.Minimized
+        // Stays visible with the window hidden: Chromium drops the picture of a
+        // hidden page after a while, and the window would come back black.  The
+        // page saves work by itself, see appearance.away.
         backgroundColor: appearance.backdrop ? "transparent" : GX.GxdePalette.window
         focus: window.activePanel === "chat"
         webChannel: channel
