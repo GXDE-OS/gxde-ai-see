@@ -8,6 +8,8 @@
 
 #include "config.h"
 
+#include <DPlatformWindowHandle>
+
 #include <QCloseEvent>
 #include <QContextMenuEvent>
 #include <QMenu>
@@ -161,8 +163,14 @@ TodoWindow::TodoWindow(TodoModel *model, QWidget *parent)
     setAttribute(Qt::WA_TranslucentBackground);
     setAttribute(Qt::WA_ShowWithoutActivating);
     setMaskColor(QColor(24, 24, 28, 190));
-    setBlurRectXRadius(16);
-    setBlurRectYRadius(16);
+    // 修复有透明圆角的问题
+    setBlurRectXRadius(0);
+    setBlurRectYRadius(0);
+    if (!QGuiApplication::platformName().startsWith(QLatin1String("wayland"))) {
+        Dtk::Widget::DPlatformWindowHandle handle(this);
+        handle.setWindowRadius(0);
+        handle.setBorderWidth(0);
+    }
     setFixedWidth(kWidth);
 
     m_rightMargin = Config::instance()->getInt(QStringLiteral("todo/rightMargin"), 16);
