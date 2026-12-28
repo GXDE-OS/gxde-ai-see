@@ -24,6 +24,13 @@
   line-height: 18px;
 }
 
+.disclaimer {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}
+
 .card.card {
   border-radius: 8px;
 }

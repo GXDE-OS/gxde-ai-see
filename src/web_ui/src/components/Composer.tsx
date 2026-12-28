@@ -109,7 +109,7 @@ export function Composer({ variant, text, onTextChange, running = false, onSend,
   const empty = text.trim() === ''
   const canSend = !empty || attachments.length > 0
   const submit = () => {
-    if (running || !canSend || onSend === undefined) return
+    if (!canSend || onSend === undefined) return
     onSend(text)
     onTextChange('')
   }
@@ -212,17 +212,17 @@ export function Composer({ variant, text, onTextChange, running = false, onSend,
             {tools}
           </div>
           <div className={ib.trailing}>
-            {running
-              ? (
+            {running && (
                   <button type="button" className={clsx(ib.primary, local.send)} aria-label={t.stop} onMouseDown={keepFocus} onClick={onStop}>
                     {STOP_GLYPH}
                   </button>
-                )
-              : (
+            )}
+            {(!running || canSend) && (
                   <button
                     type="button"
                     className={clsx(ib.primary, local.send)}
-                    aria-label={t.send}
+                    aria-label={running ? tr("加入队列") : t.send}
+                    title={running ? tr("加入队列，本次回复完成后发送") : undefined}
                     disabled={!canSend || onSend === undefined}
                     onMouseDown={keepFocus}
                     onClick={submit}
@@ -234,7 +234,9 @@ export function Composer({ variant, text, onTextChange, running = false, onSend,
         </div>
       </div>
       <div className={ib.dock} data-composer-dock>
-        {notice !== undefined && <span className={local.notice}>{notice}</span>}
+        {notice !== undefined
+          ? <span className={local.notice}>{notice}</span>
+          : variant === 'composer' && <span className={local.disclaimer} data-disclaimer>{tr("请仔细核对信息，上述回答未必正确无误。")}</span>}
       </div>
     </ComposerFrame>
   )

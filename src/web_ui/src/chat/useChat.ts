@@ -24,7 +24,23 @@ function folderName(path: string) {
   return path.split('/').filter(Boolean).at(-1) || '/'
 }
 
+/** Written during a reply, to be sent once it is done. */
+export interface QueuedMessage {
+  id: string
+  content: string
+}
+
+interface Queue {
+  items: QueuedMessage[]
+  /** The last reply was stopped or failed: wait for the user. */
+  held: boolean
+}
+
 interface RunningTurn {
+  /** Started from the queue, not by the user just now. */
+  queued?: boolean
+  /** Stopped only to make way for the queue's first message. */
+  sendNext?: boolean
   activityAt: number
   checkpoint?: { streamId: string; reply: ChatMessage }
 }
@@ -37,6 +53,8 @@ interface State {
   currentId: string | null
   running: Record<string, RunningTurn>
   approvals: Approval[]
+  /** By conversation; without empty ones. */
+  queues: Record<string, Queue>
   /** The last pick, for conversations not started yet. */
   draftProvider: Provider | undefined
   /** Bumped by every change worth writing to chat.json. */
@@ -60,7 +78,10 @@ type Action =
   | { type: 'add'; conversation: Conversation }
   | { type: 'truncate'; id: string; index: number; time: number }
   | { type: 'resume'; id: string; time: number }
-  | { type: 'start'; conversation: Conversation }
+  | { type: 'start'; conversation: Conversation; queued?: string }
+  | { type: 'enqueue'; id: string; message: QueuedMessage }
+  | { type: 'dequeue'; id: string; messageId: string }
+  | { type: 'sendNext'; id: string; messageId: string }
   | { type: 'stream'; id: string; time: number; update: (reply: ChatMessage, time: number) => ChatMessage }
   | { type: 'activity'; id: string; time: number }
   | { type: 'ask'; approval: Approval }
@@ -77,8 +98,26 @@ function updateReply(state: State, id: string, update: (reply: ChatMessage) => C
   })
 }
 
+function setQueue(queues: State['queues'], id: string, change: (queue: Queue) => Queue): State['queues'] {
+  const { [id]: queue, ...others } = queues
+  const next = change(queue ?? { items: [], held: false })
+  return next.items.length === 0 ? others : { ...others, [id]: next }
+}
+
 function reduce(state: State, action: Action): State {
   switch (action.type) {
+    case 'enqueue':
+      return { ...state, queues: setQueue(state.queues, action.id, queue => ({ ...queue, items: [...queue.items, action.message] })) }
+    case 'dequeue':
+      return { ...state, queues: setQueue(state.queues, action.id, queue => ({ ...queue, items: queue.items.filter(item => item.id !== action.messageId) })) }
+    case 'sendNext': {
+      const turn = state.running[action.id]
+      return { ...state,
+        running: turn ? { ...state.running, [action.id]: { ...turn, sendNext: true } } : state.running,
+        queues: setQueue(state.queues, action.id, queue => ({ held: false,
+          items: [...queue.items.filter(item => item.id === action.messageId), ...queue.items.filter(item => item.id !== action.messageId)] })),
+      }
+    }
     case 'truncate':
       return { ...state, revision: state.revision + 1,
         conversations: state.conversations.map(item => item.id === action.id
@@ -90,7 +129,8 @@ function reduce(state: State, action: Action): State {
         const { error: _error, stopReason: _stopReason, time: _time, ...content } = reply
         return content
       })
-      return { ...state, conversations, running: { ...state.running, [action.id]: { activityAt: action.time } }, revision: state.revision + 1 }
+      return { ...state, conversations, running: { ...state.running, [action.id]: { activityAt: action.time } }, revision: state.revision + 1,
+        queues: setQueue(state.queues, action.id, queue => ({ ...queue, held: false })) }
     }
     case 'streamState': {
       const turn = state.running[action.id]
@@ -131,6 +171,7 @@ function reduce(state: State, action: Action): State {
         workspaces: state.workspaces.filter(folder => folder.path !== action.path),
         conversations: state.conversations.filter(session => session.workspace !== action.path),
         running: Object.fromEntries(Object.entries(state.running).filter(([id]) => !state.conversations.some(session => session.id === id && session.workspace === action.path))),
+        queues: Object.fromEntries(Object.entries(state.queues).filter(([id]) => !state.conversations.some(session => session.id === id && session.workspace === action.path))),
         approvals: state.approvals.filter(approval => !state.conversations.some(session => session.id === approval.conversationId && session.workspace === action.path)),
         workspace: active ? '' : state.workspace,
         currentId: active ? null : state.currentId,
@@ -173,6 +214,7 @@ function reduce(state: State, action: Action): State {
         ...state,
         conversations: state.conversations.filter(conversation => !action.ids.includes(conversation.id)),
         running: Object.fromEntries(Object.entries(state.running).filter(([id]) => !action.ids.includes(id))),
+        queues: Object.fromEntries(Object.entries(state.queues).filter(([id]) => !action.ids.includes(id))),
         approvals: state.approvals.filter(approval => !action.ids.includes(approval.conversationId)),
         currentId: state.currentId !== null && action.ids.includes(state.currentId) ? null : state.currentId,
         revision: state.revision + 1,
@@ -184,10 +226,14 @@ function reduce(state: State, action: Action): State {
       const next = {
         ...state,
         conversations: [action.conversation, ...others],
-        currentId: action.conversation.id,
+        // A queued message goes out wherever the user is by now.
+        currentId: action.type === 'start' && action.queued !== undefined ? state.currentId : action.conversation.id,
         revision: state.revision + 1,
       }
-      return action.type === 'add' ? next : { ...next, running: { ...state.running, [action.conversation.id]: { activityAt: action.conversation.updatedAt } } }
+      return action.type === 'add' ? next : { ...next,
+        running: { ...state.running, [action.conversation.id]: { activityAt: action.conversation.updatedAt, queued: action.queued !== undefined } },
+        queues: setQueue(state.queues, action.conversation.id, queue => ({ held: false, items: queue.items.filter(item => item.id !== action.queued) })),
+      }
     }
     case 'billing':
       if (!state.running[action.id]) return state
@@ -227,6 +273,8 @@ function reduce(state: State, action: Action): State {
         ...state,
         conversations: conversations.sort(byRecent),
         running,
+        queues: setQueue(state.queues, action.id, queue => ({ ...queue,
+          held: action.error !== undefined || (action.stopReason !== 'end_turn' && turn.sendNext !== true) })),
         approvals: state.approvals.filter(approval => approval.conversationId !== action.id),
         revision: state.revision + 1,
       }
@@ -235,7 +283,7 @@ function reduce(state: State, action: Action): State {
 }
 
 const INITIAL: State = {
-  workspace: null, workspaces: [], loaded: false, conversations: [], currentId: null, running: {}, approvals: [], draftProvider: undefined, revision: 0,
+  workspace: null, workspaces: [], loaded: false, conversations: [], currentId: null, running: {}, approvals: [], queues: {}, draftProvider: undefined, revision: 0,
 }
 
 export interface Chat {
@@ -267,6 +315,16 @@ export interface Chat {
   remove: (ids: string[]) => void
   /** Undefined outside the host. */
   send: ((text: string, title?: string) => void) | undefined
+  /** The current conversation's messages waiting for its reply to finish. */
+  queue: QueuedMessage[]
+  /** The queue waits for the user, after a stopped or failed reply. */
+  queueHeld: boolean
+  /** The current reply was started by the queue. */
+  startedByQueue: boolean
+  enqueue: (text: string) => void
+  dequeue: (messageId: string) => void
+  /** Send a queued message now, stopping the reply in progress. */
+  sendQueued: (messageId: string) => void
   /** Answer the user message before index again. */
   retry: (index: number) => void
   /** Replace the user message at index and answer from there. */
@@ -431,12 +489,34 @@ export function useChat(bridge: Bridge | null): Chat {
   const current = state.conversations.find(conversation => conversation.id === state.currentId)
 
   // Answers the last message of history, which must be the user's.
-  const start = useCallback((base: Conversation, history: ChatMessage[]) => {
+  const start = useCallback((base: Conversation, history: ChatMessage[], queued?: string) => {
     if (bridge === null || state.running[base.id] || historyPending.current.has(base.id)) return
     const time = Date.now()
-    dispatch({ type: 'start', conversation: { ...base, updatedAt: time, messages: [...history, { role: 'assistant', content: '' }] } })
+    dispatch({ type: 'start', ...(queued === undefined ? {} : { queued }), conversation: { ...base, updatedAt: time, messages: [...history, { role: 'assistant', content: '' }] } })
     bridge.send(base.id, history.map(({ role, content }) => ({ role, content })), base.provider, base.workspace)
   }, [bridge, state.running])
+
+  useEffect(() => {
+    for (const [id, { items, held }] of Object.entries(state.queues)) {
+      const conversation = state.conversations.find(item => item.id === id)
+      if (held || state.running[id] || conversation === undefined) continue
+      start(conversation, [...conversation.messages, { role: 'user', content: items[0]!.content, time: Date.now() }], items[0]!.id)
+    }
+  }, [start, state.conversations, state.queues, state.running])
+
+  const currentId = current?.id
+  const enqueue = useCallback((text: string) => {
+    const content = text.trim()
+    if (currentId !== undefined && content !== '') dispatch({ type: 'enqueue', id: currentId, message: { id: crypto.randomUUID(), content } })
+  }, [currentId])
+  const dequeue = useCallback((messageId: string) => {
+    if (currentId !== undefined) dispatch({ type: 'dequeue', id: currentId, messageId })
+  }, [currentId])
+  const sendQueued = useCallback((messageId: string) => {
+    if (currentId === undefined || historyPending.current.has(currentId)) return
+    dispatch({ type: 'sendNext', id: currentId, messageId })
+    if (state.running[currentId]) bridge?.cancel(currentId)
+  }, [bridge, currentId, state.running])
 
   const send = useCallback((text: string, title?: string) => {
     const content = text.trim()
@@ -579,6 +659,12 @@ export function useChat(bridge: Bridge | null): Chat {
     rename,
     remove,
     send: bridge === null ? undefined : send,
+    queue: (current && state.queues[current.id]?.items) ?? [],
+    queueHeld: !!current && state.queues[current.id]?.held === true,
+    startedByQueue: !!current && state.running[current.id]?.queued === true,
+    enqueue,
+    dequeue,
+    sendQueued,
     retry,
     edit,
     fork,

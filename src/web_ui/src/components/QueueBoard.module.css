@@ -1,0 +1,72 @@
+/* Same card as the task board. */
+.board {
+  align-self: center;
+  box-sizing: border-box;
+  width: calc(100% - 2 * var(--dsh-composer-side-clearance, 16px));
+  max-width: var(--dsh-composer-card-max-width);
+  min-width: 0;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: 14px;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-secondary);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 3%);
+  font-size: 13px;
+  line-height: 20px;
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 24px;
+  font-size: 12px;
+}
+.list {
+  max-height: 152px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  scrollbar-width: thin;
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+}
+.text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.files { flex: none; font-size: 12px; }
+.actions { display: flex; flex: none; gap: 2px; }
+.actions button, .resume {
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.actions button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+}
+.resume { padding: 2px 8px; color: var(--gxde-row-selected-accent); }
+.actions button:hover, .resume:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.actions button:focus-visible, .resume:focus-visible { outline: 2px solid var(--gxde-row-selected-accent); outline-offset: -2px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .board, .item { animation: queue-enter 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+}
+@keyframes queue-enter { from { opacity: 0; transform: translateY(6px); } }

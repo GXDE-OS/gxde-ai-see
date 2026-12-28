@@ -15,6 +15,9 @@ import { ChatView } from './ChatView'
 import { TaskBoard } from './TaskBoard'
 import { Composer, HeroShell } from './Composer'
 import { conversationTopic } from '../chat/topic'
+import type { QueuedMessage } from '../chat/useChat'
+import type { QueueActions } from './QueueBoard'
+import { QueueBoard } from './QueueBoard'
 import type { ComposerAttachment } from './Composer'
 import local from './ConversationPanel.module.css'
 
@@ -86,6 +89,10 @@ export interface ConversationPanelProps {
   onRemoveAttachment?: (path: string) => void
   onSend: ((text: string) => void) | undefined
   onStop: () => void
+  startedByQueue: boolean
+  queue: QueuedMessage[]
+  queueHeld: boolean
+  queueActions: QueueActions
   onAnswer: (key: string, optionId: string, answers?: Record<string, string>) => void
   onRewind: (index: number) => void
   onRetry: (index: number) => void
@@ -94,7 +101,7 @@ export interface ConversationPanelProps {
 }
 
 export function ConversationPanel({
-  accountBilling, workspaceName, conversation, running, historyBusy, activityAt, approval, draft, onDraftChange, tools, notice, focusRequest, sendOnEnter, onAttach, onPasteImages, attachments, onRemoveAttachment, onSend, onStop, onAnswer, onRetry, onEdit, onRewind, onFork,
+  accountBilling, workspaceName, conversation, running, historyBusy, activityAt, approval, draft, onDraftChange, tools, notice, focusRequest, sendOnEnter, onAttach, onPasteImages, attachments, onRemoveAttachment, onSend, onStop, startedByQueue, queue, queueHeld, queueActions, onAnswer, onRetry, onEdit, onRewind, onFork,
 }: ConversationPanelProps) {
   const hero = conversation === undefined
   const phase = hero ? 'hero' : 'active'
@@ -164,6 +171,7 @@ export function ConversationPanel({
               <ChatView
                 messages={conversation.messages}
                 running={running}
+                startedByQueue={startedByQueue}
                 activityAt={activityAt}
                 waiting={approval !== undefined}
                 scroller={scroller}
@@ -178,6 +186,7 @@ export function ConversationPanel({
             <div className={clsx(cr.composerStack, hero && cr.composerHero, approval !== undefined && local.approvalStack)}>
               {hero && <div className={local.pageEnter}>{workspaceName !== null ? <h2 className={local.codeTitle}>Code · {workspaceName}</h2> : <HeroShell />}</div>}
               {tasks.length > 0 && <TaskBoard key={conversation?.id} entries={tasks} running={running} />}
+              {queue.length > 0 && <QueueBoard key={`queue-${conversation?.id}`} items={queue} held={queueHeld} running={running} {...queueActions} />}
               {approval !== undefined
                 ? (
                     <>

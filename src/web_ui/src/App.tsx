@@ -232,9 +232,18 @@ export function App() {
   const send = sendChat && ((text: string) => {
     setNotice(undefined)
     // 附件仍然按界面约定写成标记行，native 侧发送时转成真正的 ACP 附件
-    sendChat(joinAttachments(text, attachments), chat.current === undefined ? askTitle : undefined)
+    const content = joinAttachments(text, attachments)
+    if (chat.running) chat.enqueue(content)
+    else sendChat(content, chat.current === undefined ? askTitle : undefined)
     clearDraft()
   })
+
+  /** Put a sent or queued message back into the composer. */
+  const restoreMessage = (content: string) => {
+    const message = splitAttachments(content)
+    if (message.text !== '') insert(message.text)
+    addAttachments(message.attachments)
+  }
 
   const approval = chat.approvals.find(item => item.conversationId === chat.current?.id)
 
@@ -310,12 +319,22 @@ export function App() {
           onRemoveAttachment={removeAttachment}
           onSend={send}
           onStop={chat.stop}
+          startedByQueue={chat.startedByQueue}
+          queue={chat.queue}
+          queueHeld={chat.queueHeld}
+          queueActions={{
+            onSendNow: chat.sendQueued,
+            onRemove: chat.dequeue,
+            onEdit: (id) => {
+              const message = chat.queue.find(item => item.id === id)
+              if (message === undefined) return
+              chat.dequeue(id)
+              restoreMessage(message.content)
+            },
+          }}
           onAnswer={chat.answer}
           onRewind={index => { void chat.rewind(index).then(text => {
-            if (text === undefined) return
-            const message = splitAttachments(text)
-            if (message.text !== '') insert(message.text)
-            addAttachments(message.attachments)
+            if (text !== undefined) restoreMessage(text)
           }) }}
           onRetry={chat.retry}
           onEdit={chat.edit}

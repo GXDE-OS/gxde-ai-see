@@ -336,6 +336,8 @@ function useFollowTail(scroller: HTMLElement | null, content: HTMLElement | null
 export interface ChatViewProps {
   messages: ChatMessage[]
   running: boolean
+  /** The reply answers a queued message, which must not move a reader. */
+  startedByQueue: boolean
   activityAt: number
   /** Time spent waiting on a confirmation is not the model going quiet. */
   waiting: boolean
@@ -347,7 +349,7 @@ export interface ChatViewProps {
   onFork: (index: number) => void
 }
 
-export function ChatView({ messages, running, activityAt, waiting, scroller, onRetry, onEdit, onRewind, onFork }: ChatViewProps) {
+export function ChatView({ messages, running, startedByQueue, activityAt, waiting, scroller, onRetry, onEdit, onRewind, onFork }: ChatViewProps) {
   const viewport = useMemo(() => new TranscriptViewport(scroller), [scroller])
   const [column, setColumn] = useState<HTMLDivElement | null>(null)
   const [following, returnToBottom, holdPlace] = useFollowTail(scroller, column)
@@ -359,8 +361,12 @@ export function ChatView({ messages, running, activityAt, waiting, scroller, onR
 
   // Sending brings the reader back to the end, wherever they had scrolled.
   const sent = messages.filter(message => message.role === 'user').length
+  const byQueue = useRef(startedByQueue)
   useLayoutEffect(() => {
-    returnToBottom('instant')
+    byQueue.current = startedByQueue
+  }, [startedByQueue])
+  useLayoutEffect(() => {
+    if (!byQueue.current) returnToBottom('instant')
   }, [sent, returnToBottom])
 
   return (
