@@ -558,14 +558,19 @@ qint64 ChatBridge::attachmentSize(const QString &path) const
 
 QString ChatBridge::attachmentPreview(const QString &path) const
 {
+    return attachmentImage(path, 160, 120);
+}
+
+QString ChatBridge::attachmentImage(const QString &path, int maxWidth, int maxHeight) const
+{
     QImageReader reader(path);
     reader.setAutoTransform(true);
     if (!reader.canRead()) {
         return {};
     }
     const QSize size = reader.size();
-    if (!size.isValid() || size.width() > 160 || size.height() > 120) {
-        reader.setScaledSize(size.scaled(160, 120, Qt::KeepAspectRatio));
+    if (!size.isValid() || size.width() > maxWidth || size.height() > maxHeight) {
+        reader.setScaledSize(size.scaled(maxWidth, maxHeight, Qt::KeepAspectRatio));
     }
     const QImage image = reader.read();
     if (image.isNull()) {

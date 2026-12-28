@@ -9,6 +9,7 @@ import clsx from 'clsx'
 import appIcon from '../assets/app-icon.png'
 import fileIcon from '../assets/icons/file_read.svg'
 import sendIcon from '../assets/icons/send.svg'
+import { fileSize } from '../chat/attachments'
 import { pastedImages } from '../chat/drop'
 import { t } from '../chat/strings'
 import ib from '../vendor/dsh/conversation/InputBar.module.css'
@@ -39,12 +40,6 @@ export interface ComposerAttachment {
   /** 图片附件的 data URL 缩略图，非图片为空。 */
   size?: number
   thumbnail?: string
-}
-
-function fileSize(size: number | undefined): string {
-  if (size === undefined || !Number.isFinite(size) || size < 0) return ''
-  const unit = Math.min(3, Math.floor(Math.log(Math.max(1, size)) / Math.log(1024)))
-  return `${(size / 1024 ** unit).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${['B', 'KiB', 'MiB', 'GiB'][unit]}`
 }
 
 export interface ComposerProps {

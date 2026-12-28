@@ -204,3 +204,12 @@
   background: var(--gxde-row-selected);
   color: var(--gxde-row-selected-accent);
 }
+
+.hoverTopic {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

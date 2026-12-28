@@ -13,6 +13,7 @@ import skillsIcon from '../assets/icons/file_text_spark.svg'
 import newDialogueIcon from '../assets/icons/new_dialogue.svg'
 import settingsIcon from '../assets/icons/settings.svg'
 import type { Workspace } from '../chat/useChat'
+import { conversationTopic } from '../chat/topic'
 import { t } from '../chat/strings'
 import type { Conversation } from '../ipc/bridge'
 import { Button } from '../vendor/dsh/primitives/Button.tsx'
@@ -77,7 +78,8 @@ interface SessionRowProps {
 function SessionRow({ session, now, selected, state, deleteCount, onClick, onRename, onDelete }: SessionRowProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const title = session.title || t.untitled
-  const text = preview(session)
+  const topic = conversationTopic(session.messages)
+  const text = topic?.summary || preview(session)
   const span = timeLabel(session.updatedAt, now)
   const row = (
     <div
@@ -173,6 +175,7 @@ function SessionRow({ session, now, selected, state, deleteCount, onClick, onRen
         <div className={rows.hoverContent}>
           <div className={rows.hoverTitle}>{title}</div>
           <div className={rows.hoverTime}>{span === t.timeNow ? span : t.ago(span)}</div>
+          {topic !== undefined && <div className={local.hoverTopic}>{topic.title}</div>}
           {text !== '' && <div className={local.hoverPreview}>{text}</div>}
         </div>
       )}

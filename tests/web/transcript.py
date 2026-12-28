@@ -63,6 +63,14 @@ try:
     js("Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'))")
     print('PASS: a hidden page keeps the rows in view')
     js("document.querySelector('[data-session-id=tools]').click()")
+    # A finished reply folds its steps; opening them stays at the fold instead of jumping to the end.
+    wait("document.querySelector('[data-process-fold]')")
+    assert js("return document.querySelectorAll('[data-chat-flow-kind=tool]').length") == 0
+    js("document.querySelector('[data-process-fold]').click()")
+    wait("document.body.innerText.includes('command 0')")
+    time.sleep(0.5)
+    assert js("const box=document.querySelector('[data-process-fold]').getBoundingClientRect();return box.top>=0&&box.bottom<=innerHeight"), 'opening the steps lost the place'
+    js("document.querySelector('[data-conversation-scroll]').scrollTop=1e9")
     wait("document.body.innerText.includes('command 999')")
     assert js("return document.querySelectorAll('[data-transcript-mounted]').length") < 100
     js("[...document.querySelectorAll('[data-transcript-mounted]')].find(e=>e.innerText.includes('command 999')).querySelector('[data-disclosure-row]').click()")
@@ -90,6 +98,38 @@ try:
     time.sleep(1.5)
     assert js("const rows=[...document.querySelectorAll('[data-chat-flow-kind=assistant]')];return rows.at(-1).innerText.length") > 500, 'a long reply stopped rendering'
     print('PASS: a fast long reply keeps up')
+    # Finishing leaves the last answer only; the steps come back on request.
+    js("gxdeDev.emit('toolCall','live','last','last step','execute','completed',null,null);gxdeDev.emit('delta','live','final answer')")
+    wait("document.body.innerText.includes('final answer')")
+    assert js("return document.querySelector('[data-process-fold]') === null"), 'folded while running'
+    js("gxdeDev.emit('finished','live','end_turn')")
+    wait("document.querySelector('[data-process-fold]')")
+    flow = js("return document.querySelector('[data-chat-flow]').innerText")
+    assert 'final answer' in flow and 'last step' not in flow and '61 step(s)' in flow, flow[-300:]
+    js("document.querySelector('[data-process-fold]').click()")
+    wait("document.querySelectorAll('[data-chat-flow-kind=tool]').length === 61")
+    js("document.querySelector('[data-process-fold]').click()")
+    wait("document.querySelectorAll('[data-chat-flow-kind=tool]').length === 0")
+    # update_topic names the work: under the title, on the folded line and between the steps.
+    def topic(id, title):
+        js("gxdeDev.emit('toolCall','live',arguments[0],'Update topic to: \"'+arguments[1]+'\"','think','completed',[{type:'content',content:{type:'text',text:'## Topic: **'+arguments[1]+'**\\n\\n**Summary:**\\nabout '+arguments[1]+'\\n\\n> [!STRATEGY]\\n> **Intent:** hidden'}}],null)", id, title)
+    js("const i=document.querySelector('textarea');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(i,'more');i.dispatchEvent(new Event('input',{bubbles:true}))")
+    js("document.querySelector('textarea').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))")
+    wait("document.querySelectorAll('[data-chat-flow-kind=user]').length === 2")
+    topic('topic-1', 'First "quoted" part')
+    wait("document.querySelector('[data-topic]')?.textContent === 'First \"quoted\" part'")
+    js("gxdeDev.emit('toolCall','live','work','some work','execute','completed',null,null)")
+    topic('topic-2', 'Second part')
+    wait("document.querySelector('[data-topic]').textContent === 'Second part'")
+    assert js("return document.querySelector('[data-topic]').title") == 'about Second part'
+    assert js("return [...document.querySelectorAll('[data-topic-heading]')].at(-1).innerText") == 'Second part\nabout Second part'
+    js("gxdeDev.emit('delta','live','done');gxdeDev.emit('finished','live','end_turn')")
+    wait("document.querySelectorAll('[data-chat-flow-kind=turn-process]').length === 2")
+    fold = js("return [...document.querySelectorAll('[data-process-fold]')].at(-1).textContent")
+    assert '1 step(s)' in fold and 'Second part' in fold, fold
+    assert 'Update topic' not in js("return document.body.innerText")
+    print('PASS: topics head the conversation, its folded replies and their steps')
+    print('PASS: a finished reply folds its steps and opens them on request')
     print('PASS: 1200-message history bounded DOM, tail follows, old rows remount, return to bottom')
 finally:
     request('DELETE', url)

@@ -265,6 +265,7 @@ export function installDevBridge() {
     saveImage: (_base64: string, done: Callback) => done?.(`/tmp/gxde-dev-${crypto.randomUUID()}.png`),
     attachmentSize: (_path: string, done: Callback) => done?.(34330),
     attachmentPreview: (_path: string, done: Callback) => done?.(''),
+    attachmentImage: (_path: string, _maxWidth: number, _maxHeight: number, done: Callback) => done?.(''),
     fetchAccountModels: (callId: number, _accountId: string, _baseUrl: string, _protocol: string, _apiKey: string) => {
       reply(callId, () => ({ models: PRESETS[0]!.models.map(item => item.id) }))
     },

@@ -14,6 +14,7 @@ import { ApprovalCard } from './ApprovalCard'
 import { ChatView } from './ChatView'
 import { TaskBoard } from './TaskBoard'
 import { Composer, HeroShell } from './Composer'
+import { conversationTopic } from '../chat/topic'
 import type { ComposerAttachment } from './Composer'
 import local from './ConversationPanel.module.css'
 
@@ -103,6 +104,7 @@ export function ConversationPanel({
   useColumnWidth(body)
   useComposerHeight(scroller, seat)
   const scrolled = useScrolled(scroller)
+  const topic = conversation && conversationTopic(conversation.messages)
   const usage = conversation?.messages.findLast(message => (message.contextUsage?.size ?? 0) > 0)?.contextUsage
   const percent = usage ? Math.min(100, Math.max(0, usage.used / usage.size * 100)) : 0
   const percentText = usage ? `${percent.toLocaleString(undefined, { maximumFractionDigits: 1 })}%` : '—%'
@@ -131,12 +133,15 @@ export function ConversationPanel({
         <div className={cr.headerLeading} />
         <div className={cr.titleRow}>
           {!hero && (
-            <div key={conversation.id} className={clsx(cr.titleCluster, local.pageEnter)}>
+            <div key={conversation.id} className={clsx(cr.titleCluster, local.titleCluster, local.pageEnter)}>
               <nav className={cr.crumbs}>
                 <span className={cr.crumbSeg}>
                   <span className={clsx(cr.crumb, cr.crumbCurrent, local.title)}>{conversation.title || t.untitled}</span>
                 </span>
               </nav>
+              {topic !== undefined && (
+                <div key={topic.title} className={local.topic} title={topic.summary || topic.title} data-topic>{topic.title}</div>
+              )}
             </div>
           )}
           <span className={local.contextUsage} role="img" aria-label={usageLabel} title={usageLabel} tabIndex={0}>

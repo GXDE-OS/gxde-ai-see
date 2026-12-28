@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
+import { fileName, joinAttachments, splitAttachments } from './chat/attachments'
 import { saveImages, useDrop } from './chat/drop'
 import { tr } from './chat/i18n'
 import { t } from './chat/strings'
@@ -11,7 +12,7 @@ import { ConversationPanel } from './components/ConversationPanel'
 import { SettingsDialog } from './components/SettingsDialog'
 import { Sidebar } from './components/Sidebar'
 import type { Attachment, AccountBilling } from './ipc/bridge'
-import { useBridge } from './ipc/useBridge'
+import { BridgeContext, useBridge } from './ipc/useBridge'
 import frame from './vendor/dsh/layout/AppFrame.module.css'
 import local from './App.module.css'
 
@@ -32,8 +33,6 @@ function useColorScheme() {
     }
   }, [])
 }
-
-const fileName = (path: string) => path.split('/').filter(Boolean).at(-1) ?? path
 
 export function App() {
   useColorScheme()
@@ -233,10 +232,7 @@ export function App() {
   const send = sendChat && ((text: string) => {
     setNotice(undefined)
     // 附件仍然按界面约定写成标记行，native 侧发送时转成真正的 ACP 附件
-    const content = [text.trim(), ...attachments.map(item => (item.image ? t.droppedImage(item.path) : t.droppedFile(item.path)))]
-      .filter(part => part !== '')
-      .join('\n')
-    sendChat(content, chat.current === undefined ? askTitle : undefined)
+    sendChat(joinAttachments(text, attachments), chat.current === undefined ? askTitle : undefined)
     clearDraft()
   })
 
@@ -283,6 +279,7 @@ export function App() {
       </div>
       <div className={clsx(frame.centerCol, local.centerCol)} data-panel={panel}>
         <div className={local.conversation} inert={panel !== 'chat'} aria-hidden={panel !== 'chat'}>
+        <BridgeContext value={bridge}>
         <ConversationPanel
           accountBilling={automaticBilling && accountBilling?.accountId === accountId ? accountBilling : undefined}
           workspaceName={chat.workspace === null ? null : chat.workspaces.find(folder => folder.path === chat.workspace)?.name ?? tr('无工作区')}
@@ -315,12 +312,16 @@ export function App() {
           onStop={chat.stop}
           onAnswer={chat.answer}
           onRewind={index => { void chat.rewind(index).then(text => {
-            if (text !== undefined) insert(text)
+            if (text === undefined) return
+            const message = splitAttachments(text)
+            if (message.text !== '') insert(message.text)
+            addAttachments(message.attachments)
           }) }}
           onRetry={chat.retry}
           onEdit={chat.edit}
           onFork={chat.fork}
         />
+        </BridgeContext>
         </div>
       </div>
       <div className={frame.rightbarCol} />

@@ -64,3 +64,23 @@
   padding: 0 var(--approval-clearance) 12px;
 }
 .approvalStack .pendingTools { padding: 0 4px 8px; }
+
+/* The conversation's title, then what it is about right now. */
+.titleCluster.titleCluster { gap: 4px; }
+.topic {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 50%;
+  margin-inline-end: 16px;
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid var(--dsw-alias-border-l3);
+  overflow: hidden;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .topic { animation: page-enter 220ms cubic-bezier(0.215, 0.61, 0.355, 1); }
+}

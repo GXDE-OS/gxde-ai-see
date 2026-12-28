@@ -2,6 +2,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import type {
   Answers, AskQuestion, BillingRequest, Bridge, ChatMessage, Conversation, ConversationStore, PermissionOption, Provider, StopReason, ToolCall, ToolCallStatus, TaskEntry, TaskStatus,
 } from '../ipc/bridge'
+import { splitAttachments } from './attachments'
 import { appendReasoning, appendText, closeReply, updateTool } from './reply'
 import { StreamBuffer } from './streamBuffer'
 import { t } from './strings'
@@ -441,9 +442,10 @@ export function useChat(bridge: Bridge | null): Chat {
     const content = text.trim()
     if (!state.loaded || content === '') return
     const time = Date.now()
+    const { text: words, attachments } = splitAttachments(content)
     const base: Conversation = current ?? {
       id: crypto.randomUUID(),
-      title: title ?? content.split('\n', 1)[0]!.slice(0, 24),
+      title: title ?? (words || attachments[0]!.name).split('\n', 1)[0]!.slice(0, 24),
       autoTitle: true,
       updatedAt: time,
       messages: [],

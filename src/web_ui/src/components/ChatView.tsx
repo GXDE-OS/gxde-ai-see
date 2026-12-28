@@ -11,10 +11,12 @@ import { tr } from '../chat/i18n'
 import editIcon from '../assets/icons/edit.svg'
 import forkIcon from '../assets/icons/fork.svg'
 import redoIcon from '../assets/icons/redo.svg'
+import { joinAttachments, splitAttachments } from '../chat/attachments'
 import { formatClock, useCalendarDay } from '../chat/clock'
 import { copySelectionAsMarkdown } from '../chat/markdownClipboard'
 import { replyParts } from '../chat/reply'
 import { t } from '../chat/strings'
+import { messageTopic, partTopic } from '../chat/topic'
 import type { ChatMessage } from '../ipc/bridge'
 import { writeClipboard } from '../vendor/dsh/primitives/clipboard.ts'
 import { Button } from '../vendor/dsh/primitives/Button.tsx'
@@ -32,6 +34,9 @@ import { Markdown } from './Markdown'
 import { TranscriptRow } from './TranscriptViewport'
 import { TranscriptViewport, TranscriptViewportContext } from '../chat/transcriptViewport'
 import { MaskIcon } from './MaskIcon'
+import { MessageAttachments } from './MessageAttachments'
+import { ProcessFold, TopicHeading } from './ProcessFold'
+import pf from './ProcessFold.module.css'
 import { ReplyNotice, RunningStatus, ToolRow } from './ReplyRows'
 import { Thinking } from './Thinking'
 import local from './ChatView.module.css'
@@ -93,9 +98,9 @@ function MessageActions({ text, time, clock, actions, className }: MessageAction
   )
 }
 
-function MessageEditor({ text, onCancel, onSave }: { text: string; onCancel: () => void; onSave: (text: string) => void }) {
+function MessageEditor({ text, allowEmpty, onCancel, onSave }: { text: string; allowEmpty: boolean; onCancel: () => void; onSave: (text: string) => void }) {
   const [draft, setDraft] = useState(text)
-  const empty = draft.trim() === ''
+  const empty = !allowEmpty && draft.trim() === ''
   return (
     <div className={local.editor}>
       <textarea
@@ -125,24 +130,27 @@ function MessageEditor({ text, onCancel, onSave }: { text: string; onCancel: () 
   )
 }
 
-function UserMessage({ text, time, onEdit, onRewind, onFork }: {
-  text: string
+function UserMessage({ content, time, onEdit, onRewind, onFork }: {
+  content: string
   time: number | undefined
   onRewind: (() => void) | undefined
   onEdit: ((text: string) => Promise<boolean>) | undefined
   onFork: () => void
 }) {
   const [editing, setEditing] = useState(false)
+  const { text, attachments } = useMemo(() => splitAttachments(content), [content])
   if (editing && onEdit !== undefined) {
     return (
       <div className={mi.userRow}>
+        {attachments.length > 0 && <MessageAttachments items={attachments} />}
         <MessageEditor
           text={text}
+          allowEmpty={attachments.length > 0}
           onCancel={() => {
             setEditing(false)
           }}
           onSave={async (next) => {
-            if (await onEdit(next)) setEditing(false)
+            if (await onEdit(joinAttachments(next, attachments))) setEditing(false)
           }}
         />
       </div>
@@ -158,7 +166,8 @@ function UserMessage({ text, time, onEdit, onRewind, onFork }: {
   return (
     <div className={mi.userRow}>
       <div className={mi.userStack}>
-        <div className={clsx(mi.bubble, local.bubble)}>{text}</div>
+        {attachments.length > 0 && <MessageAttachments items={attachments} />}
+        {text !== '' && <div className={clsx(mi.bubble, local.bubble)}>{text}</div>}
       </div>
       <MessageActions text={text} time={time} clock="start" actions={actions} />
     </div>
@@ -183,25 +192,42 @@ function TurnTail({ text, time, actions }: { text: string; time: number | undefi
   )
 }
 
-type FlowKind = 'user' | 'assistant' | 'reasoning' | 'tool' | 'notice' | 'turn-tail'
+type FlowKind = 'user' | 'turn-process' | 'assistant' | 'reasoning' | 'tool' | 'notice' | 'turn-tail'
 
-function FlowItem({ kind, pinned, children }: { kind: FlowKind; pinned: boolean; children: ReactNode }) {
+function FlowItem({ kind, pinned, className, children }: { kind: FlowKind; pinned: boolean; className?: string | undefined; children: ReactNode }) {
   return (
-    <TranscriptRow className={cv.flowItem} data-chat-flow-kind={kind} data-chat-group-part={kind === 'assistant' ? 'response' : undefined} pinned={pinned}>
+    <TranscriptRow className={clsx(cv.flowItem, className)} data-chat-flow-kind={kind} data-chat-group-part={kind === 'assistant' ? 'response' : undefined} pinned={pinned}>
       {children}
     </TranscriptRow>
   )
 }
 
 /** One reply's rows; a fragment, since flow items must stay direct children of the column. */
-const Reply = memo(function Reply({ message, last, live, onRetry, onFork }: {
+const Reply = memo(function Reply({ message, last, live, following, onFold, onRetry, onFork }: {
   message: ChatMessage
   last: boolean
   live: boolean
+  /** Whether the reader is at the end rather than looking at something above. */
+  following: boolean
+  onFold: () => void
   onRetry: (() => void) | undefined
   onFork: () => void
 }) {
   const { parts, stopReason, error } = useMemo(() => replyParts(message), [message])
+  // Once finished, everything but the closing answer folds into one line. Someone
+  // who scrolled up to read it meanwhile keeps it open.
+  const [open, setOpen] = useState(false)
+  const [toggled, setToggled] = useState(false)
+  const [wasLive, setWasLive] = useState(live)
+  if (wasLive !== live) {
+    setWasLive(live)
+    setToggled(false)
+    setOpen(!live && !following)
+  }
+  const answer = parts.findLastIndex(part => part.type === 'text')
+  const steps = parts.filter(part => (part.type === 'tool' && partTopic(part) === undefined) || (part.type === 'reasoning' && part.text.trim() !== '')).length
+  const topic = messageTopic(message)
+  const folds = !live && steps + (topic === undefined ? 0 : 1) > 1 && steps > 0
   const text = parts.flatMap(part => part.type === 'text' ? [part.text] : []).join('\n\n')
   const actions: Action[] = [
     ...(onRetry === undefined ? [] : [{ label: t.retry, icon: <MaskIcon src={redoIcon} size={16} />, run: onRetry }]),
@@ -209,19 +235,34 @@ const Reply = memo(function Reply({ message, last, live, onRetry, onFork }: {
   ]
   return (
     <>
+      {folds && (
+        <FlowItem kind="turn-process" pinned={last}>
+          <ProcessFold steps={steps} topic={topic?.title} open={open} onToggle={() => {
+            onFold()
+            setToggled(true)
+            setOpen(!open)
+          }} />
+        </FlowItem>
+      )}
       {parts.map((part, at) => {
+        if (folds && !open && at !== answer) return null
+        const className = folds && toggled && at !== answer ? pf.row : undefined
         const pinned = last && parts.length - at <= PINNED_ROWS
         if (part.type === 'reasoning') {
           return (
-            <FlowItem key={at} kind="reasoning" pinned={pinned}>
+            <FlowItem key={at} kind="reasoning" pinned={pinned} className={className}>
               <Thinking text={part.text} running={live && part.endedAt === undefined} />
             </FlowItem>
           )
         }
-        if (part.type === 'tool') {
-          return <FlowItem key={at} kind="tool" pinned={pinned}><div className={cv.callRow}><ToolRow part={part} turnRunning={live} /></div></FlowItem>
+        const heading = partTopic(part)
+        if (heading !== undefined) {
+          return <FlowItem key={at} kind="tool" pinned={pinned} className={className}><TopicHeading topic={heading} /></FlowItem>
         }
-        return <FlowItem key={at} kind="assistant" pinned={pinned}><AssistantMessage text={part.text} pinned={pinned} /></FlowItem>
+        if (part.type === 'tool') {
+          return <FlowItem key={at} kind="tool" pinned={pinned} className={className}><div className={cv.callRow}><ToolRow part={part} turnRunning={live} /></div></FlowItem>
+        }
+        return <FlowItem key={at} kind="assistant" pinned={pinned} className={className}><AssistantMessage text={part.text} pinned={pinned} /></FlowItem>
       })}
       {!live && (stopReason !== undefined || error !== undefined) && (
         <FlowItem kind="notice" pinned={last}><ReplyNotice stopReason={stopReason} error={error} /></FlowItem>
@@ -231,7 +272,7 @@ const Reply = memo(function Reply({ message, last, live, onRetry, onFork }: {
   )
 })
 
-function useFollowTail(scroller: HTMLElement | null, content: HTMLElement | null): [boolean, (behavior?: ScrollBehavior) => void] {
+function useFollowTail(scroller: HTMLElement | null, content: HTMLElement | null): [boolean, (behavior?: ScrollBehavior) => void, () => void] {
   const [following, setFollowing] = useState(true)
   const followingRef = useRef(true)
   const previousHeight = useRef(0)
@@ -277,7 +318,19 @@ function useFollowTail(scroller: HTMLElement | null, content: HTMLElement | null
     scroller?.scrollTo({ top: scroller.scrollHeight, behavior })
   }, [scroller])
 
-  return [following, returnToBottom]
+  /** Let content grow in place, then follow again only if this is still the end. */
+  const holdPlace = useCallback(() => {
+    followingRef.current = false
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (scroller === null) return
+      previousHeight.current = scroller.scrollHeight
+      const next = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= FOLLOW_SLACK
+      followingRef.current = next
+      setFollowing(next)
+    }))
+  }, [scroller])
+
+  return [following, returnToBottom, holdPlace]
 }
 
 export interface ChatViewProps {
@@ -297,7 +350,7 @@ export interface ChatViewProps {
 export function ChatView({ messages, running, activityAt, waiting, scroller, onRetry, onEdit, onRewind, onFork }: ChatViewProps) {
   const viewport = useMemo(() => new TranscriptViewport(scroller), [scroller])
   const [column, setColumn] = useState<HTMLDivElement | null>(null)
-  const [following, returnToBottom] = useFollowTail(scroller, column)
+  const [following, returnToBottom, holdPlace] = useFollowTail(scroller, column)
 
   // Copying rendered replies must paste as Markdown, not the host's HTML flavor.
   const onCopy = useCallback((event: ReactClipboardEvent<HTMLDivElement>) => {
@@ -321,7 +374,7 @@ export function ChatView({ messages, running, activityAt, waiting, scroller, onR
                   return (
                     <FlowItem key={index} kind="user" pinned={index >= messages.length - 2}>
                       <UserMessage
-                        text={message.content}
+                        content={message.content}
                         time={message.time}
                         onRewind={onRewind && (() => onRewind(index))}
                         onEdit={onEdit && ((text: string) => onEdit(index, text))}
@@ -339,6 +392,8 @@ export function ChatView({ messages, running, activityAt, waiting, scroller, onR
                     message={message}
                     last={index === messages.length - 1}
                     live={running && index === messages.length - 1}
+                    following={index !== messages.length - 1 || following}
+                    onFold={holdPlace}
                     onRetry={onRetry && messages[index - 1]?.role === 'user' && (message.error === undefined || index === messages.length - 1) ? () => {
                       onRetry(index)
                     } : undefined}

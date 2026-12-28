@@ -282,6 +282,7 @@ interface RawBridge extends RawSignals {
   pickAttachments: QtMethod<[callId: number, workspace: string], Attachment[]>
   attachmentSize: QtMethod<[path: string], number>
   attachmentPreview: QtMethod<[path: string], string>
+  attachmentImage: QtMethod<[path: string, maxWidth: number, maxHeight: number], string>
   fetchAccountModels: QtMethod<[callId: number, accountId: string, baseUrl: string, protocol: string, apiKey: string]>
 }
 
@@ -502,6 +503,11 @@ export class Bridge {
 
   attachmentPreview(path: string): Promise<string> {
     return this.invoke(this.raw.attachmentPreview, path)
+  }
+
+  /** Like attachmentPreview, scaled down to fit the given pixels. */
+  attachmentImage(path: string, maxWidth: number, maxHeight: number): Promise<string> {
+    return this.invoke(this.raw.attachmentImage, path, maxWidth, maxHeight)
   }
 
   pickWorkspace(): Promise<string> {
