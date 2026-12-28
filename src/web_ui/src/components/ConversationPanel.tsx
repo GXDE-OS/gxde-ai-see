@@ -78,6 +78,8 @@ export interface ConversationPanelProps {
   sendOnEnter: boolean
   /** The composer's + button: pick files to attach. */
   onAttach?: (() => void) | undefined
+  /** Images pasted into the composer. */
+  onPasteImages?: ((images: File[]) => void) | undefined
   /** 待发送附件，显示在输入框上方。 */
   attachments?: ComposerAttachment[]
   onRemoveAttachment?: (path: string) => void
@@ -91,7 +93,7 @@ export interface ConversationPanelProps {
 }
 
 export function ConversationPanel({
-  accountBilling, workspaceName, conversation, running, historyBusy, activityAt, approval, draft, onDraftChange, tools, notice, focusRequest, sendOnEnter, onAttach, attachments, onRemoveAttachment, onSend, onStop, onAnswer, onRetry, onEdit, onRewind, onFork,
+  accountBilling, workspaceName, conversation, running, historyBusy, activityAt, approval, draft, onDraftChange, tools, notice, focusRequest, sendOnEnter, onAttach, onPasteImages, attachments, onRemoveAttachment, onSend, onStop, onAnswer, onRetry, onEdit, onRewind, onFork,
 }: ConversationPanelProps) {
   const hero = conversation === undefined
   const phase = hero ? 'hero' : 'active'
@@ -198,6 +200,7 @@ export function ConversationPanel({
                       focusRequest={focusRequest}
                       sendOnEnter={sendOnEnter}
                       onAttach={onAttach}
+                      onPasteImages={onPasteImages}
                       attachments={attachments}
                       onRemoveAttachment={onRemoveAttachment}
                     />

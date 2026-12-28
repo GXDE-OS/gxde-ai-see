@@ -72,7 +72,7 @@ def open_session(id):
 
 
 def navigation(index):
-    js("document.querySelector('[data-mode-content]').parentElement.querySelectorAll(':scope > button')[arguments[0]].click()", index)
+    js("document.querySelector('[data-mode-content]').previousElementSibling.querySelectorAll('button')[arguments[0]].click()", index)
     time.sleep(0.2)
 
 
@@ -155,5 +155,28 @@ try:
     expect_text('A after send')
     assert files() == ['/tmp/late-A.txt']
     print('PASS drafts: delayed chooser and drops retain the intended conversation owner')
+    # Pasting a screenshot (image only, no text) attaches it to the draft it was pasted into.
+    paste = '''
+        const data = new DataTransfer();
+        data.items.add(new File([new Uint8Array([1, 2, 3])], 'image.png', {type: 'image/png'}));
+        if (arguments[0] !== '') data.setData('text/plain', arguments[0]);
+        const event = new ClipboardEvent('paste', {clipboardData: data, bubbles: true, cancelable: true});
+        document.querySelector('textarea').dispatchEvent(event);
+        return event.defaultPrevented;
+    '''
+    js("window.gxdeBridge.then(raw=>{raw.saveImage=(data,done)=>{window.pasted=data;window.finishPaste=done}})")
+    time.sleep(0.1)
+    assert js(paste, 'cell text') is False
+    assert js(paste, '') is True
+    wait('window.finishPaste')
+    assert js('return window.pasted') == 'AQID'
+    open_session('right')
+    js("window.finishPaste('/tmp/pasted.png')")
+    time.sleep(0.2)
+    assert files() == ['/tmp/drop-B.txt']
+    open_session('left')
+    assert files() == ['/tmp/late-A.txt', '/tmp/pasted.png']
+    expect_text('A after send')
+    print('PASS drafts: pasted images become attachments; clipboards with text paste as text')
 finally:
     request('DELETE', url)

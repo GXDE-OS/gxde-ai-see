@@ -9,6 +9,7 @@ import clsx from 'clsx'
 import appIcon from '../assets/app-icon.png'
 import fileIcon from '../assets/icons/file_read.svg'
 import sendIcon from '../assets/icons/send.svg'
+import { pastedImages } from '../chat/drop'
 import { t } from '../chat/strings'
 import ib from '../vendor/dsh/conversation/InputBar.module.css'
 import hs from '../vendor/dsh/conversation/HeroShell.module.css'
@@ -60,6 +61,8 @@ export interface ComposerProps {
   tools?: ReactNode
   /** Pick local files for the message (the + button). */
   onAttach?: (() => void) | undefined
+  /** Images pasted into the input. */
+  onPasteImages?: ((images: File[]) => void) | undefined
   /** One line under the card. */
   notice?: string | undefined
   /** Bumped to focus the input with the caret at the end. */
@@ -99,7 +102,7 @@ class ComposerFrame extends Component<{ variant: ComposerProps['variant']; attac
   }
 }
 
-export function Composer({ variant, text, onTextChange, running = false, onSend, onStop, attachments = [], onRemoveAttachment, tools, onAttach, notice, focusRequest = 0, sendOnEnter = true }: ComposerProps) {
+export function Composer({ variant, text, onTextChange, running = false, onSend, onStop, attachments = [], onRemoveAttachment, tools, onAttach, onPasteImages, notice, focusRequest = 0, sendOnEnter = true }: ComposerProps) {
   const textarea = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     const input = textarea.current
@@ -187,6 +190,12 @@ export function Composer({ variant, text, onTextChange, running = false, onSend,
                 onTextChange(event.target.value)
               }}
               onKeyDown={onKeyDown}
+              onPaste={(event) => {
+                const images = pastedImages(event.clipboardData)
+                if (onPasteImages === undefined || images.length === 0) return
+                event.preventDefault()
+                onPasteImages(images)
+              }}
             />
             {text === '' && <div aria-hidden className={ib.placeholder}>{placeholder}</div>}
           </div>

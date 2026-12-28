@@ -54,6 +54,18 @@ async function dropContent(bridge: Bridge, data: DataTransfer): Promise<DroppedC
   return { text: data.getData('text/plain'), files: [] }
 }
 
+/* 修复黏贴图片不起作用的毛病 */
+export function pastedImages(data: DataTransfer): File[] {
+  if (data.getData('text/plain') !== '') return []
+  return [...data.files].filter(file => file.type.startsWith('image/'))
+}
+
+/* 保存黏贴的图片 */
+export async function saveImages(bridge: Bridge, images: File[]): Promise<Attachment[]> {
+  const paths = await Promise.all(images.map(async image => bridge.saveImage(await readBase64(image))))
+  return paths.filter(path => path !== '').map(path => ({ ...marker(path), image: true }))
+}
+
 const accepts = (data: DataTransfer | null) =>
   data !== null && data.types.some(type => type === 'Files' || type === 'text/uri-list' || type === 'text/plain')
 

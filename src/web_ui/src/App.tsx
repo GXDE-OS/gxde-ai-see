@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
-import { useDrop } from './chat/drop'
+import { saveImages, useDrop } from './chat/drop'
 import { tr } from './chat/i18n'
 import { t } from './chat/strings'
 import { useAccounts, useModes } from './chat/useBackend'
@@ -179,6 +179,14 @@ export function App() {
     })
   }, [bridge, chat.workspace, addAttachments])
 
+  /* 修复黏贴图片不起作用的毛病 */
+  const pasteImages = useCallback((images: File[]) => {
+    if (bridge === null) return
+    void saveImages(bridge, images).then(files => { addAttachments(files, draftKey) }, (error: unknown) => {
+      setNotice(String(error))
+    })
+  }, [bridge, addAttachments, draftKey])
+
   /* 图片附件的小缩略图，显示在输入框上方；非图片返回空 */
   useEffect(() => {
     if (bridge === null || attachments.length === 0) {
@@ -300,6 +308,7 @@ export function App() {
           focusRequest={focusRequest}
           sendOnEnter={sendOnEnter}
           onAttach={bridge === null ? undefined : pickAttachments}
+          onPasteImages={bridge === null ? undefined : pasteImages}
           attachments={attachments.map(item => ({ path: item.path, name: item.name, thumbnail: thumbnails[item.path]?.thumbnail ?? '', size: thumbnails[item.path]?.size }))}
           onRemoveAttachment={removeAttachment}
           onSend={send}
