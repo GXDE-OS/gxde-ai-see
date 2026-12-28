@@ -27,6 +27,7 @@ with tempfile.TemporaryDirectory(prefix='gxde-input-test-') as tmp:
         env.pop('WAYLAND_SOCKET', None)
         server = subprocess.Popen([str(d / 'mock'), mode], env=env, stdout=subprocess.PIPE, text=True)
         env['WAYLAND_DISPLAY'] = server.stdout.readline().strip()
+        log = ''
         wrapper = os.environ.get('GXDE_TEST_INPUT_CLIENT', str(skill / 'scripts/input-client.sh'))
         try:
             probe = subprocess.run([wrapper, '--probe'], env=env, text=True, capture_output=True, check=False)
@@ -61,6 +62,11 @@ with tempfile.TemporaryDirectory(prefix='gxde-input-test-') as tmp:
                     assert p.wait(timeout=5) == 3
                     continue
                 if mode == 'pending':
+                    # Nothing comes back in this mode. Leaving before the compositor
+                    # has read the request would make it drop the request unseen.
+                    ready, _, _ = select.select([server.stdout], [], [], 5)
+                    assert ready, 'compositor saw no session request'
+                    log = server.stdout.readline()
                     send(b'key 30 pressed\nquit\n')
                     assert event(p)['code'] == 'not_ready'
                     assert p.wait(timeout=5) == 0
@@ -98,7 +104,7 @@ with tempfile.TemporaryDirectory(prefix='gxde-input-test-') as tmp:
         finally:
             server.terminate()
             server.wait(timeout=5)
-            log = server.stdout.read()
+            log += server.stdout.read()
             if mode in ['absent', 'pending', 'deny']:
                 assert 'key ' not in log and 'move' not in log, log
             if mode != 'absent':
