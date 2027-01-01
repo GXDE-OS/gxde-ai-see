@@ -17,6 +17,8 @@
 
 #include <unistd.h>
 
+#include "wallpaperutils.h"
+
 namespace {
 
 const QStringList kModules = {"accounts", "cloudsync", "display", "defapp", "personalization",
@@ -60,23 +62,62 @@ bool isWayland()
     return !qEnvironmentVariable("WAYLAND_DISPLAY").isEmpty();
 }
 
-QJsonObject currentWallpaper()
+struct CommandResult {
+    bool ok = false;
+    QString output;
+    QString error;
+};
+
+CommandResult runCommand(const QString &program, const QStringList &arguments, int timeoutMs = 2500)
 {
     QProcess process;
-    if (isWayland()) {
-        process.start("gsettings", {"get", "com.deepin.dde.appearance", "background-uris"});
-    } else {
-        process.start("gsettings", {"get", "com.deepin.wrap.gnome.desktop.background", "picture-uri"});
+    process.start(program, arguments);
+    if (!process.waitForFinished(timeoutMs)) {
+        process.kill();
+        process.waitForFinished();
+        return {false, QString(), QStringLiteral("Timed out running ") + program};
     }
-    if (!process.waitForFinished(2500) || process.exitCode() != 0)
-        return error(QString::fromUtf8(process.readAllStandardError()).trimmed().isEmpty()
-                         ? "Unable to read current wallpaper" : QString::fromUtf8(process.readAllStandardError()).trimmed());
-    QString uri = QString::fromUtf8(process.readAllStandardOutput()).trimmed();
-    if (isWayland() && uri.startsWith("['") && uri.endsWith("']")) uri = uri.mid(2, uri.size() - 4);
-    else if (uri.startsWith("'") && uri.endsWith("'")) uri = uri.mid(1, uri.size() - 2);
-    const QUrl url(uri);
-    const QString path = url.isLocalFile() ? url.toLocalFile() : QString();
-    return {{"uri", uri}, {"localPath", path}, {"fileExists", !path.isEmpty() && QFileInfo::exists(path)}};
+    CommandResult result;
+    result.output = QString::fromUtf8(process.readAllStandardOutput()).trimmed();
+    result.error = QString::fromUtf8(process.readAllStandardError()).trimmed();
+    result.ok = process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0;
+    return result;
+}
+
+QStringList gsettingsValue(const QString &schema, const QString &key, QString *failure = nullptr)
+{
+    const CommandResult result = runCommand(QStringLiteral("gsettings"), {QStringLiteral("get"), schema, key});
+    if (!result.ok) {
+        if (failure) *failure = result.error.isEmpty() ? QStringLiteral("Unable to read ") + key : result.error;
+        return {};
+    }
+    return Wallpaper::parseGsettingsStrings(result.output);
+}
+
+QJsonObject currentWallpaper()
+{
+    const bool wayland = isWayland();
+    const QString schema = wayland ? QStringLiteral("com.deepin.dde.appearance")
+                                   : QStringLiteral("com.deepin.wrap.gnome.desktop.background");
+    const QString key = wayland ? QStringLiteral("background-uris") : QStringLiteral("picture-uri");
+    QString failure;
+    const QStringList uris = gsettingsValue(schema, key, &failure);
+    if (!failure.isEmpty()) return error(failure);
+    if (uris.isEmpty()) return error(QStringLiteral("No current wallpaper is configured"));
+
+    /* index 0 是当前显示图；其余条目是其它工作区的背景，单列出来避免被当成轮播列表。 */
+    QJsonObject result = Wallpaper::entryJson(Wallpaper::entryFromUri(uris.value(0)));
+    QJsonArray workspaces;
+    for (int index = 0; index < uris.size(); ++index) {
+        QJsonObject item = Wallpaper::entryJson(Wallpaper::entryFromUri(uris.at(index)));
+        item.insert(QStringLiteral("index"), index);
+        workspaces.append(item);
+    }
+    result.insert(QStringLiteral("workspaces"), workspaces);
+    const QString policy = gsettingsValue(QStringLiteral("com.deepin.dde.appearance"),
+                                          QStringLiteral("wallpaper-slideshow")).value(0);
+    result.insert(QStringLiteral("slideshow"), Wallpaper::slideshowReport(policy));
+    return result;
 }
 
 QJsonObject setWallpaper(const QString &path)
@@ -84,19 +125,26 @@ QJsonObject setWallpaper(const QString &path)
     const QFileInfo file(path);
     if (!file.isAbsolute() || !file.isFile() || !file.isReadable())
         return error("Wallpaper must be an absolute path to a readable local file");
-    const QString uri = QUrl::fromLocalFile(file.canonicalFilePath()).toString();
+    const QString canonical = file.canonicalFilePath();
+    const QString uri = QUrl::fromLocalFile(canonical).toString();
     QStringList args;
-    if (isWayland())
-        args = {"set", "com.deepin.dde.appearance", "background-uris", "['" + uri + "']"};
-    else
-        args = {"set", "com.deepin.wrap.gnome.desktop.background", "picture-uri", uri};
-    QProcess process;
-    process.start("gsettings", args);
-    if (!process.waitForFinished(5000) || process.exitCode() != 0)
-        return error(QString::fromUtf8(process.readAllStandardError()).trimmed().isEmpty()
-                         ? "Unable to set wallpaper" : QString::fromUtf8(process.readAllStandardError()).trimmed());
+    if (isWayland()) {
+        /* 只替换当前工作区（background-uris[0]），保留其它工作区的条目。 */
+        const QStringList existing = gsettingsValue(QStringLiteral("com.deepin.dde.appearance"),
+                                                    QStringLiteral("background-uris"));
+        QStringList uris{uri};
+        for (int index = 1; index < existing.size(); ++index) uris.append(existing.at(index));
+        args = {QStringLiteral("set"), QStringLiteral("com.deepin.dde.appearance"),
+                QStringLiteral("background-uris"), Wallpaper::gvariantStringArray(uris)};
+    } else {
+        args = {QStringLiteral("set"), QStringLiteral("com.deepin.wrap.gnome.desktop.background"),
+                QStringLiteral("picture-uri"), Wallpaper::quoteGVariantString(uri)};
+    }
+    const CommandResult result = runCommand(QStringLiteral("gsettings"), args, 5000);
+    if (!result.ok)
+        return error(result.error.isEmpty() ? QStringLiteral("Unable to set wallpaper") : result.error);
     QJsonObject actual = currentWallpaper();
-    actual.insert("applied", actual.value("uri").toString() == uri);
+    actual.insert("applied", actual.value("localPath").toString() == canonical);
     if (!actual.value("applied").toBool()) actual.insert("error", "Wallpaper write could not be verified");
     return actual;
 }
@@ -146,7 +194,7 @@ QJsonArray toolList()
     QJsonArray tools;
     tools.append(QJsonObject{{"name", "get_system_status"}, {"description", "Read load average and memory usage."},
                              {"inputSchema", emptyInputSchema()}, {"annotations", annotations(true)}});
-    tools.append(QJsonObject{{"name", "get_wallpaper"}, {"description", "Read the current desktop wallpaper."},
+    tools.append(QJsonObject{{"name", "get_wallpaper"}, {"description", "Read the current desktop wallpaper, per-workspace backgrounds, and slideshow state."},
                              {"inputSchema", emptyInputSchema()}, {"annotations", annotations(true)}});
     tools.append(QJsonObject{{"name", "open_control_center"}, {"description", "Open a GXDE Control Center module without changing settings."},
                              {"inputSchema", inputSchemaWithProperty("module", {{"type", "string"}, {"enum", QJsonArray::fromStringList(kModules)}})},

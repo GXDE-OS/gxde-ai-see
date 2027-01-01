@@ -69,7 +69,12 @@ add_executable(gxde-ai-see ${GXDE_AI_SEE_SOURCES})
 # GXDE system bridge: bounded CLI and stdio MCP interface, packaged separately.
 add_executable(gxde-ai-controller src/controller/main.cpp)
 target_link_libraries(gxde-ai-controller PRIVATE Qt6::Core Qt6::DBus)
+target_include_directories(gxde-ai-controller PRIVATE src)
 install(TARGETS gxde-ai-controller RUNTIME DESTINATION bin)
+
+add_executable(gxde-ai-see-controllertest tests/controllertest.cpp)
+target_include_directories(gxde-ai-see-controllertest PRIVATE src)
+target_link_libraries(gxde-ai-see-controllertest PRIVATE Qt6::Core)
 install(FILES data/skills/gxde-os/SKILL.md DESTINATION share/gxde-ai-see/skills/gxde-os)
 
 # Chat WebUI will use NodeJS + TypeScript + Vite + ReactJS...
@@ -363,6 +368,7 @@ add_dependencies(gxde-ai-see gxde-memory)
 enable_testing()
 add_test(NAME controller COMMAND ${Python3_EXECUTABLE}
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/controller" "$<TARGET_FILE:gxde-ai-controller>")
+add_test(NAME controller-wallpaper COMMAND gxde-ai-see-controllertest)
 add_test(NAME memory-manager COMMAND gxde-ai-see-memorymanagertest)
 add_test(NAME memory-native COMMAND ${Python3_EXECUTABLE}
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/memory/native.py" "${MEMORY_IMAGE}/bin/gxde-ai-mem-mgr")

@@ -10,7 +10,7 @@ Use the dedicated `gxde_system` MCP tools for desktop queries and navigation. If
 ## Capabilities
 
 - `get_system_status` / `gxde-ai-controller status`: read Linux load averages (1, 5, and 15 minutes), runnable/total process counts, and memory values from procfs. Report byte units clearly; load averages are not percentages.
-- `get_wallpaper` / `gxde-ai-controller wallpaper`: report the current wallpaper URI and whether its local file exists.
+- `get_wallpaper` / `gxde-ai-controller wallpaper`: report the current wallpaper (`uri`, decoded `localPath`, `fileExists`), the per-workspace entries in `workspaces`, and the GXDE slideshow state in `slideshow` (`mode`: `single` / `directory-random` / `directory` / `fixed-list`; `source`, `sourceType`, `sourceDirectory` or `category`, `order`, `policy` / `intervalSeconds`, `lockFollow`, `folders`, `showed` history, `lastChange` / `lastFile`). Slideshow settings live in `~/.config/GXDE/gxde-wallpaper-chooser/` (`slideshow.json`, `slideshow-state.json`); read them through this tool and do not write them with `gsettings` or by hand.
 - `open_control_center(module)` / `gxde-ai-controller open-control-center MODULE`: open a Control Center section without changing settings. Allowed module IDs: `accounts`, `cloudsync`, `display`, `defapp`, `personalization`, `network`, `bluetooth`, `sound`, `datetime`, `power`, `mouse`, `keyboard`, `wacom`, `update`, `systeminfo`.
 - `set_wallpaper(path)` / `gxde-ai-controller set-wallpaper PATH`: changes the desktop wallpaper to a readable local image. This is a system write. Explain the selected image and use the active AI Core approval policy; never try to bypass its permission decision. Afterward report whether the controller verified the resulting URI.
 
