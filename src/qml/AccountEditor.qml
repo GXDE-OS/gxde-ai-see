@@ -93,6 +93,7 @@ GX.GXAbstractDialog {
     function fetchModels() {
         problem = ""
         if (!original?.id && !keyField.text.trim()) { problem = qsTr("请先填写 API Key"); return }
+        if (!/^https?:\/\/[^\s/?#]+(?:\/[^\s?#]*)?$/i.test(urlField.text.trim())) { problem = qsTr("请输入有效的 HTTP 或 HTTPS 地址"); return }
         fetching = true
         owner.request("fetchAccountModels", [original?.id || "", urlField.text.trim(), protocol.currentText, keyField.text.trim()], (result, error) => {
             fetching = false

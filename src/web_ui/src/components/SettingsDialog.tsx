@@ -96,6 +96,14 @@ function AccountEditor({ bridge, presets, original, onCancel, onSave }: {
 
   /** 让 AI Core 用这个账号的 API Key（或表单里刚填的值）去上游拉模型列表 */
   const fetchUpstream = () => {
+    if (!editing && apiKey.trim() === '') {
+      setFetchError(t.needKey)
+      return
+    }
+    if (!validUrl(baseUrl.trim())) {
+      setFetchError(t.badUrl)
+      return
+    }
     setFetching(true)
     setFetchError('')
     void bridge.fetchAccountModels(original?.id ?? '', baseUrl.trim(), protocol, apiKey.trim()).then((result: unknown) => {
