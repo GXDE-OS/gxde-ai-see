@@ -1,3 +1,13 @@
+gxde-ai-see (1.1.0~beta3) unstable; urgency=medium
+
+  * 修复 gxde-ai-controller 壁纸查询：正确拆分 background-uris 多工作区列表并
+    解码 URI，fileExists 不再误报 false；get_wallpaper 新增轮播语义（模式、
+    源目录或分类、播放顺序、间隔策略与已播放历史），并区分多工作区背景与轮播列表
+  * 添加账号时先校验 API Key 与 API 地址，再请求上游模型列表
+  * 依赖 gxde-ai-core >= 1.0.3-beta4（支持用未保存账号的表单值获取模型列表）
+
+ -- shenmo <shenmo@spark-app.store>  Fri, 01 Jan 2027 22:13:16 +0800
+
 gxde-ai-see (1.1.0~beta2) unstable; urgency=medium
 
   * 修复单元测试中的竞态条件问题
