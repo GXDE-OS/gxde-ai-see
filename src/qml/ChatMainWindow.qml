@@ -21,6 +21,9 @@ GX.GXMainWindow {
     title: qsTranslate("WebChatWindow", "小埃同学")
     titlebar.backgroundTransparent: window.windowBackground.isSet
     titlebar.iconName: Qt.application.name
+    // 主题里查不到 gxde-ai-see 时（例如图标缓存过期或主题不完整），
+    // 回退到安装目录里的图标文件，保证标题栏仍然有图标。
+    titlebar.iconSource: "file:///usr/share/icons/hicolor/256x256/apps/gxde-ai-see.png"
     titlebar.autoHideOnFullscreen: true
     aboutDialog.description: qsTranslate("WebChatWindow", "GXDE 桌面的 AI 助手：传送门、内容工厂、待办与对话。")
 
